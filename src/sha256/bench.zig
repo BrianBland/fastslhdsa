@@ -107,6 +107,33 @@ fn MultiLanes(comptime lane_count: usize) type {
             }.run;
         }
 
+        /// runChainF with the first rounds_done rounds (uniform ADRS words) run once up front.
+        fn runChainFAfterPrefix(comptime rounds_done: usize) fn (usize) u32 {
+            return struct {
+                fn run(iterations: usize) u32 {
+                    const shape = multi.slh_dsa_sha2_n16;
+                    const words_count = comptime shape.f.dataWordsCount();
+                    var midstate = sha256.iv;
+                    sha256.compressPortable(&midstate, &testBlock());
+                    const uniform: [rounds_done]u32 = @splat(0x0a0b0c0d);
+                    const prefix = multi.RoundsPrefix.init(&midstate, &uniform);
+                    var data_words: [words_count]L.Word = @splat(@splat(0x0a0b0c0d));
+                    var states = L.splat(&midstate);
+                    const half: L.Word = @splat(16);
+                    const high_mask: L.Word = @splat(0xffff_0000);
+                    for (0..iterations) |_| {
+                        data_words[5] = (data_words[5] & high_mask) | (states[0] >> half);
+                        inline for (6..9) |index| {
+                            data_words[index] = (states[index - 6] << half) | (states[index - 5] >> half);
+                        }
+                        data_words[9] = states[3] << half;
+                        L.compressFinalAfterPrefix(shape.f, rounds_done, &prefix, &data_words, &states);
+                    }
+                    return @reduce(.Add, states[0]);
+                }
+            }.run;
+        }
+
         /// A WOTS+-style F chain: every step restarts from the midstate and hashes the
         /// previous n-byte output placed after the compressed ADRS.
         fn runChainF(iterations: usize) u32 {
@@ -204,6 +231,16 @@ const configs = blk: {
                 .name = std.fmt.comptimePrint("multi {d} lanes F chain", .{lane_count}),
                 .lanes = lane_count,
                 .run = lanes.runChainF,
+            },
+            .{
+                .name = std.fmt.comptimePrint("multi {d} lanes F chain, 3-round prefix", .{lane_count}),
+                .lanes = lane_count,
+                .run = lanes.runChainFAfterPrefix(3),
+            },
+            .{
+                .name = std.fmt.comptimePrint("multi {d} lanes F chain, 5-round prefix", .{lane_count}),
+                .lanes = lane_count,
+                .run = lanes.runChainFAfterPrefix(5),
             },
         };
     }

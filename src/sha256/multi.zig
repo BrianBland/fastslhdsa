@@ -52,6 +52,47 @@ pub const slh_dsa_sha2_n16 = struct {
     pub const h = FinalBlock.init(midstate_bytes, compressed_address_bytes + 2 * n_bytes);
 };
 
+/// The state after the first rounds_done rounds of a block whose midstate and first
+/// rounds_done message words are the same in every lane (for SLH-DSA: the leading words of
+/// ADRS within one tree), computed once as scalar code and broadcast by compressFinalAfterPrefix.
+pub const RoundsPrefix = struct {
+    midstate: sha256.State,
+    working: sha256.State,
+    words: [block_words]u32,
+    rounds_done: usize,
+
+    pub fn init(midstate: *const sha256.State, uniform_words: []const u32) RoundsPrefix {
+        assert(uniform_words.len <= block_words);
+        var prefix: RoundsPrefix = .{
+            .midstate = midstate.*,
+            .working = midstate.*,
+            .words = @splat(0),
+            .rounds_done = uniform_words.len,
+        };
+        @memcpy(prefix.words[0..uniform_words.len], uniform_words);
+        for (uniform_words, 0..) |word, round| scalarRound(&prefix.working, word, round);
+        assert(prefix.rounds_done == uniform_words.len);
+        return prefix;
+    }
+};
+
+fn scalarRound(working: *sha256.State, word: u32, round: usize) void {
+    assert(round < block_words);
+    const rotr = std.math.rotr;
+    const a = working[0];
+    const e = working[4];
+    const sum1 = rotr(u32, e, 6) ^ rotr(u32, e, 11) ^ rotr(u32, e, 25);
+    const choose = working[6] ^ (e & (working[5] ^ working[6]));
+    const temp1 = working[7] +% sum1 +% choose +% sha256.round_constants[round] +% word;
+    const sum0 = rotr(u32, a, 2) ^ rotr(u32, a, 13) ^ rotr(u32, a, 22);
+    const majority = (a & working[1]) | (working[2] & (a | working[1]));
+    const next: sha256.State = .{
+        temp1 +% sum0 +% majority, a,          working[1], working[2],
+        working[3] +% temp1,       working[4], working[5], working[6],
+    };
+    working.* = next;
+}
+
 pub fn Lanes(comptime lane_count: usize) type {
     comptime assert(lane_count >= 1);
     comptime assert(lane_count <= lanes_max);
@@ -89,7 +130,8 @@ pub fn Lanes(comptime lane_count: usize) type {
 
         pub fn compress(states: *States, words: *const BlockWords) void {
             @setEvalBranchQuota(unroll_branch_quota);
-            compressWords(states, words.*);
+            const next = compressRounds(0, states.*, states.*, words.*);
+            states.* = next;
         }
 
         /// Compresses the final block of each lane's fixed-length message; data_words carry
@@ -100,6 +142,34 @@ pub fn Lanes(comptime lane_count: usize) type {
             data_words: *const [final_block.dataWordsCount()]Word,
         ) void {
             @setEvalBranchQuota(unroll_branch_quota);
+            const words = finalWords(final_block, data_words);
+            const next = compressRounds(0, states.*, states.*, words);
+            states.* = next;
+        }
+
+        /// compressFinal from the broadcast midstate, skipping the rounds_done rounds that
+        /// prefix already ran; data_words[0..rounds_done] must equal prefix.words in every lane.
+        pub fn compressFinalAfterPrefix(
+            comptime final_block: FinalBlock,
+            comptime rounds_done: usize,
+            prefix: *const RoundsPrefix,
+            data_words: *const [final_block.dataWordsCount()]Word,
+            states: *States,
+        ) void {
+            @setEvalBranchQuota(unroll_branch_quota);
+            comptime assert(rounds_done <= final_block.dataWordsCount());
+            assert(prefix.rounds_done == rounds_done);
+            inline for (0..rounds_done) |index| {
+                assert(@reduce(.And, data_words[index] == @as(Word, @splat(prefix.words[index]))));
+            }
+            const words = finalWords(final_block, data_words);
+            states.* = compressRounds(rounds_done, splat(&prefix.working), splat(&prefix.midstate), words);
+        }
+
+        inline fn finalWords(
+            comptime final_block: FinalBlock,
+            data_words: *const [final_block.dataWordsCount()]Word,
+        ) BlockWords {
             const data_words_count = comptime final_block.dataWordsCount();
             const partial_bytes = final_block.data_bytes % 4;
             if (partial_bytes != 0) {
@@ -113,7 +183,7 @@ pub fn Lanes(comptime lane_count: usize) type {
             const length_bits = comptime final_block.messageBits();
             words[block_words - 2] = @splat(@truncate(length_bits >> word_bits));
             words[block_words - 1] = @splat(@truncate(length_bits));
-            compressWords(states, words);
+            return words;
         }
 
         pub fn loadBlocks(blocks: *const [lane_count][sha256.block_bytes]u8) BlockWords {
@@ -148,18 +218,25 @@ pub fn Lanes(comptime lane_count: usize) type {
             storeDigestPrefixes(sha256.digest_bytes, states, digests);
         }
 
-        inline fn compressWords(states: *States, words_initial: BlockWords) void {
+        /// Rounds first_round..64 from the working variables, then adds feedforward.
+        inline fn compressRounds(
+            comptime first_round: usize,
+            working: States,
+            feedforward: States,
+            words_initial: BlockWords,
+        ) States {
+            comptime assert(first_round <= block_words);
             var window = words_initial;
-            var a = states[0];
-            var b = states[1];
-            var c = states[2];
-            var d = states[3];
-            var e = states[4];
-            var f = states[5];
-            var g = states[6];
-            var h = states[7];
+            var a = working[0];
+            var b = working[1];
+            var c = working[2];
+            var d = working[3];
+            var e = working[4];
+            var f = working[5];
+            var g = working[6];
+            var h = working[7];
             var b_xor_c = b ^ c;
-            inline for (0..sha256.rounds_count) |round| {
+            inline for (first_round..sha256.rounds_count) |round| {
                 const slot = round % block_words;
                 if (round >= block_words) window[slot] = scheduleNext(&window, slot);
                 const scheduled = window[slot] +% @as(Word, @splat(sha256.round_constants[round]));
@@ -176,14 +253,10 @@ pub fn Lanes(comptime lane_count: usize) type {
                 b = a;
                 a = temp1 +% temp2;
             }
-            states[0] +%= a;
-            states[1] +%= b;
-            states[2] +%= c;
-            states[3] +%= d;
-            states[4] +%= e;
-            states[5] +%= f;
-            states[6] +%= g;
-            states[7] +%= h;
+            return .{
+                feedforward[0] +% a, feedforward[1] +% b, feedforward[2] +% c, feedforward[3] +% d,
+                feedforward[4] +% e, feedforward[5] +% f, feedforward[6] +% g, feedforward[7] +% h,
+            };
         }
 
         inline fn scheduleNext(window: *const BlockWords, comptime slot: usize) Word {
@@ -322,5 +395,40 @@ test "multi-buffer final block matches std for slh-dsa shapes and every padding 
         inline for (test_final_shapes) |final_block| {
             try expectFinalMatchesStd(test_final_shapes_lane_count, final_block, random);
         }
+    }
+}
+
+fn expectPrefixMatchesFinal(comptime lane_count: usize, comptime final_block: FinalBlock, comptime rounds_done: usize, random: std.Random) !void {
+    const L = Lanes(lane_count);
+    const words_count = comptime final_block.dataWordsCount();
+    var midstate: sha256.State = undefined;
+    for (&midstate) |*word| word.* = random.int(u32);
+    var uniform: [rounds_done]u32 = undefined;
+    for (&uniform) |*word| word.* = random.int(u32);
+    var data_words: [words_count]L.Word = undefined;
+    for (&data_words) |*word| {
+        var word_lanes: [lane_count]u32 = undefined;
+        for (&word_lanes) |*lane_word| lane_word.* = random.int(u32);
+        word.* = word_lanes;
+    }
+    inline for (0..rounds_done) |index| data_words[index] = @splat(uniform[index]);
+    const partial_bytes = final_block.data_bytes % 4;
+    if (partial_bytes != 0) data_words[words_count - 1] &= @splat(~(~@as(u32, 0) >> (partial_bytes * 8)));
+    var expected = L.splat(&midstate);
+    L.compressFinal(final_block, &expected, &data_words);
+    const prefix = RoundsPrefix.init(&midstate, &uniform);
+    var actual: L.States = undefined;
+    L.compressFinalAfterPrefix(final_block, rounds_done, &prefix, &data_words, &actual);
+    for (0..lane_count) |lane| try std.testing.expectEqual(L.laneState(&expected, lane), L.laneState(&actual, lane));
+}
+
+test "final block after a uniform rounds prefix matches the full compression" {
+    @setEvalBranchQuota(unroll_branch_quota);
+    var prng = std.Random.DefaultPrng.init(test_seed + 2);
+    const random = prng.random();
+    for (0..test_rounds_count / 8) |_| {
+        try expectPrefixMatchesFinal(16, slh_dsa_sha2_n16.f, 3, random);
+        try expectPrefixMatchesFinal(16, slh_dsa_sha2_n16.h, 5, random);
+        try expectPrefixMatchesFinal(4, slh_dsa_sha2_n16.f, 0, random);
     }
 }
