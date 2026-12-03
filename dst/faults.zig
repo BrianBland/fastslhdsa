@@ -30,6 +30,10 @@ pub const Stats = struct {
     /// Without verify-after-sign the faulted signature failed verification.
     unchecked_invalid: u64 = 0,
     per_point: [fault.point_count]u64 = @splat(0),
+    /// Checked signings faulted at a hit of any pass (see runAnywhere).
+    anywhere_runs: u64 = 0,
+    anywhere_rejected: u64 = 0,
+    anywhere_masked: u64 = 0,
 };
 
 const Outcome = enum { rejected, masked, valid_other };
@@ -57,6 +61,7 @@ pub fn run(sim: *simulation.Simulation, stats: *Stats, subject: anytype, arena: 
     const key_pair = try subject.keygen(&case.seeds);
     const request: params.SignRequest = .{
         .mode = case.mode,
+        .pre_hash = case.pre_hash,
         .secret_key = &key_pair.secret_key,
         .message = case.message,
         .context = case.context,
@@ -107,6 +112,7 @@ pub fn run(sim: *simulation.Simulation, stats: *Stats, subject: anytype, arena: 
         .masked => stats.masked += 1,
         .valid_other => stats.valid_other += 1,
     }
+    try runAnywhere(sim, stats, subject, random, &request, &key_pair.public_key, &clean, plan.point);
     if (sim.verbose) {
         try sim.out.print("fault seed={d} run={d} point={s} hit={d}/{d} bit={d} unchecked={s} checked={s}\n", .{
             sim.seed,                                                                              fault_index,                          @tagName(plan.point),
@@ -116,10 +122,56 @@ pub fn run(sim: *simulation.Simulation, stats: *Stats, subject: anytype, arena: 
     }
 }
 
+/// Flips one bit at a hit drawn from a clean checked signing, so the fault
+/// can land in any pass verify-after-sign makes (a second signing, the
+/// verification), not only the first signing.
+fn runAnywhere(
+    sim: *simulation.Simulation,
+    stats: *Stats,
+    subject: anytype,
+    random: std.Random,
+    request: *const params.SignRequest,
+    public_key: *const [params.public_key_bytes]u8,
+    clean: *const [params.signature_bytes]u8,
+    point: fault.Point,
+) !void {
+    var signature: [params.signature_bytes]u8 = undefined;
+    fault.begin(null);
+    try subject.signChecked(request, &signature);
+    const census = fault.end();
+    try sim.expect(std.mem.eql(u8, &signature, clean), "determinism", "verify-after-sign changed the clean signature", .{});
+    const hits = census.hits[@backingInt(point)];
+    assert(hits > 0);
+    const plan: fault.Plan = .{ .point = point, .occurrence = random.uintLessThan(u64, hits), .bit = random.int(u32) };
+    fault.begin(plan);
+    const result = subject.signChecked(request, &signature);
+    const report = fault.end();
+    try sim.expect(report.fired, "fault_plan", "planned checked hit {d} of {s} not reached", .{ plan.occurrence, @tagName(plan.point) });
+    stats.anywhere_runs += 1;
+    if (result) |_| {
+        if (std.mem.eql(u8, &signature, clean)) {
+            stats.anywhere_masked += 1;
+            return;
+        }
+        const valid = try isValid(sim, subject, request, public_key, &signature);
+        try sim.expect(valid, "fault_release", "verify-after-sign released an invalid signature (fault at {s} checked hit {d} of {d})", .{ @tagName(point), plan.occurrence, hits });
+        if (point != .randomizer) {
+            stats.changed_valid += 1;
+            if (!sim.allow_changed_valid) {
+                try sim.violation("fault_release", "verify-after-sign released a changed signature (fault at {s} checked hit {d} of {d})", .{ @tagName(point), plan.occurrence, hits });
+            }
+        }
+    } else |err| switch (err) {
+        error.FaultDetected => stats.anywhere_rejected += 1,
+        else => return err,
+    }
+}
+
 /// Valid means both the subject and the reference (when present) accept it.
 fn isValid(sim: *simulation.Simulation, subject: anytype, request: *const params.SignRequest, public_key: *const [params.public_key_bytes]u8, signature: *const [params.signature_bytes]u8) !bool {
     const verify_request: params.VerifyRequest = .{
         .mode = request.mode,
+        .pre_hash = request.pre_hash,
         .public_key = public_key,
         .message = request.message,
         .context = request.context,

@@ -55,6 +55,7 @@ pub fn runCase(sim: *Simulation, subject: anytype, arena: std.mem.Allocator) !vo
     try checkKeyLayout(sim, &case, &key_pair);
     const request: params.SignRequest = .{
         .mode = case.mode,
+        .pre_hash = case.pre_hash,
         .secret_key = &key_pair.secret_key,
         .message = case.message,
         .context = case.context,
@@ -63,7 +64,7 @@ pub fn runCase(sim: *Simulation, subject: anytype, arena: std.mem.Allocator) !vo
     var signature: [params.signature_bytes]u8 = undefined;
     try subject.sign(&request, &signature);
     const valid = try subject.verify(&verifyRequest(&request, &key_pair.public_key, &signature));
-    try sim.expect(valid, "sign_verify", "fresh signature rejected (mode={s} msg={d}B ctx={d}B deterministic={})", .{ @tagName(case.mode), case.message.len, case.context.len, case.deterministic });
+    try sim.expect(valid, "sign_verify", "fresh signature rejected (mode={s} pre_hash={s} msg={d}B ctx={d}B deterministic={})", .{ @tagName(case.mode), @tagName(case.pre_hash), case.message.len, case.context.len, case.deterministic });
     sim.stats.sign_verify += 1;
 
     try checkDeterminism(sim, subject, &request, &key_pair, &signature);
@@ -81,6 +82,7 @@ fn verifyRequest(
 ) params.VerifyRequest {
     return .{
         .mode = request.mode,
+        .pre_hash = request.pre_hash,
         .public_key = public_key,
         .message = request.message,
         .context = request.context,
@@ -135,7 +137,7 @@ fn checkDifferential(
     var reference_signature: [params.signature_bytes]u8 = undefined;
     try reference.sign(request, &reference_signature);
     const first_difference = std.mem.indexOfDiff(u8, &reference_signature, signature);
-    try sim.expect(first_difference == null, "differential", "signature differs from reference at byte {?d} (mode={s} msg={d}B ctx={d}B deterministic={})", .{ first_difference, @tagName(case.mode), case.message.len, case.context.len, case.deterministic });
+    try sim.expect(first_difference == null, "differential", "signature differs from reference at byte {?d} (mode={s} pre_hash={s} msg={d}B ctx={d}B deterministic={})", .{ first_difference, @tagName(case.mode), @tagName(case.pre_hash), case.message.len, case.context.len, case.deterministic });
     const reference_accepts = try reference.verify(&verifyRequest(request, &key_pair.public_key, signature));
     try sim.expect(reference_accepts, "differential", "reference rejects the signature", .{});
     sim.stats.differential += 1;
@@ -159,6 +161,14 @@ fn acceptance(result: anyerror!bool) anyerror!bool {
         error.ContextTooLong, error.SignatureLength => false,
         else => err,
     };
+}
+
+fn otherPreHash(random: std.Random, pre_hash: params.PreHash) params.PreHash {
+    const count = std.enums.values(params.PreHash).len;
+    const offset = 1 + random.uintLessThan(usize, count - 1);
+    const other: params.PreHash = @fromBackingInt(@intCast((@backingInt(pre_hash) + offset) % count));
+    assert(other != pre_hash);
+    return other;
 }
 
 fn flipBit(random: std.Random, bytes: []u8) void {
@@ -187,7 +197,7 @@ fn checkTamper(
     tampered.message = try tamperedCopy(random, arena, request.message, case_mod.message_bytes_max);
     try expectReject(sim, subject, &tampered, "message with one flipped bit or extra byte");
 
-    if (request.mode == .pure) {
+    if (request.mode != .internal) {
         tampered = base;
         tampered.context = try tamperedCopy(random, arena, request.context, params.context_bytes_max);
         try expectReject(sim, subject, &tampered, "context with one flipped bit or extra byte");
@@ -195,7 +205,21 @@ fn checkTamper(
         tampered = base;
         tampered.mode = .internal;
         tampered.context = &.{};
-        try expectReject(sim, subject, &tampered, "pure signature checked as internal");
+        try expectReject(sim, subject, &tampered, "external signature checked as internal");
+    }
+    if (request.mode == .pure) {
+        tampered = base;
+        tampered.mode = .prehash;
+        try expectReject(sim, subject, &tampered, "pure signature checked as pre-hash");
+    }
+    if (request.mode == .prehash) {
+        tampered = base;
+        tampered.mode = .pure;
+        try expectReject(sim, subject, &tampered, "pre-hash signature checked as pure");
+
+        tampered = base;
+        tampered.pre_hash = otherPreHash(random, request.pre_hash);
+        try expectReject(sim, subject, &tampered, "pre-hash signature checked with another pre-hash function");
     }
 
     var bad_public_key = key_pair.public_key;

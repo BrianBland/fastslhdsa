@@ -51,6 +51,7 @@ pub const LibrarySubject = struct {
     pub fn verify(_: LibrarySubject, request: *const params.VerifyRequest) !bool {
         switch (request.mode) {
             .pure => return Scheme.verify(request.public_key, request.message, request.context, request.signature),
+            .prehash => return Scheme.verifyPrehash(request.public_key, request.message, request.context, libraryPreHash(request.pre_hash), request.signature),
             .internal => {
                 assert(request.context.len == 0);
                 if (request.signature.len != params.signature_bytes) return error.SignatureLength;
@@ -72,9 +73,16 @@ pub const LibrarySubject = struct {
     }
 };
 
+fn libraryPreHash(pre_hash: params.PreHash) fastslhdsa.PreHash {
+    return switch (pre_hash) {
+        inline else => |tag| @field(fastslhdsa.PreHash, @tagName(tag)),
+    };
+}
+
 fn signWith(request: *const params.SignRequest, options: fastslhdsa.SignOptions, signature: *[params.signature_bytes]u8) fastslhdsa.slhdsa.SignError!void {
     switch (request.mode) {
         .pure => return Scheme.sign(request.secret_key, request.message, request.context, request.opt_rand, options, signature),
+        .prehash => return Scheme.signPrehash(request.secret_key, request.message, request.context, libraryPreHash(request.pre_hash), request.opt_rand, options, signature),
         .internal => {
             assert(request.context.len == 0);
             return Scheme.signInternal(request.message, request.secret_key, request.opt_rand, options, signature);

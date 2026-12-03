@@ -174,10 +174,11 @@ fn printSummary(out: *std.Io.Writer, sim: *const simulation.Simulation, options:
         stats.error_paths, differential_note,         stats.differential,
     });
     if (options.subject == .library) {
-        try out.print(" faults={d}(rejected={d} masked={d} valid_other={d} changed_valid={d}{s} unchecked_invalid={d})", .{
-            fault_stats.runs,              fault_stats.rejected,      fault_stats.masked,
-            fault_stats.valid_other,       fault_stats.changed_valid, if (options.allow_changed_valid) " allowed" else "",
-            fault_stats.unchecked_invalid,
+        try out.print(" faults={d}(rejected={d} masked={d} valid_other={d} unchecked_invalid={d} anywhere={d} anywhere_rejected={d} anywhere_masked={d} changed_valid={d}{s})", .{
+            fault_stats.runs,                                    fault_stats.rejected,          fault_stats.masked,
+            fault_stats.valid_other,                             fault_stats.unchecked_invalid, fault_stats.anywhere_runs,
+            fault_stats.anywhere_rejected,                       fault_stats.anywhere_masked,   fault_stats.changed_valid,
+            if (options.allow_changed_valid) " allowed" else "",
         });
     } else {
         try out.writeAll(" faults=n/a(reference subject)");

@@ -90,9 +90,10 @@ pub const Reference = struct {
         signature: *[params.signature_bytes]u8,
     ) (Error || params.SignError)!void {
         assert(request.message.len <= message_bytes_max);
-        assert(request.mode == .pure or request.context.len == 0);
+        assert(request.mode != .internal or request.context.len == 0);
         const w = &self.writer.interface;
-        try w.print("sign {s} {s}", .{ params.name, request.mode.wireName() });
+        try w.print("sign {s}", .{params.name});
+        try writeMode(w, request.mode, request.pre_hash);
         try writeHex(w, request.secret_key);
         try writeHex(w, request.message);
         try writeHex(w, request.context);
@@ -108,7 +109,8 @@ pub const Reference = struct {
         assert(request.message.len <= message_bytes_max);
         assert(request.signature.len <= params.signature_bytes + message_bytes_max);
         const w = &self.writer.interface;
-        try w.print("verify {s} {s}", .{ params.name, request.mode.wireName() });
+        try w.print("verify {s}", .{params.name});
+        try writeMode(w, request.mode, request.pre_hash);
         try writeHex(w, request.public_key);
         try writeHex(w, request.message);
         try writeHex(w, request.context);
@@ -120,6 +122,14 @@ pub const Reference = struct {
         return error.ReferenceProtocol;
     }
 };
+
+fn writeMode(w: *std.Io.Writer, mode: params.Mode, pre_hash: params.PreHash) std.Io.Writer.Error!void {
+    switch (mode) {
+        .internal => try w.writeAll(" internal"),
+        .pure => try w.writeAll(" pure"),
+        .prehash => try w.print(" hash:{s}", .{pre_hash.wireName()}),
+    }
+}
 
 fn writeHex(w: *std.Io.Writer, bytes: []const u8) std.Io.Writer.Error!void {
     if (bytes.len == 0) return w.writeAll(" -");

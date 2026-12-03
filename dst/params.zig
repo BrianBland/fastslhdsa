@@ -7,14 +7,38 @@ pub const secret_key_bytes = 4 * n;
 pub const signature_bytes = 7856;
 pub const context_bytes_max = 255;
 
-pub const Mode = enum {
-    internal,
-    pure,
+pub const Mode = enum { internal, pure, prehash };
 
-    pub fn wireName(mode: Mode) []const u8 {
-        return switch (mode) {
-            .internal => "internal",
-            .pure => "pure",
+/// HashSLH-DSA pre-hash functions (FIPS 205 section 10.2).
+pub const PreHash = enum {
+    sha2_224,
+    sha2_256,
+    sha2_384,
+    sha2_512,
+    sha2_512_224,
+    sha2_512_256,
+    sha3_224,
+    sha3_256,
+    sha3_384,
+    sha3_512,
+    shake_128,
+    shake_256,
+
+    /// The ACVP name the reference driver takes after "hash:".
+    pub fn wireName(pre_hash: PreHash) []const u8 {
+        return switch (pre_hash) {
+            .sha2_224 => "SHA2-224",
+            .sha2_256 => "SHA2-256",
+            .sha2_384 => "SHA2-384",
+            .sha2_512 => "SHA2-512",
+            .sha2_512_224 => "SHA2-512/224",
+            .sha2_512_256 => "SHA2-512/256",
+            .sha3_224 => "SHA3-224",
+            .sha3_256 => "SHA3-256",
+            .sha3_384 => "SHA3-384",
+            .sha3_512 => "SHA3-512",
+            .shake_128 => "SHAKE-128",
+            .shake_256 => "SHAKE-256",
         };
     }
 };
@@ -32,6 +56,8 @@ pub const KeyPair = struct {
 
 pub const SignRequest = struct {
     mode: Mode,
+    /// Used only when mode is prehash.
+    pre_hash: PreHash = .sha2_256,
     secret_key: *const [secret_key_bytes]u8,
     message: []const u8,
     context: []const u8,
@@ -41,6 +67,8 @@ pub const SignRequest = struct {
 
 pub const VerifyRequest = struct {
     mode: Mode,
+    /// Used only when mode is prehash.
+    pre_hash: PreHash = .sha2_256,
     public_key: *const [public_key_bytes]u8,
     message: []const u8,
     context: []const u8,

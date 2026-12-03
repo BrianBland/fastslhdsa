@@ -16,6 +16,7 @@ const pure_prefix_bytes = 2;
 pub const Case = struct {
     seeds: params.Seeds,
     mode: params.Mode,
+    pre_hash: params.PreHash,
     message: []u8,
     context: []u8,
     opt_rand_bytes: [params.n]u8,
@@ -41,8 +42,13 @@ pub fn generate(random: std.Random, arena: std.mem.Allocator) !Case {
     random.bytes(&case.seeds.pk_seed);
     random.bytes(&case.opt_rand_bytes);
     case.deterministic = random.boolean();
-    case.mode = if (random.uintLessThan(u8, 4) == 0) .internal else .pure;
-    const context_bytes = if (case.mode == .pure) contextLength(random) else 0;
+    case.mode = switch (random.uintLessThan(u8, 4)) {
+        0 => .internal,
+        1 => .prehash,
+        else => .pure,
+    };
+    case.pre_hash = random.enumValue(params.PreHash);
+    const context_bytes = if (case.mode == .internal) 0 else contextLength(random);
     case.context = try arena.alloc(u8, context_bytes);
     random.bytes(case.context);
     case.message = try arena.alloc(u8, messageLength(random, context_bytes));

@@ -93,9 +93,25 @@ const domain_pure = 0x02;
 @mutation verify-after-sign-ignored
 @file src/slhdsa/slhdsa.zig
 @search
-            if (options.verify_after_sign) {
+            if (!signatureConsistent(message, secret_key, opt_rand, signature, &top_root)) {
 @replace
-            if (options.verify_after_sign and options.verify_after_sign != options.verify_after_sign) {
+            if (!options.verify_after_sign and !signatureConsistent(message, secret_key, opt_rand, signature, &top_root)) {
+@end
+
+@mutation verify-after-sign-skips-second-signing-compare
+@file src/slhdsa/slhdsa.zig
+@search
+            const same = std.mem.eql(u8, signature, &recomputed) and std.mem.eql(u8, top_root, &recomputed_root);
+@replace
+            const same = std.mem.eql(u8, top_root, &recomputed_root);
+@end
+
+@mutation prehash-domain-separator-wrong
+@file src/slhdsa/slhdsa.zig
+@search
+const domain_prehash = 0x01;
+@replace
+const domain_prehash = 0x02;
 @end
 
 @mutation fault-hook-flips-nothing
