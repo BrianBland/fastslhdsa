@@ -1,0 +1,106 @@
+# Mutations of src/slhdsa (and the fault hook), applied in a temporary git
+# worktree of HEAD and simulated against the clean reference. Each must be
+# killed; a stale search block fails the run so the table tracks the code.
+
+@mutation adrs-set-type-keeps-key-pair
+@file src/slhdsa/address.zig
+@search
+        self.type = address_type;
+        self.key_pair = 0;
+@replace
+        self.type = address_type;
+@end
+
+@mutation wots-checksum-no-shift
+@file src/slhdsa/wots.zig
+@search
+            checksum <<= checksum_shift;
+@replace
+@end
+
+@mutation sha2-uncompressed-32-byte-adrs
+@file src/slhdsa/hash.zig
+@search
+                    var streaming = sha256.Streaming.initMidstate(self.midstate_sha256, sha256.block_bytes);
+                    var compressed: [address_mod.bytes_compressed]u8 = undefined;
+                    address.toCompressed(&compressed);
+                    streaming.update(&compressed);
+@replace
+                    var streaming = sha256.Streaming.initMidstate(self.midstate_sha256, sha256.block_bytes);
+                    var full: [address_mod.bytes_full]u8 = undefined;
+                    address.toBytes(&full);
+                    streaming.update(&full);
+@end
+
+@mutation leaf-index-mask-one-bit-short
+@file src/slhdsa/slhdsa.zig
+@search
+            const leaf_mask: u64 = Hypertree.Xmss.leaf_count - 1;
+@replace
+            const leaf_mask: u64 = Hypertree.Xmss.leaf_count / 2 - 1;
+@end
+
+@mutation tree-index-mask-one-bit-short
+@file src/slhdsa/slhdsa.zig
+@search
+(@as(u64, 1) << @intCast(tree_bits)) - 1;
+@replace
+(@as(u64, 1) << @intCast(tree_bits - 1)) - 1;
+@end
+
+@mutation deterministic-opt-rand-is-sk-seed
+@file src/slhdsa/slhdsa.zig
+@search
+            const randomness = opt_rand orelse pk_seed;
+@replace
+            const randomness = opt_rand orelse skSeed(secret_key);
+@end
+
+@mutation verify-skips-root-compare
+@file src/slhdsa/hypertree.zig
+@search
+            return std.crypto.timing_safe.eql([n]u8, node, pk_root.*);
+@replace
+            _ = pk_root;
+            return true;
+@end
+
+@mutation context-limit-off-by-one
+@file src/slhdsa/slhdsa.zig
+@count 4
+@search
+            if (context.len > context_bytes_max) return error.ContextTooLong;
+@replace
+            if (context.len > context_bytes_max + 1) return error.ContextTooLong;
+@end
+
+@mutation public-key-fields-swapped
+@file src/slhdsa/slhdsa.zig
+@search
+            key_pair.public_key = pk_seed.* ++ root;
+@replace
+            key_pair.public_key = root ++ pk_seed.*;
+@end
+
+@mutation pure-domain-separator-wrong
+@file src/slhdsa/slhdsa.zig
+@search
+const domain_pure = 0x00;
+@replace
+const domain_pure = 0x02;
+@end
+
+@mutation verify-after-sign-ignored
+@file src/slhdsa/slhdsa.zig
+@search
+            if (options.verify_after_sign) {
+@replace
+            if (options.verify_after_sign and options.verify_after_sign != options.verify_after_sign) {
+@end
+
+@mutation fault-hook-flips-nothing
+@file src/fault.zig
+@search
+    bytes[bit / bits_per_byte] ^= @as(u8, 1) << @intCast(bit % bits_per_byte);
+@replace
+@end

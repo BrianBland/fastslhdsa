@@ -22,7 +22,11 @@ pub const Simulation = struct {
     out: *std.Io.Writer,
     seed: u64,
     case_index: u64 = 0,
+    /// "case" or "fault": what case_index counts, for reproducing a violation.
+    phase: []const u8 = "case",
     reference: ?*Reference,
+    verbose: bool = false,
+    allow_changed_valid: bool = false,
     stats: Stats = .{},
 
     pub fn violation(
@@ -32,7 +36,7 @@ pub const Simulation = struct {
         arguments: anytype,
     ) !void {
         sim.stats.violations += 1;
-        try sim.out.print("violation seed={d} case={d} invariant=" ++ invariant ++ ": " ++ format ++ "\n", .{ sim.seed, sim.case_index } ++ arguments);
+        try sim.out.print("violation seed={d} {s}={d} invariant=" ++ invariant ++ ": " ++ format ++ "\n", .{ sim.seed, sim.phase, sim.case_index } ++ arguments);
         try sim.out.flush();
     }
 
@@ -140,19 +144,21 @@ fn checkDifferential(
 /// Verifies a modified request with the subject (and the reference when
 /// present) and expects both to reject it.
 fn expectReject(sim: *Simulation, subject: anytype, verify_request: *const params.VerifyRequest, comptime what: []const u8) !void {
-    const accepted = subject.verify(verify_request) catch |err| switch (err) {
-        error.ContextTooLong => false,
-        else => return err,
-    };
+    const accepted = try acceptance(subject.verify(verify_request));
     try sim.expect(!accepted, "tamper", what ++ " still verifies", .{});
     if (sim.reference) |reference| {
-        const reference_accepted = reference.verify(verify_request) catch |err| switch (err) {
-            error.ContextTooLong => false,
-            else => return err,
-        };
+        const reference_accepted = try acceptance(reference.verify(verify_request));
         try sim.expect(!reference_accepted, "tamper", what ++ " still verifies under the reference", .{});
     }
     sim.stats.tamper += 1;
+}
+
+/// A verification that fails on a bad length or context is a rejection.
+fn acceptance(result: anyerror!bool) anyerror!bool {
+    return result catch |err| switch (err) {
+        error.ContextTooLong, error.SignatureLength => false,
+        else => err,
+    };
 }
 
 fn flipBit(random: std.Random, bytes: []u8) void {

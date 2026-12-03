@@ -35,29 +35,9 @@ pub const ReferenceSubject = struct {
     }
 };
 
-/// The library under test; its adapter lands with src/slhdsa.
-pub const LibrarySubject = MissingLibrary;
+const fastslhdsa = @import("fastslhdsa");
 
-const MissingLibrary = struct {
-    pub fn init() error{LibraryMissing}!MissingLibrary {
-        return error.LibraryMissing;
-    }
-    pub fn keygen(_: MissingLibrary, _: *const params.Seeds) !params.KeyPair {
-        unreachable;
-    }
-    pub fn sign(_: MissingLibrary, _: *const params.SignRequest, _: *[params.signature_bytes]u8) !void {
-        unreachable;
-    }
-    pub fn verify(_: MissingLibrary, _: *const params.VerifyRequest) !bool {
-        unreachable;
-    }
-    pub fn variantCount(_: MissingLibrary) usize {
-        unreachable;
-    }
-    pub fn variantName(_: MissingLibrary, _: usize) []const u8 {
-        unreachable;
-    }
-    pub fn signVariant(_: MissingLibrary, _: usize, _: *const params.SignRequest, _: *[params.signature_bytes]u8) !void {
-        unreachable;
-    }
-};
+/// The library under test, once it exports SLH-DSA-SHA2-128s.
+pub const library_available = @hasDecl(fastslhdsa, "SlhDsaSha2_128s");
+
+pub const LibrarySubject = if (library_available) @import("library.zig").LibrarySubject else void;

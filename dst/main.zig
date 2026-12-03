@@ -5,10 +5,11 @@ const assert = std.debug.assert;
 const reference_mod = @import("reference.zig");
 const simulation = @import("simulation.zig");
 const subjects = @import("subjects.zig");
+const faults = @import("faults.zig");
 
 const usage =
     \\usage: dst --seed N [--cases K] [--case C] [--ref PATH] [--require-ref | --no-ref]
-    \\           [--subject library|reference] [--subject-ref PATH]
+    \\           [--subject library|reference] [--subject-ref PATH] [--faults F]
     \\  --seed N        root seed; every case derives from (N, case index)
     \\  --cases K       number of cases (default 4)
     \\  --case C        run only case C of seed N (reproduce a violation)
@@ -17,10 +18,15 @@ const usage =
     \\  --no-ref        do not run the differential check
     \\  --subject S     library (default) or reference (harness self-test)
     \\  --subject-ref P driver used as the reference subject (default --ref)
+    \\  --faults F      fault-injection runs per seed, library only (default 2)
+    \\  --verbose       print one line per fault run
+    \\  --allow-changed-valid  count, instead of failing on, faults other than
+    \\                  the randomizer that release a changed valid signature
     \\
 ;
 
 const cases_default = 4;
+const faults_default = 2;
 
 const SubjectKind = enum { library, reference };
 
@@ -33,6 +39,9 @@ const Options = struct {
     no_reference: bool = false,
     subject: SubjectKind = .library,
     subject_reference_path: ?[]const u8 = null,
+    faults: u64 = faults_default,
+    verbose: bool = false,
+    allow_changed_valid: bool = false,
 };
 
 const UsageError = error{Usage};
@@ -53,6 +62,12 @@ fn parseOptions(args: *std.process.Args.Iterator) UsageError!Options {
             options.require_reference = true;
         } else if (std.mem.eql(u8, arg, "--no-ref")) {
             options.no_reference = true;
+        } else if (std.mem.eql(u8, arg, "--allow-changed-valid")) {
+            options.allow_changed_valid = true;
+        } else if (std.mem.eql(u8, arg, "--verbose")) {
+            options.verbose = true;
+        } else if (std.mem.eql(u8, arg, "--faults")) {
+            options.faults = try parseNumber(args.next());
         } else if (std.mem.eql(u8, arg, "--subject-ref")) {
             options.subject_reference_path = args.next() orelse return error.Usage;
         } else if (std.mem.eql(u8, arg, "--subject")) {
@@ -101,14 +116,17 @@ pub fn main(init: std.process.Init) !u8 {
     }
     defer if (reference) |r| r.deinit(gpa);
 
-    var sim: simulation.Simulation = .{ .out = out, .seed = options.seed.?, .reference = reference };
+    var sim: simulation.Simulation = .{ .out = out, .seed = options.seed.?, .reference = reference, .verbose = options.verbose, .allow_changed_valid = options.allow_changed_valid };
+    var fault_stats: faults.Stats = .{};
     switch (options.subject) {
         .library => {
-            const library = subjects.LibrarySubject.init() catch {
-                try out.writeAll("dst: the library has no src/slhdsa yet; use --subject reference to self-test the harness\n");
+            if (comptime !subjects.library_available) {
+                try out.writeAll("dst: the library has no SLH-DSA-SHA2-128s yet; use --subject reference to self-test the harness\n");
                 return 2;
-            };
+            }
+            const library = subjects.LibrarySubject.init();
             try runAll(&sim, &options, library, gpa);
+            try runFaults(&sim, &options, &fault_stats, library, gpa);
         },
         .reference => {
             const path = options.subject_reference_path orelse options.reference_path;
@@ -117,7 +135,7 @@ pub fn main(init: std.process.Init) !u8 {
             try runAll(&sim, &options, subjects.ReferenceSubject{ .reference = self_reference }, gpa);
         },
     }
-    try printSummary(out, &sim, &options, differential_note);
+    try printSummary(out, &sim, &options, differential_note, &fault_stats);
     return if (sim.stats.violations == 0) 0 else 1;
 }
 
@@ -134,12 +152,35 @@ fn runAll(sim: *simulation.Simulation, options: *const Options, subject: anytype
     assert(sim.stats.cases == count);
 }
 
-fn printSummary(out: *std.Io.Writer, sim: *const simulation.Simulation, options: *const Options, differential_note: []const u8) !void {
+fn runFaults(sim: *simulation.Simulation, options: *const Options, stats: *faults.Stats, subject: anytype, gpa: std.mem.Allocator) !void {
+    if (options.only_case != null) return;
+    try faults.checkHook(sim);
+    var arena_state = std.heap.ArenaAllocator.init(gpa);
+    defer arena_state.deinit();
+    for (0..options.faults) |fault_index| {
+        _ = arena_state.reset(.retain_capacity);
+        sim.phase = "fault";
+        sim.case_index = fault_index;
+        try faults.run(sim, stats, subject, arena_state.allocator(), fault_index);
+    }
+    assert(stats.runs <= options.faults);
+}
+
+fn printSummary(out: *std.Io.Writer, sim: *const simulation.Simulation, options: *const Options, differential_note: []const u8, fault_stats: *const faults.Stats) !void {
     const stats = sim.stats;
-    try out.print("dst seed={d} subject={s} cases={d} sign_verify={d} determinism={d} tamper={d} error_paths={d} differential={s}({d}) violations={d} {s}\n", .{
-        sim.seed,          @tagName(options.subject),                   stats.cases,
-        stats.sign_verify, stats.determinism,                           stats.tamper,
-        stats.error_paths, differential_note,                           stats.differential,
-        stats.violations,  if (stats.violations == 0) "ok" else "FAIL",
+    try out.print("dst seed={d} subject={s} cases={d} sign_verify={d} determinism={d} tamper={d} error_paths={d} differential={s}({d})", .{
+        sim.seed,          @tagName(options.subject), stats.cases,
+        stats.sign_verify, stats.determinism,         stats.tamper,
+        stats.error_paths, differential_note,         stats.differential,
     });
+    if (options.subject == .library) {
+        try out.print(" faults={d}(rejected={d} masked={d} valid_other={d} changed_valid={d}{s} unchecked_invalid={d})", .{
+            fault_stats.runs,              fault_stats.rejected,      fault_stats.masked,
+            fault_stats.valid_other,       fault_stats.changed_valid, if (options.allow_changed_valid) " allowed" else "",
+            fault_stats.unchecked_invalid,
+        });
+    } else {
+        try out.writeAll(" faults=n/a(reference subject)");
+    }
+    try out.print(" violations={d} {s}\n", .{ stats.violations, if (stats.violations == 0) "ok" else "FAIL" });
 }

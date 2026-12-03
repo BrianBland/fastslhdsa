@@ -73,7 +73,13 @@ for optimize in ReleaseSafe ReleaseFast; do
     step "build aarch64 no-sha2 $optimize" "$ZIG" build -Doptimize="$optimize" -Dtarget=aarch64-linux -Dcpu=generic-sha2
 done
 step "build reference (tools/ref)" tools/ref/build.sh
-step "dst sweep (reference self-test)" env ZIG="$ZIG" scripts/dst-sweep --seeds 4 -- --cases 1 --require-ref --subject reference
+# The library sweep allows faults that release a changed valid signature
+# (counted in the summary) until signing detects them; drop the flag then.
+if [ -d src/slhdsa ]; then
+    step "dst sweep (library, 4 seeds)" env ZIG="$ZIG" scripts/dst-sweep --seeds 4 -- --cases 1 --faults 2 --require-ref --allow-changed-valid
+else
+    step "dst sweep (reference self-test)" env ZIG="$ZIG" scripts/dst-sweep --seeds 4 -- --cases 1 --require-ref --subject reference
+fi
 step "fmt" "$ZIG" fmt --check build.zig src dst
 wait_background_steps
 exit "$status"
