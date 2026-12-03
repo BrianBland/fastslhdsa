@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ZIG="${ZIG:-zig}"
+status=0
+step() {
+    local name="$1"
+    shift
+    local start end
+    start=$(date +%s)
+    if "$@" >/tmp/fastslhdsa-check-$$.log 2>&1; then
+        end=$(date +%s)
+        printf 'green %-48s %ss\n' "$name" "$((end - start))"
+    else
+        end=$(date +%s)
+        printf 'red   %-48s %ss\n' "$name" "$((end - start))"
+        tail -n 40 /tmp/fastslhdsa-check-$$.log
+        status=1
+    fi
+    rm -f /tmp/fastslhdsa-check-$$.log
+}
+for optimize in ReleaseSafe ReleaseFast; do
+    step "test native $optimize" "$ZIG" build test -Doptimize="$optimize"
+    step "test x86_64 baseline (no sha-ni) $optimize" "$ZIG" build test -Doptimize="$optimize" -Dtarget=x86_64-linux -Dcpu=x86_64_v3-sha
+    step "build x86_64 sha-ni $optimize" "$ZIG" build -Doptimize="$optimize" -Dtarget=x86_64-linux -Dcpu=x86_64_v3+sha
+    step "build x86_64 avx512 $optimize" "$ZIG" build -Doptimize="$optimize" -Dtarget=x86_64-linux -Dcpu=x86_64_v4+sha
+    step "build aarch64 $optimize" "$ZIG" build -Doptimize="$optimize" -Dtarget=aarch64-linux -Dcpu=generic+sha2
+    step "build aarch64 no-sha2 $optimize" "$ZIG" build -Doptimize="$optimize" -Dtarget=aarch64-linux -Dcpu=generic-sha2
+done
+step "fmt" "$ZIG" fmt --check build.zig src
+exit "$status"
