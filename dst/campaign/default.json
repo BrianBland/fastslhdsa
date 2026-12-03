@@ -105,6 +105,21 @@
     "fault_move": 2,
     "fault_add": 1,
     "fault_drop": 1,
-    "reseed": 1
+    "reseed": 1,
+    "parameter_set_swap": 0.5
+  },
+  "parameter_set": {
+    "sha2_128s": 8,
+    "sha2_128f": 1,
+    "sha2_192f": 1,
+    "sha2_256f": 1,
+    "shake_128f": 1,
+    "shake_192f": 0.5,
+    "shake_256f": 0.5,
+    "sha2_192s": 0.2,
+    "sha2_256s": 0.1,
+    "shake_128s": 0.2,
+    "shake_192s": 0.1,
+    "shake_256s": 0.1
   }
 }

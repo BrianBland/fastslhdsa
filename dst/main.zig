@@ -7,6 +7,7 @@ const simulation = @import("simulation.zig");
 const subjects = @import("subjects.zig");
 const faults = @import("faults.zig");
 const campaign = @import("campaign.zig");
+const parameter_sets = @import("parameter_sets.zig");
 
 const usage =
     \\usage: dst --seed N [--cases K] [--case C] [--ref PATH] [--require-ref | --no-ref]
@@ -20,6 +21,7 @@ const usage =
     \\  --subject S     library (default) or reference (harness self-test)
     \\  --subject-ref P driver used as the reference subject (default --ref)
     \\  --faults F      fault-injection runs per seed, library only (default 2)
+    \\  --no-sets       skip the one case per fast parameter set each seed runs
     \\  --verbose       print one line per fault run
     \\  --allow-changed-valid  count, instead of failing on, faults other than
     \\                  the randomizer that release a changed valid signature
@@ -53,6 +55,7 @@ const Options = struct {
     report: ?[]const u8 = null,
     edges: ?[]const u8 = null,
     describe: bool = false,
+    sets: bool = true,
 };
 
 const UsageError = error{Usage};
@@ -81,6 +84,8 @@ fn parseOptions(args: *std.process.Args.Iterator) UsageError!Options {
             options.report = args.next() orelse return error.Usage;
         } else if (std.mem.eql(u8, arg, "--edges")) {
             options.edges = args.next() orelse return error.Usage;
+        } else if (std.mem.eql(u8, arg, "--no-sets")) {
+            options.sets = false;
         } else if (std.mem.eql(u8, arg, "--describe")) {
             options.describe = true;
         } else if (std.mem.eql(u8, arg, "--verbose")) {
@@ -165,6 +170,7 @@ pub fn main(init: std.process.Init) !u8 {
                 return if (sim.stats.violations == 0) 0 else 1;
             }
             try runAll(&sim, &options, library, gpa);
+            try runSets(&sim, &options, gpa);
             try runFaults(&sim, &options, &fault_stats, library, gpa);
         },
         .reference => {
@@ -189,6 +195,15 @@ fn runAll(sim: *simulation.Simulation, options: *const Options, subject: anytype
         try simulation.runCase(sim, subject, arena_state.allocator());
     }
     assert(sim.stats.cases == count);
+}
+
+fn runSets(sim: *simulation.Simulation, options: *const Options, gpa: std.mem.Allocator) !void {
+    if (options.only_case != null or !options.sets) return;
+    var arena_state = std.heap.ArenaAllocator.init(gpa);
+    defer arena_state.deinit();
+    sim.phase = "set";
+    try parameter_sets.runSeed(sim, arena_state.allocator(), sim.seed);
+    sim.phase = "case";
 }
 
 fn runFaults(sim: *simulation.Simulation, options: *const Options, stats: *faults.Stats, subject: anytype, gpa: std.mem.Allocator) !void {
@@ -229,4 +244,5 @@ test {
     _ = @import("case.zig");
     _ = @import("spec.zig");
     _ = @import("features.zig");
+    _ = @import("parameter_sets.zig");
 }

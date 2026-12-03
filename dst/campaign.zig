@@ -14,6 +14,7 @@ const faults = @import("faults.zig");
 const simulation = @import("simulation.zig");
 const coverage = @import("coverage.zig");
 const features_mod = @import("features.zig");
+const parameter_sets = @import("parameter_sets.zig");
 const Features = features_mod.Features;
 
 /// Spec files and edge maps are bounded so a corrupt file cannot exhaust memory.
@@ -110,6 +111,7 @@ fn runLine(sim: *simulation.Simulation, stats: *faults.Stats, subject: anytype, 
 /// can be compared.
 fn runSpec(sim: *simulation.Simulation, stats: *faults.Stats, subject: anytype, arena: std.mem.Allocator, spec: *const spec_mod.Spec) ![]const u8 {
     const case = try spec_mod.materialize(spec, arena);
+    if (spec.parameter_set != .sha2_128s) return runOtherSet(sim, arena, spec, &case);
     try noteShape(sim, spec, &case);
     if (case.context.len > params.context_bytes_max) {
         try checkOversizedContext(sim, subject, &case);
@@ -144,6 +146,26 @@ fn runSpec(sim: *simulation.Simulation, stats: *faults.Stats, subject: anytype, 
     var digest: [std.crypto.hash.sha2.Sha256.digest_length]u8 = undefined;
     std.crypto.hash.sha2.Sha256.hash(&signed.signature, &digest, .{});
     const hex = std.fmt.bytesToHex(digest[0..signature_digest_bytes].*, .lower);
+    return arena.dupe(u8, &hex);
+}
+
+fn runOtherSet(sim: *simulation.Simulation, arena: std.mem.Allocator, spec: *const spec_mod.Spec, case: *const case_mod.Case) ![]const u8 {
+    try sim.note("mode:{s}", .{@tagName(spec.mode)});
+    try sim.note("set:{s}:mode:{s}", .{ @tagName(spec.parameter_set), @tagName(spec.mode) });
+    try sim.note("set:{s}:message:{s}", .{ @tagName(spec.parameter_set), messageClass(case.message.len) });
+    try sim.note("set:{s}:context:{s}", .{ @tagName(spec.parameter_set), contextClass(case.context.len) });
+    const request: parameter_sets.Request = .{
+        .seed = spec.seed,
+        .mode = spec.mode,
+        .pre_hash = spec.pre_hash,
+        .message = case.message,
+        .context = case.context,
+        .opt_rand = spec.opt_rand,
+    };
+    const digest = switch (spec.parameter_set) {
+        inline else => |set| try parameter_sets.run(set, sim, &request),
+    };
+    const hex = std.fmt.bytesToHex(digest, .lower);
     return arena.dupe(u8, &hex);
 }
 
@@ -280,6 +302,7 @@ pub fn describe(out: *std.Io.Writer) !void {
         context_bytes_max: usize,
         coverage_counters: usize,
         capabilities: []const []const u8,
+        parameter_sets: []const []const u8,
     };
     const description: Description = .{
         .points = comptime tagNames(fault.Point),
@@ -292,6 +315,7 @@ pub fn describe(out: *std.Io.Writer) !void {
         .context_bytes_max = params.context_bytes_max,
         .coverage_counters = coverage.counters().len,
         .capabilities = comptime capabilities(),
+        .parameter_sets = comptime tagNames(parameter_sets.ParameterSet),
     };
     try std.json.Stringify.value(description, .{}, out);
     try out.writeAll("\n");

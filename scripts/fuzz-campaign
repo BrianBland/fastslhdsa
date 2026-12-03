@@ -224,8 +224,21 @@ def fresh_spec(rng, config, description):
     spec["fill"] = pick(rng, config["fill"], description["fills"])
     count = 0 if spec["context_bytes"] > CONTEXT_MAX else int(pick(rng, config["faults"]["count"]))
     spec["faults"] = [fault_spec(rng, config, description) for _ in range(count)]
+    origin = "fresh:%s" % message_kind
+    if "parameter_sets" in description and "parameter_set" in config:
+        spec["parameter_set"] = pick(rng, config["parameter_set"], description["parameter_sets"])
+        if spec["parameter_set"] != "sha2_128s":
+            origin = "fresh:set"
+    fit_parameter_set(spec)
     extend_spec(rng, config, description, spec)
-    return spec, "fresh:%s" % message_kind
+    return spec, origin
+
+
+def fit_parameter_set(spec):
+    """Sets other than SHA2-128s take no faults and no oversized context."""
+    if spec.get("parameter_set", "sha2_128s") != "sha2_128s":
+        spec["faults"] = []
+        spec["context_bytes"] = min(spec["context_bytes"], CONTEXT_MAX)
 
 
 def extend_spec(rng, config, description, spec):
@@ -280,7 +293,10 @@ def mutate_spec(rng, config, description, base):
             spec["faults"].pop(rng.randrange(len(spec["faults"])))
         elif name == "reseed":
             spec["seed"] = rng.getrandbits(63)
+        elif name == "parameter_set_swap" and "parameter_sets" in description:
+            spec["parameter_set"] = pick(rng, config.get("parameter_set", {"*": 1}), description["parameter_sets"])
         clamp_context(spec)
+        fit_parameter_set(spec)
     spec["faults"] = spec["faults"][:3]
     return spec, "mutate:%s" % "+".join(names)
 
@@ -590,15 +606,29 @@ def run_slice(config, config_file, state):
             admitted += 1
 
     objectives = []
+    # Group by signature (invariant and message without numbers): only the
+    # first spec of each signature is minimized and kept.
+    seen = {}
     for item in violations:
         spec = specs[item["index"]]
         invariant = item["line"].split("invariant=")[1].split(":")[0]
+        signature = "violation:" + invariant + ":" + "".join(c for c in item["line"].split("invariant=")[1] if not c.isdigit())
+        seen[signature] = seen.get(signature, 0) + 1
+        if seen[signature] > 1:
+            continue
         minimized = minimize(binary, spec, cpus[0], invariant)
         objectives.append(objective("violation:" + invariant, spec, item["line"], binary, number, minimized))
     for item in crashes:
         spec = specs[item["index"]]
+        signature = "crash:" + "".join(c for c in item["tail"][-300:] if not c.isdigit())
+        seen[signature] = seen.get(signature, 0) + 1
+        if seen[signature] > 1:
+            continue
         minimized = minimize(binary, spec, cpus[0], "crash")
         objectives.append(objective("crash", spec, item["tail"], binary, number, minimized))
+    repeated = {signature: count for signature, count in seen.items() if count > 1}
+    if repeated:
+        log("objective signatures seen more than once: %s" % json.dumps(repeated)[:1000])
     objectives += equivalence_probes(config, rng, backend, specs, reports, cpus[0], number)
     if objectives:
         events.append({"kind": "objective", "detail": objectives})

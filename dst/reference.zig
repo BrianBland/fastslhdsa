@@ -5,11 +5,13 @@ const assert = std.debug.assert;
 const params = @import("params.zig");
 
 pub const default_path = "output/ref/bin/slhdsa-ref";
+/// Largest signature of any parameter set (SLH-DSA-SHA2-256f and SHAKE-256f).
+pub const signature_bytes_any_max = 49856;
 /// One response line holds at most a signature plus framing, in hex.
-const line_bytes_max = 4 * params.signature_bytes + 1024;
+const line_bytes_max = 4 * signature_bytes_any_max + 1024;
 /// One request line holds at most a key, message, context and signature.
 pub const message_bytes_max = 1024 * 1024;
-const request_bytes_max = 2 * (message_bytes_max + params.signature_bytes + 1024);
+const request_bytes_max = 2 * (message_bytes_max + signature_bytes_any_max + 1024);
 
 pub const Error = error{ ReferenceProtocol, ReferenceExited } ||
     std.Io.Writer.Error || std.Io.Reader.DelimiterError;
@@ -116,6 +118,57 @@ pub const Reference = struct {
         try writeHex(w, request.context);
         try writeHex(w, request.signature);
         const line = try self.roundTrip();
+        if (std.mem.eql(u8, line, "err ctx_length")) return error.ContextTooLong;
+        if (std.mem.eql(u8, line, "ok 1")) return true;
+        if (std.mem.eql(u8, line, "ok 0")) return false;
+        return error.ReferenceProtocol;
+    }
+};
+
+/// Calls for any parameter set by its FIPS 205 name, with caller-sized buffers.
+pub const Named = struct {
+    reference: *Reference,
+    name: []const u8,
+
+    pub fn keygen(self: Named, sk_seed: []const u8, sk_prf: []const u8, pk_seed: []const u8, secret_key: []u8, public_key: []u8) Error!void {
+        const w = &self.reference.writer.interface;
+        try w.print("keygen {s}", .{self.name});
+        try writeHex(w, sk_seed);
+        try writeHex(w, sk_prf);
+        try writeHex(w, pk_seed);
+        var fields = try Fields.parse(try self.reference.roundTrip());
+        try fields.expectHex(secret_key);
+        try fields.expectHex(public_key);
+        try fields.expectEnd();
+    }
+
+    pub fn sign(self: Named, mode: params.Mode, pre_hash: params.PreHash, secret_key: []const u8, message: []const u8, context: []const u8, opt_rand: ?[]const u8, signature: []u8) (Error || params.SignError)!void {
+        assert(message.len <= message_bytes_max);
+        const w = &self.reference.writer.interface;
+        try w.print("sign {s}", .{self.name});
+        try writeMode(w, mode, pre_hash);
+        try writeHex(w, secret_key);
+        try writeHex(w, message);
+        try writeHex(w, context);
+        try writeHex(w, opt_rand orelse &.{});
+        const line = try self.reference.roundTrip();
+        if (std.mem.eql(u8, line, "err ctx_length")) return error.ContextTooLong;
+        var fields = try Fields.parse(line);
+        try fields.expectHex(signature);
+        try fields.expectEnd();
+    }
+
+    pub fn verify(self: Named, mode: params.Mode, pre_hash: params.PreHash, public_key: []const u8, message: []const u8, context: []const u8, signature: []const u8) (Error || params.SignError)!bool {
+        assert(message.len <= message_bytes_max);
+        assert(signature.len <= signature_bytes_any_max + 1);
+        const w = &self.reference.writer.interface;
+        try w.print("verify {s}", .{self.name});
+        try writeMode(w, mode, pre_hash);
+        try writeHex(w, public_key);
+        try writeHex(w, message);
+        try writeHex(w, context);
+        try writeHex(w, signature);
+        const line = try self.reference.roundTrip();
         if (std.mem.eql(u8, line, "err ctx_length")) return error.ContextTooLong;
         if (std.mem.eql(u8, line, "ok 1")) return true;
         if (std.mem.eql(u8, line, "ok 0")) return false;

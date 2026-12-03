@@ -145,3 +145,11 @@ const domain_prehash = 0x02;
             if (signature.len != signature_bytes) return error.SignatureLength;
             const prefix = [2]u8{ domain_prehash, @truncate(context.len) };
 @end
+
+@mutation sha2-192-256-hash-with-sha256
+@file src/slhdsa/hash.zig
+@search
+        const uses_sha512 = p.family == .sha2 and p.category > 1;
+@replace
+        const uses_sha512 = p.family == .sha2 and p.category > 5;
+@end

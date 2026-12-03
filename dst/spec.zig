@@ -10,6 +10,7 @@ const fault = @import("fastslhdsa").fault;
 const params = @import("params.zig");
 const case_mod = @import("case.zig");
 const faults = @import("faults.zig");
+pub const ParameterSet = @import("parameter_sets.zig").ParameterSet;
 
 pub const OptRand = enum { deterministic, random, pk_seed, zero, ones };
 pub const Fill = enum { random, zero, ones, counter };
@@ -34,6 +35,9 @@ pub const Spec = struct {
     opt_rand: OptRand = .deterministic,
     fill: Fill = .random,
     faults: []const FaultSpec = &.{},
+    /// Sets other than SHA2-128s run the generic checks (parameter_sets.zig),
+    /// without faults.
+    parameter_set: ParameterSet = .sha2_128s,
 };
 
 pub const Invalid = error{InvalidSpec};
@@ -48,6 +52,10 @@ pub fn validate(spec: *const Spec) Invalid!void {
     if (spec.message_bytes > case_mod.message_bytes_limit) return error.InvalidSpec;
     if (spec.context_bytes > context_bytes_oversized) return error.InvalidSpec;
     if (spec.mode == .internal and spec.context_bytes != 0) return error.InvalidSpec;
+    if (spec.parameter_set != .sha2_128s) {
+        if (spec.faults.len != 0) return error.InvalidSpec;
+        if (spec.context_bytes > params.context_bytes_max) return error.InvalidSpec;
+    }
     for (spec.faults) |fault_spec| {
         if (fault_spec.position_permille >= faults.permille) return error.InvalidSpec;
     }
