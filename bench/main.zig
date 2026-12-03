@@ -136,6 +136,7 @@ pub fn main(init: std.process.Init) !void {
     try writer.flush();
 
     try breakdown(io, writer, &key_pair.secret_key);
+    try kernelBench(io, writer, &key_pair.secret_key);
 
     for (samples[0..verify_runs]) |*sample| {
         const timer = Timer.begin(io);
@@ -203,4 +204,62 @@ fn breakdown(io: Io, writer: *Io.Writer, secret_key: *const Scheme.SecretKey) !v
         try report(writer, name, &samples[2 + layer]);
     }
     try writer.flush();
+}
+
+const kernel_repetitions = 300;
+const Kernels = if (slhdsa.kernels.enabled(sign_params)) slhdsa.kernels.TreesOf(sign_params) else void;
+const kernel_lanes_log2 = if (Kernels == void) 0 else std.math.log2_int(usize, Kernels.lanes);
+/// Compressions per leaf of an XMSS tree: len chains of PRF and w - 1 F, then T_len.
+const xmss_leaf_compressions = sign_params.len() * sign_params.w() + 10;
+/// Compressions per FORS leaf: PRF and F, plus the H above it.
+const fors_leaf_compressions = 3;
+const fors_bench_height = 9;
+
+/// Fastest of many short kernel runs, per lane-compression: preemption on a shared machine
+/// hits long runs, so the minimum of short ones is the kernel's own cost.
+fn kernelBench(io: Io, writer: *Io.Writer, secret_key: *const Scheme.SecretKey) !void {
+    if (Kernels == void) return;
+    const n = sign_params.n;
+    const context = Scheme.Hash.init(secret_key[2 * n .. 3 * n]);
+    const kernel_context = Kernels.Context.init(&context, secret_key[0..n]);
+    var tree_address: Address = .{};
+    tree_address.setLayerAddress(1);
+    tree_address.setTreeAddress(3);
+    var fors_address: Address = .{};
+    fors_address.setTreeAddress(3);
+    fors_address.setTypeAndClear(.fors_tree);
+    fors_address.setKeyPairAddress(5);
+    var xmss_fastest: Sample = .{ .nanoseconds = std.math.maxInt(u64), .cycles = std.math.maxInt(u64) };
+    var fors_fastest = xmss_fastest;
+    for (0..kernel_repetitions) |repetition| {
+        var root: [n]u8 = undefined;
+        var auth: [kernel_lanes_log2][n]u8 = undefined;
+        const xmss_timer = Timer.begin(io);
+        Kernels.subtree(.xmss, kernel_lanes_log2, &kernel_context, &tree_address, @intCast(repetition % 8), null, &auth, null, &root);
+        xmss_fastest = fastest(xmss_fastest, xmss_timer.end());
+        std.mem.doNotOptimizeAway(&root);
+        if (repetition % 8 != 0) continue;
+        var fors_auth: [fors_bench_height][n]u8 = undefined;
+        const fors_timer = Timer.begin(io);
+        Kernels.subtree(.fors, fors_bench_height, &kernel_context, &fors_address, @intCast(repetition % 16), null, &fors_auth, null, &root);
+        fors_fastest = fastest(fors_fastest, fors_timer.end());
+        std.mem.doNotOptimizeAway(&root);
+    }
+    try reportPerCompression(writer, "xmss leaves", xmss_fastest, Kernels.lanes * xmss_leaf_compressions);
+    try reportPerCompression(writer, "fors 2^9", fors_fastest, (1 << fors_bench_height) * fors_leaf_compressions);
+    try writer.flush();
+}
+
+fn fastest(a: Sample, b: Sample) Sample {
+    return .{ .nanoseconds = @min(a.nanoseconds, b.nanoseconds), .cycles = @min(a.cycles, b.cycles) };
+}
+
+fn reportPerCompression(writer: *Io.Writer, name: []const u8, sample: Sample, compressions: u64) !void {
+    const count: f64 = @floatFromInt(compressions);
+    try writer.print("{s:<12} fastest {d:>6.2} ns {d:>6.2} TSC cycles per compression ({d} compressions)\n", .{
+        name,
+        @as(f64, @floatFromInt(sample.nanoseconds)) / count,
+        @as(f64, @floatFromInt(sample.cycles)) / count,
+        compressions,
+    });
 }
