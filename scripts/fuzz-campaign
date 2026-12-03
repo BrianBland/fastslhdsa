@@ -229,6 +229,11 @@ def fresh_spec(rng, config, description):
         spec["parameter_set"] = pick(rng, config["parameter_set"], description["parameter_sets"])
         if spec["parameter_set"] != "sha2_128s":
             origin = "fresh:set"
+    weights = config.get("scheduled")
+    if weights and "scheduled" in description.get("capabilities", []) and spec["context_bytes"] <= CONTEXT_MAX:
+        if rng.random() < weights["share"]:
+            spec["scheduled"] = scheduled_spec(rng, weights, description)
+            origin = "fresh:scheduled"
     probes = int(pick(rng, config.get("verify_probes", {"0": 1})))
     if probes and spec["context_bytes"] <= CONTEXT_MAX:
         spec["verify_probes"] = probes
@@ -237,11 +242,33 @@ def fresh_spec(rng, config, description):
     return spec, origin
 
 
+def scheduled_spec(rng, weights, description):
+    """Job-decomposed signing of the spec's request (dst/scheduled.zig)."""
+    scheduled = {"threads": int(pick(rng, weights["threads"]))}
+    if rng.random() < weights["permuted_order"]:
+        scheduled["order_seed"] = rng.getrandbits(63)
+    scheduled["cache_layers"] = int(pick(rng, weights["cache_layers"]))
+    if scheduled["cache_layers"] == 0:
+        scheduled["shape"] = pick(rng, weights["shape"])
+    else:
+        scheduled["key"] = rng.randrange(2)
+        scheduled["check_cache"] = pick(rng, weights["check_cache"]) == "true"
+        if rng.random() < weights["corrupt"]:
+            scheduled["corrupt"] = {"target": pick(rng, weights["corrupt_target"]), "position_permille": rng.randint(0, 999), "bit": rng.getrandbits(32)}
+    scheduled["redundant_roots"] = rng.random() < weights["redundant_roots"]
+    scheduled["verify_after_sign"] = rng.random() < weights["verify_after_sign"]
+    if rng.random() < weights["fault"]:
+        position = pick(rng, {"uniform": 3, "last": 1})
+        scheduled["fault"] = {"point": pick(rng, weights["fault_points"], description["points"]), "position_permille": rng.randint(0, 999) if position == "uniform" else 999, "bit": rng.getrandbits(32)}
+    return scheduled
+
+
 def fit_parameter_set(spec):
     """Sets other than SHA2-128s take no faults and no oversized context."""
     if spec.get("parameter_set", "sha2_128s") != "sha2_128s":
         spec["faults"] = []
         spec.pop("verify_probes", None)
+        spec.pop("scheduled", None)
         spec["context_bytes"] = min(spec["context_bytes"], CONTEXT_MAX)
 
 
@@ -297,6 +324,20 @@ def mutate_spec(rng, config, description, base):
             spec["faults"].pop(rng.randrange(len(spec["faults"])))
         elif name == "reseed":
             spec["seed"] = rng.getrandbits(63)
+        elif name == "scheduled_perturb" and config.get("scheduled") and "scheduled" in description.get("capabilities", []):
+            fresh = scheduled_spec(rng, config["scheduled"], description)
+            current = spec.get("scheduled") or {}
+            key = rng.choice(sorted(fresh))
+            current[key] = fresh[key]
+            if current.get("cache_layers", 0) == 0:
+                for dependent in ("corrupt", "key", "check_cache"):
+                    current.pop(dependent, None)
+            else:
+                current.pop("shape", None)
+                current.setdefault("key", 0)
+            current.setdefault("threads", 1)
+            spec["scheduled"] = current
+            spec["context_bytes"] = min(spec["context_bytes"], CONTEXT_MAX)
         elif name == "parameter_set_swap" and "parameter_sets" in description:
             spec["parameter_set"] = pick(rng, config.get("parameter_set", {"*": 1}), description["parameter_sets"])
         clamp_context(spec)

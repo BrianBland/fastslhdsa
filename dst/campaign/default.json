@@ -130,7 +130,8 @@
     "fault_add": 1,
     "fault_drop": 1,
     "reseed": 1,
-    "parameter_set_swap": 0.5
+    "parameter_set_swap": 0.5,
+    "scheduled_perturb": 1.5
   },
   "parameter_set": {
     "sha2_128s": 8,
@@ -150,5 +151,46 @@
     "0": 2,
     "8": 2,
     "32": 1
+  },
+  "scheduled": {
+    "share": 0.35,
+    "threads": {
+      "1": 2,
+      "2": 2,
+      "3": 1,
+      "4": 2,
+      "5": 1,
+      "6": 1,
+      "7": 1,
+      "8": 2
+    },
+    "permuted_order": 0.6,
+    "shape": {
+      "default": 3,
+      "fine": 1
+    },
+    "cache_layers": {
+      "0": 5,
+      "1": 3,
+      "2": 1
+    },
+    "check_cache": {
+      "true": 3,
+      "false": 1
+    },
+    "corrupt": 0.6,
+    "corrupt_target": {
+      "random": 1,
+      "auth_path": 3,
+      "root": 2,
+      "wots_signature": 2
+    },
+    "redundant_roots": 0.3,
+    "verify_after_sign": 0.15,
+    "fault": 0.35,
+    "fault_points": {
+      "*": 1,
+      "cache_entry": 3
+    }
   }
 }

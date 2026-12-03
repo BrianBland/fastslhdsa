@@ -30,7 +30,10 @@ error.
 | tamper | one flipped bit in signature, message, context or public key, a pure or pre-hash signature checked in another mode, or with another pre-hash function, is rejected by both implementations |
 | error_paths | signature one byte short or long is rejected; a 256-byte context fails signing with ContextTooLong and fails verification |
 | verify_differential | campaign specs with verify_probes: random, multi-bit, zeroed, layer-swapped, FORS-tree-swapped, spliced and structure-uniform one-bit corruptions get the same verdict from the library and the reference, and a changed signature never verifies |
-| fault_hook, fault_plan, fault_release, fault_verify | see below |
+| parallel_determinism | job-decomposed signing on 1 to 8 threads (a real Pool), permuted job orders and a finer job shape signs the bytes of sequential signing |
+| cache_equivalence | signing with a 1- or 2-layer KeyCache (keys from a two-key pool, each cache built once per process) signs the same bytes |
+| cache_corruption | one bit flipped in a cached node, an authentication-path node, a root on the path or a cached WOTS+ chain gives CacheMismatch with a zeroed signature or the same bytes; a changed signature that verifies (a WOTS+ key signing a second value) is a violation with or without check_cache |
+| fault_hook, fault_plan, fault_release, fault_verify | see below; scheduled signing with redundant_roots or verify_after_sign also releases only the clean bytes or an error |
 
 Each invariant has a mutation in `dst/mutations/` that the simulation must kill.
 
@@ -80,6 +83,11 @@ the same invariants plus the faults each spec names, and `--report` gets one
 line per spec: violations, bounded feature labels, code edges (with
 `-Ddst-coverage=true`, which instruments the library with inline 8-bit
 counters) and a digest of the clean signature. A spec whose context is 256
-bytes checks only the ContextTooLong paths. `--describe` prints the
+bytes checks only the ContextTooLong paths. `parameter_set` runs another
+FIPS 205 set through the generic checks; `scheduled` adds job-decomposed
+signing (threads, order_seed, shape, cache_layers, check_cache, corrupt,
+redundant_roots, verify_after_sign, fault). Every seed of the seed mode
+also runs one case on each fast set and one scheduled case (`--no-sets`
+skips them). `--describe` prints the
 dimensions a generator may draw from. `scripts/fuzz-campaign` generates,
 keeps and steers specs; see `campaign/README.md`.
