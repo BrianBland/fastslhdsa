@@ -76,7 +76,8 @@ step "build reference (tools/ref)" tools/ref/build.sh
 # The library sweep allows faults that release a changed valid signature
 # (counted in the summary) until signing detects them; drop the flag then.
 if [ -d src/slhdsa ]; then
-    step "dst sweep (library, 4 seeds)" env ZIG="$ZIG" scripts/dst-sweep --seeds 4 -- --cases 1 --faults 2 --require-ref --allow-changed-valid
+    step "dst sweep (library native, 4 seeds)" env ZIG="$ZIG" scripts/dst-sweep --seeds 4 -- --cases 1 --faults 2 --require-ref --allow-changed-valid
+    step "dst sweep (library no sha-ni, 2 seeds)" env ZIG="$ZIG" scripts/dst-sweep --seeds 2 --build-arg -Dtarget=x86_64-linux --build-arg -Dcpu=x86_64_v3-sha -- --cases 1 --faults 0 --require-ref
 else
     step "dst sweep (reference self-test)" env ZIG="$ZIG" scripts/dst-sweep --seeds 4 -- --cases 1 --require-ref --subject reference
 fi

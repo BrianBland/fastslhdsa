@@ -2,7 +2,11 @@
 # Runs the deterministic simulation over seeds first..first+seeds-1 in
 # parallel and fails if any seed reports a violation.
 #
-#   scripts/dst-sweep [--first S] [--seeds N] [--jobs J] [-- dst arguments]
+#   scripts/dst-sweep [--first S] [--seeds N] [--jobs J] [--build-arg ARG]...
+#                     [-- dst arguments]
+#
+# --build-arg passes ARG to zig build (e.g. -Dtarget=x86_64-linux
+# -Dcpu=x86_64_v3-sha) so the sweep runs another SHA-256 backend.
 #
 # Defaults: --first 1 --seeds 16 --jobs $(nproc); dst arguments default to
 # --cases 4 --require-ref. Each failing seed's output is printed in full.
@@ -13,11 +17,13 @@ first=1
 seeds=16
 jobs="$(nproc)"
 dst_arguments=()
+build_arguments=()
 while [ $# -gt 0 ]; do
     case "$1" in
     --first) first="$2"; shift 2 ;;
     --seeds) seeds="$2"; shift 2 ;;
     --jobs) jobs="$2"; shift 2 ;;
+    --build-arg) build_arguments+=("$2"); shift 2 ;;
     --) shift; dst_arguments=("$@"); break ;;
     *) echo "usage: $0 [--first S] [--seeds N] [--jobs J] [-- dst arguments]" >&2; exit 2 ;;
     esac
@@ -26,8 +32,8 @@ if [ ${#dst_arguments[@]} -eq 0 ]; then
     dst_arguments=(--cases 4 --require-ref)
 fi
 
-prefix="output/dst"
-"$ZIG" build dst-install --prefix "$prefix" >/dev/null
+prefix="output/dst/$(printf '%s' "${build_arguments[*]:-native}" | tr -c 'A-Za-z0-9_.+-' '_')"
+"$ZIG" build dst-install --prefix "$prefix" "${build_arguments[@]}" >/dev/null
 binary="$prefix/bin/dst"
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
