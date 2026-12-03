@@ -1,0 +1,816 @@
+#!/usr/bin/env python3
+"""Steered fuzz campaign over the deterministic simulation (dst/).
+
+    scripts/fuzz-campaign run [--config FILE] [--slices N] [--until-event]
+    scripts/fuzz-campaign status [--last N]
+    scripts/fuzz-campaign replay [--limit N]      re-run the corpus, compare signatures
+    scripts/fuzz-campaign minimize SPEC_JSON      shrink a violating spec
+
+A slice generates specs (dst/spec.zig) from the operator weights in the
+config (dst/campaign/*.json): fresh specs from the generators and mutated
+corpus specs. It runs them on one backend's coverage build of dst (zig build
+dst-install -Ddst-coverage=true), pinned to the configured CPUs, and keeps a
+spec in the corpus when it reaches a feature label or code edge no earlier
+spec reached. Each slice writes a progress file; violations and crashes are
+minimized and kept with a repro command. --until-event stops at the first
+event a steering agent should act on: an objective (violation, crash,
+backend or revision mismatch), a coverage plateau, new upstream commits
+touching the library, or a changed simulation description.
+
+State lives in output/fuzz (corpus/, objectives/, progress/, edges/, bin/,
+state.json); the corpus survives config and generator changes because a
+spec describes its whole case.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import random
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+STATE_DIR = os.path.join(ROOT, "output", "fuzz")
+REFERENCE = os.path.join(ROOT, "output", "ref", "bin", "slhdsa-ref")
+ZIG = os.environ.get("ZIG", "zig")
+
+N = 16
+H_MSG_PREFIX = 3 * N  # R || PK.seed || PK.root before M'
+PRF_MSG_PREFIX = N  # opt_rand before M', after the HMAC key block
+M_PRIME_PREFIX = 2  # domain byte, context length byte
+OID_BYTES = 11
+CONTEXT_MAX = 255
+DIGEST_BYTES = {
+    "sha2_224": 28, "sha2_256": 32, "sha2_384": 48, "sha2_512": 64, "sha2_512_224": 28,
+    "sha2_512_256": 32, "sha3_224": 28, "sha3_256": 32, "sha3_384": 48, "sha3_512": 64,
+    "shake_128": 32, "shake_256": 64,
+}
+# Block (rate) bytes and minimum padding bytes of each pre-hash function.
+PREHASH_RATE = {
+    "sha2_224": (64, 9), "sha2_256": (64, 9), "sha2_384": (128, 17), "sha2_512": (128, 17),
+    "sha2_512_224": (128, 17), "sha2_512_256": (128, 17), "sha3_224": (144, 1), "sha3_256": (136, 1),
+    "sha3_384": (104, 1), "sha3_512": (72, 1), "shake_128": (168, 1), "shake_256": (136, 1),
+}
+
+
+def log(message):
+    print(message, flush=True)
+
+
+def path(*parts):
+    return os.path.join(STATE_DIR, *parts)
+
+
+def read_json(file, default):
+    try:
+        with open(file) as handle:
+            return json.load(handle)
+    except FileNotFoundError:
+        return default
+
+
+def write_json(file, value):
+    os.makedirs(os.path.dirname(file), exist_ok=True)
+    temporary = file + ".tmp"
+    with open(temporary, "w") as handle:
+        json.dump(value, handle, indent=1, sort_keys=True)
+        handle.write("\n")
+    os.replace(temporary, file)
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+def git(*args):
+    return subprocess.run(["git", "-C", ROOT, *args], capture_output=True, text=True, check=False).stdout.strip()
+
+
+def source_identity():
+    """HEAD and a hash of every source the simulation builds from (Zig files
+    of src/ and dst/, build.zig and build.zig.zon, tracked or not), so config
+    and documentation edits reuse the build and its edge map."""
+    head = git("rev-parse", "HEAD")
+    hasher = hashlib.sha256()
+    files = [os.path.join(ROOT, "build.zig"), os.path.join(ROOT, "build.zig.zon")]
+    for top in ("src", "dst"):
+        for directory, _, names in os.walk(os.path.join(ROOT, top)):
+            files += [os.path.join(directory, name) for name in names if name.endswith(".zig")]
+    for file in sorted(files):
+        hasher.update(os.path.relpath(file, ROOT).encode() + b"\0")
+        with open(file, "rb") as handle:
+            hasher.update(handle.read())
+    return head, hasher.hexdigest()[:8]
+
+
+# ---------------------------------------------------------------- weights
+
+
+def pick(rng, weights, universe=None):
+    """A key drawn with probability proportional to its weight; '*' spreads
+    its weight over every value of universe not listed explicitly."""
+    items = []
+    for key, weight in weights.items():
+        if key == "*":
+            continue
+        if universe is not None and key not in universe:
+            continue
+        items.append((key, float(weight)))
+    if "*" in weights and universe is not None:
+        listed = {key for key, _ in items}
+        items += [(value, float(weights["*"])) for value in universe if value not in listed]
+    items = [(key, weight) for key, weight in items if weight > 0]
+    if not items:
+        raise SystemExit("fuzz-campaign: no positive weight among %r" % (weights,))
+    total = sum(weight for _, weight in items)
+    x = rng.random() * total
+    for key, weight in items:
+        x -= weight
+        if x < 0:
+            return key
+    return items[-1][0]
+
+
+# -------------------------------------------------------------- generators
+
+
+def m_prime_bytes(spec):
+    if spec["mode"] == "internal":
+        return spec["message_bytes"]
+    if spec["mode"] == "pure":
+        return M_PRIME_PREFIX + spec["context_bytes"] + spec["message_bytes"]
+    return M_PRIME_PREFIX + spec["context_bytes"] + OID_BYTES + DIGEST_BYTES[spec["pre_hash"]]
+
+
+def boundary_total(rng, config):
+    return rng.choice(config["boundaries"]) + 64 * rng.randint(0, config["boundary_blocks_max"])
+
+
+def land_on_boundary(rng, config, spec, prefix):
+    """Sets the message (or, for pre-hash, the context) length so prefix + M'
+    ends at a configured SHA-256 block boundary."""
+    target = boundary_total(rng, config)
+    if spec["mode"] == "prehash":
+        fixed = prefix + M_PRIME_PREFIX + OID_BYTES + DIGEST_BYTES[spec["pre_hash"]]
+        context = target - fixed
+        while context < 0:
+            context += 64
+        while context > CONTEXT_MAX:
+            context -= 64
+        if context >= 0 and spec["context_bytes"] <= CONTEXT_MAX:
+            spec["context_bytes"] = context
+        spec["message_bytes"] = rng.randint(0, 200)
+        return
+    fixed = prefix + (0 if spec["mode"] == "internal" else M_PRIME_PREFIX + spec["context_bytes"])
+    message = target - fixed
+    while message < 0:
+        message += 64
+    spec["message_bytes"] = message
+
+
+def message_length(rng, config, spec, kind):
+    if kind == "empty":
+        spec["message_bytes"] = 0
+    elif kind == "tiny":
+        spec["message_bytes"] = rng.randint(1, N)
+    elif kind == "short":
+        spec["message_bytes"] = rng.randint(N + 1, 200)
+    elif kind == "long":
+        spec["message_bytes"] = rng.randint(201, 4096)
+    elif kind == "huge":
+        spec["message_bytes"] = max(0, rng.choice(config["huge_bytes"]) - rng.randint(0, 64))
+    elif kind == "h_msg_boundary":
+        land_on_boundary(rng, config, spec, H_MSG_PREFIX)
+    elif kind == "prf_msg_boundary":
+        land_on_boundary(rng, config, spec, PRF_MSG_PREFIX)
+    elif kind == "raw_boundary":
+        spec["message_bytes"] = boundary_total(rng, config)
+    elif kind == "prehash_rate_boundary":
+        rate, pad = PREHASH_RATE.get(spec["pre_hash"], (64, 9)) if spec["mode"] == "prehash" else (64, 9)
+        spec["message_bytes"] = max(0, rate * rng.randint(1, 3) + rng.choice([0, -1, 1, -pad, 1 - pad]))
+    else:
+        raise SystemExit("fuzz-campaign: unknown message class %s" % kind)
+
+
+def context_length(rng, kind):
+    return {"empty": 0, "partial": rng.randint(1, CONTEXT_MAX - 1), "max": CONTEXT_MAX, "oversized": CONTEXT_MAX + 1}[kind]
+
+
+def fault_spec(rng, config, description):
+    faults = config["faults"]
+    position = pick(rng, faults["position"])
+    return {
+        "point": pick(rng, faults["points"], description["points"]),
+        "position_permille": {"uniform": rng.randint(0, 999), "first": 0, "last": 999}[position],
+        "bit": rng.getrandbits(32),
+        "pass": pick(rng, faults["pass"], description["passes"]),
+    }
+
+
+def fresh_spec(rng, config, description):
+    spec = {"seed": rng.getrandbits(63)}
+    spec["mode"] = pick(rng, config["mode"], description["modes"])
+    spec["pre_hash"] = pick(rng, config["pre_hash"], description["pre_hashes"])
+    context_kind = "empty" if spec["mode"] == "internal" else pick(rng, config["context"])
+    spec["context_bytes"] = context_length(rng, context_kind)
+    message_kind = pick(rng, config["message"])
+    message_length(rng, config, spec, message_kind)
+    spec["opt_rand"] = pick(rng, config["opt_rand"], description["opt_rand"])
+    spec["fill"] = pick(rng, config["fill"], description["fills"])
+    count = 0 if spec["context_bytes"] > CONTEXT_MAX else int(pick(rng, config["faults"]["count"]))
+    spec["faults"] = [fault_spec(rng, config, description) for _ in range(count)]
+    extend_spec(rng, config, description, spec)
+    return spec, "fresh:%s" % message_kind
+
+
+def extend_spec(rng, config, description, spec):
+    """Dimensions that exist only when the simulation describes them
+    (threads, job order, cache tiers, backends inside one binary)."""
+    for dimension in ("threads", "order", "cache"):
+        values = description.get(dimension)
+        weights = config.get(dimension)
+        if values and weights:
+            spec[dimension] = pick(rng, weights, values)
+
+
+def clamp_context(spec):
+    if spec["mode"] == "internal":
+        spec["context_bytes"] = 0
+    spec["context_bytes"] = max(0, min(CONTEXT_MAX + 1, spec["context_bytes"]))
+    if spec["context_bytes"] > CONTEXT_MAX:
+        spec["faults"] = []
+
+
+def mutate_spec(rng, config, description, base):
+    spec = json.loads(json.dumps(base))
+    names = []
+    for _ in range(rng.choice([1, 1, 2])):
+        name = pick(rng, config["mutators"])
+        names.append(name)
+        if name == "message_step":
+            spec["message_bytes"] = max(0, spec["message_bytes"] + rng.choice([-64, -9, -1, 1, 9, 64]))
+        elif name == "message_boundary":
+            message_length(rng, config, spec, rng.choice(["h_msg_boundary", "prf_msg_boundary", "prehash_rate_boundary"]))
+        elif name == "context_step":
+            if spec["mode"] == "internal":
+                spec["mode"] = "pure"
+            spec["context_bytes"] += rng.choice([-1, 1, -64, 64])
+        elif name == "mode_swap":
+            spec["mode"] = rng.choice([mode for mode in description["modes"] if mode != spec["mode"]])
+        elif name == "pre_hash_swap":
+            spec["pre_hash"] = rng.choice(description["pre_hashes"])
+            if spec["mode"] != "prehash":
+                spec["mode"] = "prehash"
+        elif name == "opt_rand_swap":
+            spec["opt_rand"] = rng.choice(description["opt_rand"])
+        elif name == "fault_move" and spec["faults"]:
+            fault = rng.choice(spec["faults"])
+            if rng.random() < 0.5:
+                fault["position_permille"] = max(0, min(999, fault["position_permille"] + rng.choice([-50, -1, 1, 50])))
+            else:
+                fault["point"] = rng.choice(description["points"])
+        elif name == "fault_add":
+            spec["faults"].append(fault_spec(rng, config, description))
+        elif name == "fault_drop" and spec["faults"]:
+            spec["faults"].pop(rng.randrange(len(spec["faults"])))
+        elif name == "reseed":
+            spec["seed"] = rng.getrandbits(63)
+        clamp_context(spec)
+    spec["faults"] = spec["faults"][:3]
+    return spec, "mutate:%s" % "+".join(names)
+
+
+# ---------------------------------------------------------------- binaries
+
+
+def available_backends(config):
+    return [name for name, backend in config["backends"].items() if backend.get("weight", 0) > 0]
+
+
+def binary_id(backend):
+    head, change = source_identity()
+    return "%s-%s-%s" % (backend, head[:10], change)
+
+
+def build(config, backend):
+    """Coverage build of dst for one backend, cached by source identity."""
+    identity = binary_id(backend)
+    prefix = path("bin", identity)
+    binary = os.path.join(prefix, "bin", "dst")
+    if os.path.exists(binary):
+        return identity, binary
+    failed = path("bin", identity + ".failed")
+    if os.path.exists(failed):
+        return identity, None
+    os.makedirs(path("bin"), exist_ok=True)
+    arguments = [ZIG, "build", "dst-install", "-Ddst-coverage=true", "--prefix", prefix] + config["backends"][backend]["build"]
+    log("build %s: %s" % (identity, " ".join(arguments[1:])))
+    result = subprocess.run(arguments, cwd=ROOT, capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        with open(failed, "w") as handle:
+            handle.write(result.stdout + result.stderr)
+        log("build %s failed (see %s)" % (identity, failed))
+        return identity, None
+    return identity, binary
+
+
+def describe(binary):
+    result = subprocess.run([binary, "--describe"], capture_output=True, text=True, check=True)
+    return json.loads(result.stdout)
+
+
+# ---------------------------------------------------------------- execution
+
+
+def run_specs(binary, specs, cpu, edges_file=None, reference=True, timeout=1800):
+    """Runs specs in one process (restarting after a crash) and returns
+    (reports by spec index, violations, crashes)."""
+    reports = {}
+    violations = []
+    crashes = []
+    start = 0
+    work = tempfile.mkdtemp(prefix="fuzz-shard-")
+    try:
+        while start < len(specs):
+            specs_file = os.path.join(work, "specs.jsonl")
+            report_file = os.path.join(work, "report.jsonl")
+            with open(specs_file, "w") as handle:
+                for spec in specs[start:]:
+                    handle.write(json.dumps(spec, sort_keys=True) + "\n")
+            command = ["taskset", "-c", str(cpu), binary, "--specs", specs_file, "--report", report_file]
+            command += ["--require-ref", "--ref", REFERENCE] if reference else ["--no-ref"]
+            if edges_file:
+                command += ["--edges", edges_file]
+            status, output = execute(command, timeout)
+            lines = read_lines(report_file)
+            for line in lines:
+                report = json.loads(line)
+                reports[start + report["index"]] = report
+            for line in output.splitlines():
+                if line.startswith("violation "):
+                    index = int(line.split(" spec=")[1].split()[0])
+                    violations.append({"index": start + index, "line": line})
+            if status in (0, 1) and len(lines) == len(specs) - start:
+                break
+            crashed = start + len(lines)
+            crashes.append({"index": crashed, "status": status, "tail": output[-4000:]})
+            start = crashed + 1
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return reports, violations, crashes
+
+
+def execute(command, timeout):
+    try:
+        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=timeout, check=False)
+        return result.returncode, result.stdout + result.stderr
+    except subprocess.TimeoutExpired as expired:
+        output = (expired.stdout or b"").decode(errors="replace") if isinstance(expired.stdout, bytes) else (expired.stdout or "")
+        return "timeout", output
+
+
+def read_lines(file):
+    try:
+        with open(file) as handle:
+            return [line for line in handle.read().splitlines() if line.strip()]
+    except FileNotFoundError:
+        return []
+
+
+def run_parallel(binary, specs, cpus, edges_file, timeout):
+    """Splits specs over the CPUs, one process each, and merges results;
+    every shard starts from the same known edges, which are then unioned."""
+    shards = [list(range(len(specs)))[index::len(cpus)] for index in range(len(cpus))]
+    work = tempfile.mkdtemp(prefix="fuzz-slice-")
+    results = []
+    try:
+        import concurrent.futures
+
+        with concurrent.futures.ThreadPoolExecutor(len(cpus)) as pool:
+            futures = []
+            for shard, cpu in zip(shards, cpus):
+                if not shard:
+                    continue
+                shard_edges = os.path.join(work, "edges-%s.bin" % cpu)
+                if os.path.exists(edges_file):
+                    shutil.copy(edges_file, shard_edges)
+                futures.append((shard, shard_edges, pool.submit(run_specs, binary, [specs[i] for i in shard], cpu, shard_edges, True, timeout)))
+            for shard, shard_edges, future in futures:
+                results.append((shard, shard_edges, future.result()))
+        reports, violations, crashes = {}, [], []
+        union = None
+        for shard, shard_edges, (shard_reports, shard_violations, shard_crashes) in results:
+            for index, report in shard_reports.items():
+                reports[shard[index]] = report
+            violations += [dict(item, index=shard[item["index"]]) for item in shard_violations]
+            crashes += [dict(item, index=shard[item["index"]]) for item in shard_crashes]
+            if os.path.exists(shard_edges):
+                with open(shard_edges, "rb") as handle:
+                    data = handle.read()
+                union = data if union is None or len(union) != len(data) else bytes(a | b for a, b in zip(union, data))
+        if union is not None:
+            with open(edges_file, "wb") as handle:
+                handle.write(union)
+        return reports, violations, crashes
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+# ------------------------------------------------------------------ corpus
+
+
+def corpus_entries():
+    directory = path("corpus")
+    if not os.path.isdir(directory):
+        return []
+    entries = []
+    for name in sorted(os.listdir(directory)):
+        if name.endswith(".json"):
+            entries.append(read_json(os.path.join(directory, name), None))
+    return [entry for entry in entries if entry]
+
+
+def choose_corpus(rng, entries, feature_counts):
+    """Favours entries holding rarely reached features."""
+    weights = []
+    for entry in entries:
+        weights.append(sum(1.0 / max(1, feature_counts.get(label, 1)) for label in entry["features"]) + 0.01)
+    return rng.choices(entries, weights=weights, k=1)[0]
+
+
+def admit(spec, report, origin, slice_number, backend, new_features, new_edges):
+    key = digest(spec)[:16]
+    entry = {
+        "spec": spec,
+        "features": report["features"],
+        "new_features": new_features,
+        "new_edges": new_edges,
+        "signature": report["signature"],
+        "origin": origin,
+        "slice": slice_number,
+        "backend": backend,
+    }
+    write_json(path("corpus", key + ".json"), entry)
+    return key
+
+
+# -------------------------------------------------------------- objectives
+
+
+def objective(kind, spec, detail, binary, slice_number, minimized=None):
+    key = digest([kind, spec])[:16]
+    directory = path("objectives", key)
+    spec_line = json.dumps(minimized or spec, sort_keys=True)
+    record = {
+        "kind": kind,
+        "spec": spec,
+        "minimized": minimized,
+        "detail": detail,
+        "binary": binary,
+        "slice": slice_number,
+        "repro": "echo '%s' > /tmp/repro.jsonl && %s --specs /tmp/repro.jsonl --report /tmp/repro-report.jsonl --require-ref" % (spec_line, os.path.relpath(binary, ROOT)),
+    }
+    write_json(os.path.join(directory, "objective.json"), record)
+    log("OBJECTIVE %s %s: %s" % (kind, key, str(detail)[:300]))
+    log("  repro: %s" % record["repro"])
+    return key
+
+
+def violates(binary, spec, cpu, invariant):
+    reports, violations, crashes = run_specs(binary, [spec], cpu, None, True, 600)
+    if invariant == "crash":
+        return bool(crashes)
+    return any("invariant=%s" % invariant in item["line"] for item in violations)
+
+
+def minimize(binary, spec, cpu, invariant):
+    """Greedy shrinking: keep each simplification that still fails the same way."""
+    current = json.loads(json.dumps(spec))
+    candidates = [
+        lambda s: s.update(faults=[]) if s["faults"] else None,
+        lambda s: s.update(faults=s["faults"][:1]) if len(s["faults"]) > 1 else None,
+        lambda s: s.update(message_bytes=0) if s["message_bytes"] else None,
+        lambda s: s.update(message_bytes=s["message_bytes"] // 2) if s["message_bytes"] > 1 else None,
+        lambda s: s.update(context_bytes=0) if 0 < s["context_bytes"] <= CONTEXT_MAX else None,
+        lambda s: s.update(opt_rand="deterministic") if s["opt_rand"] != "deterministic" else None,
+        lambda s: s.update(fill="zero") if s["fill"] != "zero" else None,
+        lambda s: s.update(mode="internal", context_bytes=0) if s["mode"] != "internal" and s["context_bytes"] <= CONTEXT_MAX else None,
+        lambda s: s.update(pre_hash="sha2_256") if s["pre_hash"] != "sha2_256" else None,
+    ]
+    for _ in range(2):
+        for change in candidates:
+            trial = json.loads(json.dumps(current))
+            if change(trial) is None and trial == current:
+                continue
+            if violates(binary, trial, cpu, invariant):
+                current = trial
+    return current
+
+
+# -------------------------------------------------------------------- slice
+
+
+def load_state():
+    return read_json(path("state.json"), {"slices": 0, "features": {}, "edges": {}, "events": [], "revisions": []})
+
+
+def config_revision(state, config, config_file):
+    revision = digest(config)[:12]
+    if not state["revisions"] or state["revisions"][-1]["config"] != revision:
+        state["revisions"].append({"config": revision, "file": os.path.relpath(config_file, ROOT), "name": config.get("name"), "first_slice": state["slices"] + 1, "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+        os.makedirs(path("configs"), exist_ok=True)
+        write_json(path("configs", revision + ".json"), config)
+    return revision
+
+
+def run_slice(config, config_file, state):
+    number = state["slices"] + 1
+    revision = config_revision(state, config, config_file)
+    rng = random.Random("%s:%d" % (revision, number))
+    backend = pick(rng, {name: config["backends"][name]["weight"] for name in available_backends(config)})
+    identity, binary = build(config, backend)
+    if binary is None:
+        config["backends"][backend]["weight"] = 0
+        return {"slice": number, "skipped": "build failed for %s" % backend, "events": []}
+    description = describe(binary)
+    events = []
+    description_hash = digest({key: value for key, value in description.items() if key != "coverage_counters"})[:12]
+    if state.get("description") and state["description"] != description_hash:
+        events.append({"kind": "new_dimension", "detail": description})
+    state["description"] = description_hash
+
+    entries = corpus_entries()
+    slice_config = config["slice"]
+    specs, origins = [], []
+    for _ in range(slice_config["cases"]):
+        if entries and rng.random() < slice_config["mutate"] / (slice_config["mutate"] + slice_config["fresh"]):
+            spec, origin = mutate_spec(rng, config, description, choose_corpus(rng, entries, state["features"])["spec"])
+        else:
+            spec, origin = fresh_spec(rng, config, description)
+        specs.append(spec)
+        origins.append(origin)
+
+    cpus = [int(cpu) for cpu in str(slice_config["cpus"]).split(",")][: slice_config["jobs"]]
+    edges_file = path("edges", identity + ".bin")
+    os.makedirs(path("edges"), exist_ok=True)
+    edges_before = count_edges(edges_file)
+    started = time.time()
+    reports, violations, crashes = run_parallel(binary, specs, cpus, edges_file, slice_config["timeout_seconds"])
+    seconds = time.time() - started
+
+    new_features_total, new_edges_total, admitted = [], 0, 0
+    per_origin = {}
+    for index, spec in enumerate(specs):
+        report = reports.get(index)
+        origin = origins[index]
+        stats = per_origin.setdefault(origin.split("+")[0], {"cases": 0, "new_features": 0, "new_edges": 0, "admitted": 0, "invalid": 0})
+        stats["cases"] += 1
+        if report is None:
+            continue
+        if report.get("invalid"):
+            stats["invalid"] += 1
+            events.append({"kind": "objective", "detail": "generator produced an invalid spec", "spec": spec})
+            continue
+        new_features = [label for label in report["features"] if label not in state["features"]]
+        for label in report["features"]:
+            state["features"][label] = state["features"].get(label, 0) + 1
+        new_edges = len(report["new_edges"])
+        stats["new_features"] += len(new_features)
+        stats["new_edges"] += new_edges
+        new_features_total += new_features
+        new_edges_total += new_edges
+        if new_features or new_edges:
+            admit(spec, report, origin, number, backend, new_features, new_edges)
+            stats["admitted"] += 1
+            admitted += 1
+
+    objectives = []
+    for item in violations:
+        spec = specs[item["index"]]
+        invariant = item["line"].split("invariant=")[1].split(":")[0]
+        minimized = minimize(binary, spec, cpus[0], invariant)
+        objectives.append(objective("violation:" + invariant, spec, item["line"], binary, number, minimized))
+    for item in crashes:
+        spec = specs[item["index"]]
+        minimized = minimize(binary, spec, cpus[0], "crash")
+        objectives.append(objective("crash", spec, item["tail"], binary, number, minimized))
+    objectives += equivalence_probes(config, rng, backend, specs, reports, cpus[0], number)
+    if objectives:
+        events.append({"kind": "objective", "detail": objectives})
+
+    edges_known = count_edges(edges_file)
+    # Shards start from the same map, so per-spec counts overlap; the slice's
+    # gain is the growth of the union.
+    new_edges_total = edges_known - edges_before
+    state["edges"][identity] = edges_known
+    progress = {
+        "slice": number,
+        "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "config": revision,
+        "binary": identity,
+        "backend": backend,
+        "cases": len(specs),
+        "reported": len(reports),
+        "seconds": round(seconds, 1),
+        "cases_per_second": round(len(reports) / seconds, 3) if seconds else 0,
+        "features_total": len(state["features"]),
+        "new_features": sorted(set(new_features_total)),
+        "edges_total": edges_known,
+        "edges_counters": description["coverage_counters"],
+        "new_edges": new_edges_total,
+        "admitted": admitted,
+        "corpus": len(corpus_entries()),
+        "violations": len(violations),
+        "crashes": len(crashes),
+        "objectives": objectives,
+        "per_origin": per_origin,
+        "events": [event["kind"] for event in events],
+    }
+    write_json(path("progress", "slice-%06d.json" % number), progress)
+    with open(path("progress.jsonl"), "a") as handle:
+        handle.write(json.dumps({key: progress[key] for key in progress if key not in ("per_origin", "objectives")}, sort_keys=True) + "\n")
+    state["slices"] = number
+    return dict(progress, events=events)
+
+
+def count_edges(edges_file):
+    if not os.path.exists(edges_file):
+        return 0
+    with open(edges_file, "rb") as handle:
+        return sum(1 for byte in handle.read() if byte)
+
+
+def equivalence_probes(config, rng, backend, specs, reports, cpu, number):
+    """Re-runs a few clean specs on another backend; signatures must match."""
+    others = [name for name in available_backends(config) if name != backend]
+    count = config["slice"].get("equivalence_probes", 0)
+    if not others or not count:
+        return []
+    other = rng.choice(others)
+    identity, binary = build(config, other)
+    if binary is None:
+        return []
+    chosen = [index for index in reports if reports[index].get("signature")]
+    rng.shuffle(chosen)
+    chosen = chosen[:count]
+    probes = [dict(specs[index], faults=[]) for index in chosen]
+    probe_reports, _, _ = run_specs(binary, probes, cpu, None, False, 1800)
+    found = []
+    for position, index in enumerate(chosen):
+        report = probe_reports.get(position)
+        if report and report["signature"] != reports[index]["signature"]:
+            found.append(objective("backend_equivalence", specs[index], "%s signed %s, %s signed %s" % (backend, reports[index]["signature"], other, report["signature"]), binary, number))
+    return found
+
+
+# ------------------------------------------------------------------- events
+
+
+def plateau(state, config, revision, identity_prefix):
+    """No new feature or edge in the last plateau_slices slices of this config revision."""
+    window = config.get("plateau_slices", 3)
+    rows = [json.loads(line) for line in read_lines(path("progress.jsonl"))]
+    rows = [row for row in rows if row.get("config") == revision and row.get("binary", "").split("-", 1)[-1] == identity_prefix]
+    if len(rows) < window:
+        return False
+    return all(not row["new_features"] and not row["new_edges"] for row in rows[-window:])
+
+
+def upstream_change():
+    """Commits on origin/master not in HEAD that touch the library or build."""
+    subprocess.run(["git", "-C", ROOT, "fetch", "--quiet", "origin"], capture_output=True, check=False)
+    changed = git("log", "--oneline", "HEAD..origin/master", "--", "src", "build.zig", "build.zig.zon")
+    return changed.splitlines()
+
+
+def command_run(arguments):
+    config_file = os.path.abspath(arguments.config)
+    with open(config_file) as handle:
+        config = json.load(handle)
+    os.makedirs(STATE_DIR, exist_ok=True)
+    lock = path("lock")
+    try:
+        descriptor = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        os.write(descriptor, str(os.getpid()).encode())
+        os.close(descriptor)
+    except FileExistsError:
+        raise SystemExit("fuzz-campaign: %s exists; another campaign runs (remove it if not)" % lock)
+    try:
+        for _ in range(arguments.slices):
+            state = load_state()
+            result = run_slice(config, config_file, state)
+            write_json(path("state.json"), state)
+            if "skipped" in result:
+                log("slice %d skipped: %s" % (result["slice"], result["skipped"]))
+                continue
+            log("slice %(slice)d %(backend)s cases=%(reported)d/%(cases)d %(seconds)ss features=%(features_total)d (+%(nf)d) edges=%(edges_total)d/%(edges_counters)d (+%(new_edges)d) corpus=%(corpus)d violations=%(violations)d crashes=%(crashes)d" % dict(result, nf=len(result["new_features"])))
+            if result["new_features"]:
+                log("  new: %s" % ", ".join(result["new_features"][:40]))
+            events = result["events"]
+            if arguments.until_event:
+                revision = digest(config)[:12]
+                if plateau(state, config, revision, source_identity()[0][:10]):
+                    events.append({"kind": "plateau"})
+                commits = upstream_change()
+                if commits:
+                    events.append({"kind": "upstream", "detail": commits})
+                if events:
+                    for event in events:
+                        log("EVENT %s %s" % (event["kind"], json.dumps(event.get("detail", ""))[:2000]))
+                    state["events"].append({"slice": result["slice"], "events": [event["kind"] for event in events]})
+                    write_json(path("state.json"), state)
+                    return 3
+        return 0
+    finally:
+        os.unlink(lock)
+
+
+def command_status(arguments):
+    rows = [json.loads(line) for line in read_lines(path("progress.jsonl"))]
+    state = load_state()
+    log("%-6s %-12s %-22s %6s %7s %9s %6s %9s %6s %6s %4s" % ("slice", "config", "backend", "cases", "c/s", "features", "+f", "edges", "+e", "corpus", "obj"))
+    for row in rows[-arguments.last:]:
+        log("%-6d %-12s %-22s %6d %7.3f %9d %6d %9s %6d %6d %4d" % (row["slice"], row["config"], row["backend"], row["reported"], row["cases_per_second"], row["features_total"], len(row["new_features"]), "%d/%d" % (row["edges_total"], row["edges_counters"]), row["new_edges"], row["corpus"], row["violations"] + row["crashes"]))
+    log("revisions: %s" % json.dumps(state["revisions"]))
+    totals = {}
+    for row in rows:
+        progress = read_json(path("progress", "slice-%06d.json" % row["slice"]), {})
+        for origin, stats in progress.get("per_origin", {}).items():
+            total = totals.setdefault((row["config"], origin), {"cases": 0, "new_features": 0, "new_edges": 0, "admitted": 0})
+            for key in total:
+                total[key] += stats.get(key, 0)
+    log("%-12s %-28s %6s %8s %8s %8s" % ("config", "origin", "cases", "+feat", "+edges", "admit"))
+    for (config, origin), total in sorted(totals.items()):
+        log("%-12s %-28s %6d %8d %8d %8d" % (config, origin, total["cases"], total["new_features"], total["new_edges"], total["admitted"]))
+    rare = sorted(state["features"].items(), key=lambda item: item[1])[:25]
+    log("rarest features: %s" % ", ".join("%s=%d" % item for item in rare))
+    return 0
+
+
+def command_replay(arguments):
+    """Re-runs corpus specs on the current native build: every spec must pass
+    and sign the same bytes it signed when admitted (FIPS 205 output is a
+    function of the spec), so a change between revisions is an objective."""
+    with open(os.path.abspath(arguments.config)) as handle:
+        config = json.load(handle)
+    backend = arguments.backend or available_backends(config)[0]
+    identity, binary = build(config, backend)
+    if binary is None:
+        return 2
+    entries = corpus_entries()[: arguments.limit]
+    specs = [entry["spec"] for entry in entries]
+    cpus = [int(cpu) for cpu in str(config["slice"]["cpus"]).split(",")][: config["slice"]["jobs"]]
+    reports, violations, crashes = run_parallel(binary, specs, cpus, path("edges", identity + ".bin"), config["slice"]["timeout_seconds"])
+    mismatches = 0
+    for index, entry in enumerate(entries):
+        report = reports.get(index)
+        if report and report["signature"] != entry["signature"]:
+            mismatches += 1
+            objective("revision_signature_changed", entry["spec"], "admitted with %s, now %s on %s" % (entry["signature"], report["signature"], identity), binary, -1)
+    for item in violations:
+        objective("replay_violation", specs[item["index"]], item["line"], binary, -1)
+    for item in crashes:
+        objective("replay_crash", specs[item["index"]], item["tail"], binary, -1)
+    log("replay %s: %d specs, %d signature changes, %d violations, %d crashes" % (identity, len(specs), mismatches, len(violations), len(crashes)))
+    return 0 if not (mismatches or violations or crashes) else 1
+
+
+def command_minimize(arguments):
+    with open(os.path.abspath(arguments.config)) as handle:
+        config = json.load(handle)
+    identity, binary = build(config, available_backends(config)[0])
+    spec = json.loads(arguments.spec)
+    invariant = arguments.invariant
+    log(json.dumps(minimize(binary, spec, int(str(config["slice"]["cpus"]).split(",")[0]), invariant), sort_keys=True))
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    run = commands.add_parser("run")
+    run.add_argument("--config", default=os.path.join(ROOT, "dst", "campaign", "default.json"))
+    run.add_argument("--slices", type=int, default=1)
+    run.add_argument("--until-event", action="store_true")
+    status = commands.add_parser("status")
+    status.add_argument("--last", type=int, default=30)
+    replay = commands.add_parser("replay")
+    replay.add_argument("--config", default=os.path.join(ROOT, "dst", "campaign", "default.json"))
+    replay.add_argument("--limit", type=int, default=1000)
+    replay.add_argument("--backend")
+    shrink = commands.add_parser("minimize")
+    shrink.add_argument("--config", default=os.path.join(ROOT, "dst", "campaign", "default.json"))
+    shrink.add_argument("--invariant", required=True)
+    shrink.add_argument("spec")
+    arguments = parser.parse_args()
+    if not os.path.exists(REFERENCE):
+        subprocess.run([os.path.join(ROOT, "tools", "ref", "build.sh")], cwd=ROOT, capture_output=True, check=True)
+    return {"run": command_run, "status": command_status, "replay": command_replay, "minimize": command_minimize}[arguments.command](arguments)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
