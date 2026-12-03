@@ -12,6 +12,8 @@ pub fn build(b: *std.Build) void {
     const fault_options = b.addOptions();
     fault_options.addOption(bool, "enabled", false);
     module.addOptions("fault_options", fault_options);
+    const test_options = addTestOptions(b, target);
+    module.addOptions("test_options", test_options);
 
     const library = b.addLibrary(.{
         .name = "fastslhdsa",
@@ -27,7 +29,8 @@ pub fn build(b: *std.Build) void {
 
     addKnownAnswerTests(b, module, target, optimize, test_step);
     addBench(b, module, target, optimize);
-    addSimulation(b, target, test_step);
+    addParallelBench(b, module, target, optimize);
+    addSimulation(b, target, test_step, test_options);
     addSha256Bench(b, target, optimize, module);
 }
 
@@ -54,7 +57,7 @@ fn addSha256Bench(
 
 /// zig build dst -- --seed N [--cases K]: the deterministic simulation in
 /// dst/, against a library instance with fault injection compiled in.
-fn addSimulation(b: *std.Build, target: std.Build.ResolvedTarget, test_step: *std.Build.Step) void {
+fn addSimulation(b: *std.Build, target: std.Build.ResolvedTarget, test_step: *std.Build.Step, test_options: *std.Build.Step.Options) void {
     const optimize = b.option(std.builtin.Optimize, "dst-optimize", "Optimize mode for the simulation (default safe)") orelse .safe;
     const coverage = b.option(bool, "dst-coverage", "Count code edges of the library in the simulation (campaign feedback)") orelse false;
     const fault_options = b.addOptions();
@@ -68,6 +71,7 @@ fn addSimulation(b: *std.Build, target: std.Build.ResolvedTarget, test_step: *st
         .fuzz = if (coverage) true else null,
     });
     library.addOptions("fault_options", fault_options);
+    library.addOptions("test_options", test_options);
     const module = b.createModule(.{
         .root_source_file = b.path("dst/main.zig"),
         .target = target,
@@ -100,6 +104,16 @@ fn addSimulation(b: *std.Build, target: std.Build.ResolvedTarget, test_step: *st
     const simulation_tests = b.addTest(.{ .root_module = module });
     test_step.dependOn(&b.addRunArtifact(library_tests).step);
     test_step.dependOn(&b.addRunArtifact(simulation_tests).step);
+}
+
+/// Unit-test breadth: equality tests of every small (s) parameter set run
+/// natively; emulated targets (qemu) run the fast (f) sets and SHA2-128s.
+fn addTestOptions(b: *std.Build, target: std.Build.ResolvedTarget) *std.Build.Step.Options {
+    const native = target.result.cpu.arch == b.graph.host.result.cpu.arch;
+    const small_sets = b.option(bool, "test-small-sets", "Unit-test every small (s) parameter set (default: on native targets)") orelse native;
+    const options = b.addOptions();
+    options.addOption(bool, "small_sets", small_sets);
+    return options;
 }
 
 const KatMode = enum { quick, default, full };
@@ -171,6 +185,23 @@ fn addKnownAnswerTests(
     }
     const tests = b.addTest(.{ .name = "kat", .root_module = module });
     test_step.dependOn(&b.addRunArtifact(tests).step);
+}
+
+/// zig build bench-parallel -Doptimize=ReleaseFast [-- --runs N --threads-max T --cache-layers-3]:
+/// multi-thread and cached SLH-DSA-SHA2-128s signing.
+fn addParallelBench(b: *std.Build, library: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) void {
+    const module = b.createModule(.{
+        .root_source_file = b.path("bench/parallel.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "fastslhdsa", .module = library }},
+    });
+    const executable = b.addExecutable(.{ .name = "bench-parallel", .root_module = module });
+    b.getInstallStep().dependOn(&b.addInstallArtifact(executable, .{}).step);
+    const run = b.addRunArtifact(executable);
+    run.addPassthruArgs();
+    const step = b.step("bench-parallel", "Benchmark multi-thread and cached SLH-DSA-SHA2-128s signing (use -Doptimize=ReleaseFast)");
+    step.dependOn(&run.step);
 }
 
 /// zig build bench -Doptimize=ReleaseFast: SLH-DSA-SHA2-128s timings.
