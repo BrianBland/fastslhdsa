@@ -11,6 +11,7 @@ pub const xmss = @import("xmss.zig");
 pub const fors = @import("fors.zig");
 pub const hypertree = @import("hypertree.zig");
 pub const prehash = @import("prehash.zig");
+pub const kernels = @import("kernels/root.zig");
 pub const slhdsa = @import("slhdsa.zig");
 pub const pool = @import("pool.zig");
 pub const schedule = @import("schedule.zig");

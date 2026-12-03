@@ -14,6 +14,8 @@ pub fn build(b: *std.Build) void {
     module.addOptions("fault_options", fault_options);
     const test_options = addTestOptions(b, target);
     module.addOptions("test_options", test_options);
+    const sha256_options = sha256BackendOptions(b);
+    module.addOptions("sha256_options", sha256_options);
 
     const library = b.addLibrary(.{
         .name = "fastslhdsa",
@@ -30,8 +32,21 @@ pub fn build(b: *std.Build) void {
     addKnownAnswerTests(b, module, target, optimize, test_step);
     addBench(b, module, target, optimize);
     addParallelBench(b, module, target, optimize);
-    addSimulation(b, target, test_step, test_options);
+    addSimulation(b, target, test_step, test_options, sha256_options);
     addSha256Bench(b, target, optimize, module);
+}
+
+/// SHA-256 backend of the SLH-DSA hash kernels. auto picks from the target CPU features
+/// (AVX-512 lanes, then SHA-NI streams, then AVX2 lanes, then aarch64 SHA2 streams, then
+/// portable); any other value forces that backend and is a compile error when the target
+/// lacks its features, so tests, benchmarks and the simulation can pin each backend.
+pub const Sha256Backend = enum { auto, portable, sha_ni, avx2, avx512, aarch64 };
+
+fn sha256BackendOptions(b: *std.Build) *std.Build.Step.Options {
+    const backend = b.option(Sha256Backend, "sha256_backend", "SHA-256 backend for SLH-DSA: auto (default), portable, sha_ni, avx2, avx512, aarch64") orelse .auto;
+    const options = b.addOptions();
+    options.addOption(Sha256Backend, "backend", backend);
+    return options;
 }
 
 /// zig build bench-sha256 -Doptimize=ReleaseFast: per-lane cost of every SHA-256 backend.
@@ -57,7 +72,7 @@ fn addSha256Bench(
 
 /// zig build dst -- --seed N [--cases K]: the deterministic simulation in
 /// dst/, against a library instance with fault injection compiled in.
-fn addSimulation(b: *std.Build, target: std.Build.ResolvedTarget, test_step: *std.Build.Step, test_options: *std.Build.Step.Options) void {
+fn addSimulation(b: *std.Build, target: std.Build.ResolvedTarget, test_step: *std.Build.Step, test_options: *std.Build.Step.Options, sha256_options: *std.Build.Step.Options) void {
     const optimize = b.option(std.builtin.Optimize, "dst-optimize", "Optimize mode for the simulation (default safe)") orelse .safe;
     const coverage = b.option(bool, "dst-coverage", "Count code edges of the library in the simulation (campaign feedback)") orelse false;
     const fault_options = b.addOptions();
@@ -72,6 +87,7 @@ fn addSimulation(b: *std.Build, target: std.Build.ResolvedTarget, test_step: *st
     });
     library.addOptions("fault_options", fault_options);
     library.addOptions("test_options", test_options);
+    library.addOptions("sha256_options", sha256_options);
     const module = b.createModule(.{
         .root_source_file = b.path("dst/main.zig"),
         .target = target,

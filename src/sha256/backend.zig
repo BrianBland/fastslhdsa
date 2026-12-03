@@ -4,6 +4,14 @@ const std = @import("std");
 const sha256 = @import("../sha256.zig");
 const x86 = @import("x86.zig");
 const aarch64 = @import("aarch64.zig");
+const options = @import("sha256_options");
+
+/// -Dsha256_backend as given: auto, or the backend tests and benchmarks force.
+pub const requested_name: []const u8 = @tagName(options.backend);
+/// A forced portable or AVX2 build models a host without SHA instructions, so its
+/// single-stream compression is portable too.
+pub const hardware_allowed = !std.mem.eql(u8, requested_name, "portable") and
+    !std.mem.eql(u8, requested_name, "avx2");
 
 pub const Backend = enum {
     portable,
@@ -11,9 +19,9 @@ pub const Backend = enum {
     aarch64_sha2,
 };
 
-pub const native: Backend = if (x86.enabled_comptime)
+pub const native: Backend = if (hardware_allowed and x86.enabled_comptime)
     .x86_sha_ni
-else if (aarch64.enabled_comptime)
+else if (hardware_allowed and aarch64.enabled_comptime)
     .aarch64_sha2
 else
     .portable;
@@ -65,6 +73,7 @@ test "detect agrees with the comptime native backend" {
     const detected = detect();
     try std.testing.expect(compiles(detected));
     if (native != .portable) try std.testing.expectEqual(native, detected);
+    if (!hardware_allowed) try std.testing.expectEqual(Backend.portable, native);
 }
 
 test "runtime-selected backends match portable on random blocks" {
