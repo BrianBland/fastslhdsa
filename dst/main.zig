@@ -8,7 +8,7 @@ const subjects = @import("subjects.zig");
 
 const usage =
     \\usage: dst --seed N [--cases K] [--case C] [--ref PATH] [--require-ref | --no-ref]
-    \\           [--subject library|reference]
+    \\           [--subject library|reference] [--subject-ref PATH]
     \\  --seed N        root seed; every case derives from (N, case index)
     \\  --cases K       number of cases (default 4)
     \\  --case C        run only case C of seed N (reproduce a violation)
@@ -16,6 +16,7 @@ const usage =
     \\  --require-ref   fail when the reference driver is missing
     \\  --no-ref        do not run the differential check
     \\  --subject S     library (default) or reference (harness self-test)
+    \\  --subject-ref P driver used as the reference subject (default --ref)
     \\
 ;
 
@@ -31,6 +32,7 @@ const Options = struct {
     require_reference: bool = false,
     no_reference: bool = false,
     subject: SubjectKind = .library,
+    subject_reference_path: ?[]const u8 = null,
 };
 
 const UsageError = error{Usage};
@@ -51,6 +53,8 @@ fn parseOptions(args: *std.process.Args.Iterator) UsageError!Options {
             options.require_reference = true;
         } else if (std.mem.eql(u8, arg, "--no-ref")) {
             options.no_reference = true;
+        } else if (std.mem.eql(u8, arg, "--subject-ref")) {
+            options.subject_reference_path = args.next() orelse return error.Usage;
         } else if (std.mem.eql(u8, arg, "--subject")) {
             const name = args.next() orelse return error.Usage;
             options.subject = std.meta.stringToEnum(SubjectKind, name) orelse return error.Usage;
@@ -60,6 +64,7 @@ fn parseOptions(args: *std.process.Args.Iterator) UsageError!Options {
     }
     if (options.seed == null) return error.Usage;
     if (options.require_reference and options.no_reference) return error.Usage;
+    if (options.subject_reference_path != null and options.subject != .reference) return error.Usage;
     return options;
 }
 
@@ -106,7 +111,8 @@ pub fn main(init: std.process.Init) !u8 {
             try runAll(&sim, &options, library, gpa);
         },
         .reference => {
-            const self_reference = try reference_mod.Reference.spawn(gpa, io, options.reference_path);
+            const path = options.subject_reference_path orelse options.reference_path;
+            const self_reference = try reference_mod.Reference.spawn(gpa, io, path);
             defer self_reference.deinit(gpa);
             try runAll(&sim, &options, subjects.ReferenceSubject{ .reference = self_reference }, gpa);
         },

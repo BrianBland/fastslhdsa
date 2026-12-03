@@ -1,0 +1,81 @@
+# Mutations of the slhdsa-c reference used as the subject, checked against
+# the clean reference. They prove the simulation catches each class of bug
+# in an implementation it did not write, independent of src/slhdsa.
+
+@mutation adrs-set-type-keeps-key-pair
+@file slh_adrs.h
+@search
+  var->adrs->u32[4] = rev8_be32(y);
+  var->adrs->u32[5] = 0;
+@replace
+  var->adrs->u32[4] = rev8_be32(y);
+@end
+
+@mutation wots-checksum-no-shift
+@file slh_dsa.c
+@search
+  csum <<= (8 - ((len2 * prm->lg_w) & 7)) & 7;
+@replace
+@end
+
+@mutation sha2-uncompressed-32-byte-adrs
+@file slh_sha2.c
+@search
+  uint8_t buf[22];
+  adrsc_22(var, buf);
+  sha2_256_update(sha2, buf, 22);
+@replace
+  sha2_256_update(sha2, var->adrs->u8, 32);
+@end
+
+@mutation leaf-index-mask-one-bit-short
+@file slh_dsa.c
+@search
+  *i_leaf &= (1 << prm->hp) - 1;
+@replace
+  *i_leaf &= (1 << (prm->hp - 1)) - 1;
+@end
+
+@mutation tree-index-mask-one-bit-short
+@file slh_dsa.c
+@search
+    *i_tree &= (UINT64_C(1) << (prm->h - prm->hp)) - UINT64_C(1);
+@replace
+    *i_tree &= (UINT64_C(1) << (prm->h - prm->hp - 1)) - UINT64_C(1);
+@end
+
+@mutation deterministic-opt-rand-is-sk-seed
+@file slh_dsa.c
+@count 2
+@search
+    opt_rand = var.pk_seed; /* deterministic variant */
+@replace
+    opt_rand = sk; /* deterministic variant */
+@end
+
+@mutation verify-skips-root-compare
+@file slh_dsa.c
+@search
+  return memcmp(node, var->pk_root, prm->n) == 0;
+@replace
+  return node != NULL;
+@end
+
+@mutation context-limit-off-by-one
+@file slh_dsa.c
+@count 2
+@search
+  if (ctx_sz > 255)
+@replace
+  if (ctx_sz > 256)
+@end
+
+@mutation hypertree-tree-index-not-shifted
+@file slh_dsa.c
+@count 2
+@search
+    i_leaf = i_tree & ((1 << prm->hp) - 1);
+    i_tree >>= prm->hp;
+@replace
+    i_leaf = i_tree & ((1 << prm->hp) - 1);
+@end

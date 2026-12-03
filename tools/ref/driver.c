@@ -190,11 +190,6 @@ static void handle_sign(const slh_param_t *prm, const char *mode,
     }
     rnd = fields[3].bytes;
   }
-  if (fields[2].length > CONTEXT_BYTES_MAX)
-  {
-    respond_error("ctx_length");
-    return;
-  }
   sig = malloc(slh_sig_sz(prm));
   if (sig == NULL)
   {
@@ -204,7 +199,9 @@ static void handle_sign(const slh_param_t *prm, const char *mode,
   sig_length = sign_in_mode(sig, prm, mode, fields, rnd);
   if (sig_length != slh_sig_sz(prm))
   {
-    respond_error("sign_failed");
+    /* The library, not the driver, enforces the context limit. */
+    respond_error(fields[2].length > CONTEXT_BYTES_MAX ? "ctx_length"
+                                                       : "sign_failed");
   }
   else
   {
@@ -223,11 +220,6 @@ static void handle_verify(const slh_param_t *prm, const char *mode,
   if (!has_length(&fields[0], slh_pk_sz(prm)))
   {
     respond_error("pk_length");
-    return;
-  }
-  if (fields[2].length > CONTEXT_BYTES_MAX)
-  {
-    respond_error("ctx_length");
     return;
   }
   if (strcmp(mode, "internal") == 0)
