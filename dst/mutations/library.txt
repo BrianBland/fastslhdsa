@@ -103,4 +103,5 @@ const domain_pure = 0x02;
 @search
     bytes[bit / bits_per_byte] ^= @as(u8, 1) << @intCast(bit % bits_per_byte);
 @replace
+    _ = bit;
 @end
