@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Runs the deterministic simulation over seeds first..first+seeds-1 in
+# parallel and fails if any seed reports a violation.
+#
+#   scripts/dst-sweep [--first S] [--seeds N] [--jobs J] [-- dst arguments]
+#
+# Defaults: --first 1 --seeds 16 --jobs $(nproc); dst arguments default to
+# --cases 4 --require-ref. Each failing seed's output is printed in full.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ZIG="${ZIG:-zig}"
+first=1
+seeds=16
+jobs="$(nproc)"
+dst_arguments=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+    --first) first="$2"; shift 2 ;;
+    --seeds) seeds="$2"; shift 2 ;;
+    --jobs) jobs="$2"; shift 2 ;;
+    --) shift; dst_arguments=("$@"); break ;;
+    *) echo "usage: $0 [--first S] [--seeds N] [--jobs J] [-- dst arguments]" >&2; exit 2 ;;
+    esac
+done
+if [ ${#dst_arguments[@]} -eq 0 ]; then
+    dst_arguments=(--cases 4 --require-ref)
+fi
+
+prefix="output/dst"
+"$ZIG" build dst-install --prefix "$prefix" >/dev/null
+binary="$prefix/bin/dst"
+logs="$(mktemp -d)"
+trap 'rm -rf "$logs"' EXIT
+
+run_seed() {
+    local seed="$1"
+    shift
+    if "$binary" --seed "$seed" "$@" >"$logs/$seed.log" 2>&1; then
+        tail -n 1 "$logs/$seed.log"
+    else
+        echo "FAILED seed=$seed: $binary --seed $seed $*"
+        cat "$logs/$seed.log"
+        return 1
+    fi
+}
+export -f run_seed
+export binary logs
+
+status=0
+seq "$first" "$((first + seeds - 1))" |
+    xargs -P "$jobs" -I{} bash -c 'run_seed "$@"' _ {} "${dst_arguments[@]}" || status=1
+if [ "$status" -ne 0 ]; then
+    echo "dst-sweep: violations found (seeds $first..$((first + seeds - 1)))"
+else
+    echo "dst-sweep: seeds $first..$((first + seeds - 1)) ok"
+fi
+exit "$status"
