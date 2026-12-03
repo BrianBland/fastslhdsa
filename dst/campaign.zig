@@ -135,6 +135,7 @@ fn runSpec(sim: *simulation.Simulation, stats: *faults.Stats, subject: anytype, 
         .context = case.context,
         .opt_rand = case.optRand(),
     };
+    if (spec.verify_probes > 0) try checkVerifyProbes(sim, subject, prng.random(), arena, &request, &signed, spec.verify_probes);
     for (spec.faults) |fault_spec| {
         try faults.runPlanned(sim, stats, subject, &request, &signed.key_pair.public_key, &signed.signature, .{
             .point = fault_spec.point,
@@ -167,6 +168,108 @@ fn runOtherSet(sim: *simulation.Simulation, arena: std.mem.Allocator, spec: *con
     };
     const hex = std.fmt.bytesToHex(digest, .lower);
     return arena.dupe(u8, &hex);
+}
+
+const ProbeKind = enum { random_bytes, bit_flips, zero_region, swap_layers, swap_fors_trees, splice_other, randomizer_from_other, structure_bit };
+
+/// Regions of R || SIG_FORS || SIG_HT for structure_bit: one is drawn
+/// uniformly, so a 16-byte authentication node is as likely as a chain.
+const Structure = enum { randomizer, fors_secret, fors_auth, wots_chain, xmss_auth };
+
+/// Verification of structured corruptions of a valid signature must give
+/// the same verdict in the library and the reference, whatever it is.
+fn checkVerifyProbes(sim: *simulation.Simulation, subject: anytype, random: std.Random, arena: std.mem.Allocator, request: *const params.SignRequest, signed: *const simulation.Signed, count: u32) !void {
+    const reference = sim.reference orelse return;
+    // A second valid signature of the same key over another message, for splices.
+    const other_message = try arena.alloc(u8, request.message.len + 1);
+    @memcpy(other_message[0..request.message.len], request.message);
+    other_message[request.message.len] = 0x5a;
+    var other_request = request.*;
+    other_request.message = other_message;
+    var other: [params.signature_bytes]u8 = undefined;
+    try subject.sign(&other_request, &other);
+    for (0..count) |_| {
+        const kind = random.enumValue(ProbeKind);
+        var probe = signed.signature;
+        corrupt(random, kind, &probe, &other);
+        const verify_request: params.VerifyRequest = .{
+            .mode = request.mode,
+            .pre_hash = request.pre_hash,
+            .public_key = &signed.key_pair.public_key,
+            .message = request.message,
+            .context = request.context,
+            .signature = &probe,
+        };
+        const subject_accepts = try subject.verify(&verify_request);
+        const reference_accepts = try reference.verify(&verify_request);
+        const unchanged = std.mem.eql(u8, &probe, &signed.signature);
+        try sim.note("verify_probe:{s}:{s}", .{ @tagName(kind), if (unchanged) "unchanged" else if (subject_accepts) "accepted" else "rejected" });
+        try sim.expect(subject_accepts == reference_accepts, "verify_differential", "{s} probe: library verify {} but reference {}", .{ @tagName(kind), subject_accepts, reference_accepts });
+        try sim.expect(unchanged or !subject_accepts, "verify_differential", "{s} probe changed the signature and still verifies", .{@tagName(kind)});
+    }
+}
+
+fn corrupt(random: std.Random, kind: ProbeKind, probe: *[params.signature_bytes]u8, other: *const [params.signature_bytes]u8) void {
+    const layer_start = params.n + params.fors_signature_bytes;
+    switch (kind) {
+        .random_bytes => random.bytes(probe),
+        .bit_flips => for (0..1 + random.uintLessThan(usize, 64)) |_| {
+            const bit = random.uintLessThan(usize, probe.len * 8);
+            probe[bit / 8] ^= @as(u8, 1) << @intCast(bit % 8);
+        },
+        .zero_region => {
+            const start = random.uintLessThan(usize, probe.len);
+            const end = start + 1 + random.uintLessThan(usize, probe.len - start);
+            @memset(probe[start..end], 0);
+        },
+        .swap_layers => {
+            const first = random.uintLessThan(usize, params.layers);
+            const second = (first + 1 + random.uintLessThan(usize, params.layers - 1)) % params.layers;
+            const a = probe[layer_start + first * params.layer_signature_bytes ..][0..params.layer_signature_bytes];
+            const b = probe[layer_start + second * params.layer_signature_bytes ..][0..params.layer_signature_bytes];
+            var keep: [params.layer_signature_bytes]u8 = undefined;
+            @memcpy(&keep, a);
+            @memcpy(a, b);
+            @memcpy(b, &keep);
+        },
+        .swap_fors_trees => {
+            const tree_bytes = (params.fors_height + 1) * params.n;
+            const first = random.uintLessThan(usize, params.fors_trees);
+            const second = (first + 1 + random.uintLessThan(usize, params.fors_trees - 1)) % params.fors_trees;
+            const a = probe[params.n + first * tree_bytes ..][0..tree_bytes];
+            const b = probe[params.n + second * tree_bytes ..][0..tree_bytes];
+            var keep: [(params.fors_height + 1) * params.n]u8 = undefined;
+            @memcpy(&keep, a);
+            @memcpy(a, b);
+            @memcpy(b, &keep);
+        },
+        .splice_other => {
+            const start = random.uintLessThan(usize, probe.len);
+            const end = start + 1 + random.uintLessThan(usize, probe.len - start);
+            @memcpy(probe[start..end], other[start..end]);
+        },
+        .randomizer_from_other => @memcpy(probe[0..params.n], other[0..params.n]),
+        .structure_bit => {
+            const node = structureNode(random, random.enumValue(Structure));
+            const bit = random.uintLessThan(usize, params.n * 8);
+            probe[node + bit / 8] ^= @as(u8, 1) << @intCast(bit % 8);
+        },
+    }
+}
+
+/// Byte offset of one n-byte node of the given structure.
+fn structureNode(random: std.Random, structure: Structure) usize {
+    const fors_tree_bytes = (params.fors_height + 1) * params.n;
+    const layer_start = params.n + params.fors_signature_bytes;
+    const fors_tree = random.uintLessThan(usize, params.fors_trees);
+    const layer = random.uintLessThan(usize, params.layers);
+    return switch (structure) {
+        .randomizer => 0,
+        .fors_secret => params.n + fors_tree * fors_tree_bytes,
+        .fors_auth => params.n + fors_tree * fors_tree_bytes + (1 + random.uintLessThan(usize, params.fors_height)) * params.n,
+        .wots_chain => layer_start + layer * params.layer_signature_bytes + random.uintLessThan(usize, params.wots_chains) * params.n,
+        .xmss_auth => layer_start + layer * params.layer_signature_bytes + (params.wots_chains + random.uintLessThan(usize, params.layer_height)) * params.n,
+    };
 }
 
 /// Signing with a 256-byte context fails with ContextTooLong in both

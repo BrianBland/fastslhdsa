@@ -29,6 +29,7 @@ error.
 | differential | keys, signature bytes and reference verification match slhdsa-c |
 | tamper | one flipped bit in signature, message, context or public key, a pure or pre-hash signature checked in another mode, or with another pre-hash function, is rejected by both implementations |
 | error_paths | signature one byte short or long is rejected; a 256-byte context fails signing with ContextTooLong and fails verification |
+| verify_differential | campaign specs with verify_probes: random, multi-bit, zeroed, layer-swapped, FORS-tree-swapped, spliced and structure-uniform one-bit corruptions get the same verdict from the library and the reference, and a changed signature never verifies |
 | fault_hook, fault_plan, fault_release, fault_verify | see below |
 
 Each invariant has a mutation in `dst/mutations/` that the simulation must kill.

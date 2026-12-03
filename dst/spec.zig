@@ -38,9 +38,13 @@ pub const Spec = struct {
     /// Sets other than SHA2-128s run the generic checks (parameter_sets.zig),
     /// without faults.
     parameter_set: ParameterSet = .sha2_128s,
+    /// Structured corrupted signatures whose verification must agree with
+    /// the reference (campaign.zig checkVerifyProbes).
+    verify_probes: u32 = 0,
 };
 
 pub const Invalid = error{InvalidSpec};
+pub const verify_probes_max = 64;
 
 pub fn parse(arena: std.mem.Allocator, line: []const u8) !Spec {
     const spec = try std.json.parseFromSliceLeaky(Spec, arena, line, .{ .ignore_unknown_fields = true });
@@ -52,8 +56,10 @@ pub fn validate(spec: *const Spec) Invalid!void {
     if (spec.message_bytes > case_mod.message_bytes_limit) return error.InvalidSpec;
     if (spec.context_bytes > context_bytes_oversized) return error.InvalidSpec;
     if (spec.mode == .internal and spec.context_bytes != 0) return error.InvalidSpec;
+    if (spec.verify_probes > verify_probes_max) return error.InvalidSpec;
     if (spec.parameter_set != .sha2_128s) {
         if (spec.faults.len != 0) return error.InvalidSpec;
+        if (spec.verify_probes != 0) return error.InvalidSpec;
         if (spec.context_bytes > params.context_bytes_max) return error.InvalidSpec;
     }
     for (spec.faults) |fault_spec| {

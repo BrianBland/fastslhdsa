@@ -229,6 +229,9 @@ def fresh_spec(rng, config, description):
         spec["parameter_set"] = pick(rng, config["parameter_set"], description["parameter_sets"])
         if spec["parameter_set"] != "sha2_128s":
             origin = "fresh:set"
+    probes = int(pick(rng, config.get("verify_probes", {"0": 1})))
+    if probes and spec["context_bytes"] <= CONTEXT_MAX:
+        spec["verify_probes"] = probes
     fit_parameter_set(spec)
     extend_spec(rng, config, description, spec)
     return spec, origin
@@ -238,6 +241,7 @@ def fit_parameter_set(spec):
     """Sets other than SHA2-128s take no faults and no oversized context."""
     if spec.get("parameter_set", "sha2_128s") != "sha2_128s":
         spec["faults"] = []
+        spec.pop("verify_probes", None)
         spec["context_bytes"] = min(spec["context_bytes"], CONTEXT_MAX)
 
 
@@ -305,7 +309,15 @@ def mutate_spec(rng, config, description, base):
 
 
 def available_backends(config):
-    return [name for name, backend in config["backends"].items() if backend.get("weight", 0) > 0]
+    """Backends with weight whose build for the current sources has not failed."""
+    names = []
+    for name, backend in config["backends"].items():
+        if backend.get("weight", 0) <= 0:
+            continue
+        if os.path.exists(path("bin", binary_id(name) + ".failed")):
+            continue
+        names.append(name)
+    return names
 
 
 def binary_id(backend):
@@ -548,11 +560,13 @@ def run_slice(config, config_file, state):
     number = state["slices"] + 1
     revision = config_revision(state, config, config_file)
     rng = random.Random("%s:%d" % (revision, number))
-    backend = pick(rng, {name: config["backends"][name]["weight"] for name in available_backends(config)})
-    identity, binary = build(config, backend)
-    if binary is None:
-        config["backends"][backend]["weight"] = 0
-        return {"slice": number, "skipped": "build failed for %s" % backend, "events": []}
+    binary = None
+    while binary is None:
+        names = available_backends(config)
+        if not names:
+            return {"slice": number, "skipped": "no backend builds", "events": []}
+        backend = pick(rng, {name: config["backends"][name]["weight"] for name in names})
+        identity, binary = build(config, backend)
     description = describe(binary)
     events = []
     description_hash = digest({key: value for key, value in description.items() if key != "coverage_counters"})[:12]

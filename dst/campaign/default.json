@@ -22,6 +22,30 @@
         "-Dtarget=x86_64-linux",
         "-Dcpu=x86_64_v3-sha"
       ]
+    },
+    "sha256_portable": {
+      "weight": 1,
+      "build": [
+        "-Dsha256_backend=portable"
+      ]
+    },
+    "sha256_sha_ni": {
+      "weight": 1,
+      "build": [
+        "-Dsha256_backend=sha_ni"
+      ]
+    },
+    "sha256_avx2": {
+      "weight": 1,
+      "build": [
+        "-Dsha256_backend=avx2"
+      ]
+    },
+    "sha256_avx512": {
+      "weight": 1,
+      "build": [
+        "-Dsha256_backend=avx512"
+      ]
     }
   },
   "mode": {
@@ -121,5 +145,10 @@
     "shake_128s": 0.2,
     "shake_192s": 0.1,
     "shake_256s": 0.1
+  },
+  "verify_probes": {
+    "0": 2,
+    "8": 2,
+    "32": 1
   }
 }
