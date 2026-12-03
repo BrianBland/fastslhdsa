@@ -27,6 +27,8 @@ const variants = [_]Variant{
 };
 
 pub const LibrarySubject = struct {
+    pub const checks_prehash_context = true;
+
     pub fn init() LibrarySubject {
         return .{};
     }

@@ -121,3 +121,27 @@ const domain_prehash = 0x02;
 @replace
     _ = bit;
 @end
+
+@mutation prehash-sign-context-unchecked
+@file src/slhdsa/slhdsa.zig
+@search
+        pub fn signPrehash(secret_key: *const SecretKey, message: []const u8, context: []const u8, pre_hash: PreHash, opt_rand: ?*const Seed, options: SignOptions, signature: *Signature) SignError!void {
+            if (context.len > context_bytes_max) return error.ContextTooLong;
+            const prefix = [2]u8{ domain_prehash, @intCast(context.len) };
+@replace
+        pub fn signPrehash(secret_key: *const SecretKey, message: []const u8, context: []const u8, pre_hash: PreHash, opt_rand: ?*const Seed, options: SignOptions, signature: *Signature) SignError!void {
+            const prefix = [2]u8{ domain_prehash, @truncate(context.len) };
+@end
+
+@mutation prehash-verify-context-unchecked
+@file src/slhdsa/slhdsa.zig
+@search
+        pub fn verifyPrehash(public_key: *const PublicKey, message: []const u8, context: []const u8, pre_hash: PreHash, signature: []const u8) VerifyError!bool {
+            if (context.len > context_bytes_max) return error.ContextTooLong;
+            if (signature.len != signature_bytes) return error.SignatureLength;
+            const prefix = [2]u8{ domain_prehash, @intCast(context.len) };
+@replace
+        pub fn verifyPrehash(public_key: *const PublicKey, message: []const u8, context: []const u8, pre_hash: PreHash, signature: []const u8) VerifyError!bool {
+            if (signature.len != signature_bytes) return error.SignatureLength;
+            const prefix = [2]u8{ domain_prehash, @truncate(context.len) };
+@end

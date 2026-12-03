@@ -166,10 +166,11 @@ fn checkOversizedContext(sim: *simulation.Simulation, subject: anytype, case: *c
     const result = subject.sign(&request, &signature);
     try sim.expect(result == error.ContextTooLong, "error_paths", "signing with a {d}-byte context did not fail with ContextTooLong", .{case.context.len});
     try sim.expect(std.mem.allEqual(u8, &signature, 0), "error_paths", "failed signing wrote signature bytes", .{});
-    if (sim.reference) |reference| {
+    // Pure mode is the context check both implementations share.
+    if (sim.reference) |reference| if (case.mode == .pure) {
         const reference_result = reference.sign(&request, &signature);
         try sim.expect(reference_result == error.ContextTooLong, "error_paths", "reference accepted a {d}-byte context", .{case.context.len});
-    }
+    };
     const verify_request: params.VerifyRequest = .{
         .mode = case.mode,
         .pre_hash = case.pre_hash,

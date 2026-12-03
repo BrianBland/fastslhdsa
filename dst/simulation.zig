@@ -317,5 +317,31 @@ fn checkErrorPaths(
     too_long_verify.mode = .pure;
     too_long_verify.context = long_context;
     try expectReject(sim, subject, &too_long_verify, "verification with a 256-byte context");
+    if (@TypeOf(subject).checks_prehash_context) try checkPrehashContextTooLong(sim, subject, request, &base, long_context);
     sim.stats.error_paths += 1;
+}
+
+/// The pre-hash entry points check the context length on their own, so
+/// every case also signs and verifies in pre-hash mode with a 256-byte
+/// context. Only the library's checks are under test here.
+fn checkPrehashContextTooLong(
+    sim: *Simulation,
+    subject: anytype,
+    request: *const params.SignRequest,
+    base: *const params.VerifyRequest,
+    long_context: []const u8,
+) !void {
+    assert(long_context.len > params.context_bytes_max);
+    var too_long = request.*;
+    too_long.mode = .prehash;
+    too_long.context = long_context;
+    var ignored: [params.signature_bytes]u8 = undefined;
+    const sign_result = subject.sign(&too_long, &ignored);
+    try sim.expect(sign_result == error.ContextTooLong, "error_paths", "pre-hash signing with a {d}-byte context did not fail with ContextTooLong", .{long_context.len});
+    var too_long_verify = base.*;
+    too_long_verify.mode = .prehash;
+    too_long_verify.context = long_context;
+    const verify_result = subject.verify(&too_long_verify);
+    try sim.note("reject:pre-hash verification with a 256-byte context:{s}", .{rejectionName(verify_result)});
+    try sim.expect(verify_result == error.ContextTooLong, "error_paths", "pre-hash verification with a {d}-byte context did not fail with ContextTooLong", .{long_context.len});
 }

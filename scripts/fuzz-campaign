@@ -5,6 +5,7 @@
     scripts/fuzz-campaign status [--last N]
     scripts/fuzz-campaign replay [--limit N]      re-run the corpus, compare signatures
     scripts/fuzz-campaign minimize SPEC_JSON      shrink a violating spec
+    scripts/fuzz-campaign uncovered [--backend B] source lines whose edges no spec hit
 
 A slice generates specs (dst/spec.zig) from the operator weights in the
 config (dst/campaign/*.json): fresh specs from the generators and mutated
@@ -779,6 +780,60 @@ def command_replay(arguments):
     return 0 if not (mismatches or violations or crashes) else 1
 
 
+def counter_locations(binary, counters):
+    """Source location of every coverage counter: the instrumentation's PC
+    table (section __sancov_pcs1: one pc per counter, with a flags word on
+    some compilers), symbolized with addr2line."""
+    sections = subprocess.run(["readelf", "-SW", binary], capture_output=True, text=True, check=True).stdout
+    for line in sections.splitlines():
+        fields = line.replace("[ ", "[").split()
+        if "__sancov_pcs1" in fields:
+            at = fields.index("__sancov_pcs1")
+            offset, size = int(fields[at + 3], 16), int(fields[at + 4], 16)
+            break
+    else:
+        raise SystemExit("fuzz-campaign: %s has no PC table; build with -Ddst-coverage=true" % binary)
+    with open(binary, "rb") as handle:
+        handle.seek(offset)
+        table = handle.read(size)
+    stride = len(table) // counters
+    if stride not in (8, 16) or stride * counters != len(table):
+        raise SystemExit("fuzz-campaign: PC table of %d bytes does not fit %d counters" % (len(table), counters))
+    pcs = [int.from_bytes(table[index:index + 8], "little") for index in range(0, len(table), stride)]
+    symbolized = subprocess.run(["addr2line", "-f", "-C", "-e", binary] + ["%x" % pc for pc in pcs], capture_output=True, text=True, check=True).stdout.splitlines()
+    locations = []
+    for index in range(len(pcs)):
+        function, place = symbolized[2 * index], symbolized[2 * index + 1]
+        # Drop comptime arguments: Fors(.{ ... }).LeafSource.leaves -> Fors.LeafSource.leaves.
+        while "(" in function and ")" in function:
+            start = function.index("(")
+            depth, end = 0, start
+            for end in range(start, len(function)):
+                depth += {"(": 1, ")": -1}.get(function[end], 0)
+                if depth == 0:
+                    break
+            function = function[:start] + function[end + 1:]
+        locations.append("%s %s" % (os.path.relpath(place.split(" ")[0], ROOT) if place.startswith("/") else place, function))
+    return locations
+
+
+def command_uncovered(arguments):
+    """Counters the campaign's edge map never hit on a backend, by source line."""
+    with open(os.path.abspath(arguments.config)) as handle:
+        config = json.load(handle)
+    backend = arguments.backend or available_backends(config)[0]
+    identity, binary = build(config, backend)
+    edges_file = path("edges", identity + ".bin")
+    with open(edges_file, "rb") as handle:
+        known = handle.read()
+    locations = counter_locations(binary, len(known))
+    missing = [locations[index] for index, seen in enumerate(known) if not seen]
+    log("%s: %d of %d counters never hit" % (identity, len(missing), len(known)))
+    for location in sorted(missing):
+        log("  " + location)
+    return 0
+
+
 def command_minimize(arguments):
     with open(os.path.abspath(arguments.config)) as handle:
         config = json.load(handle)
@@ -802,6 +857,9 @@ def main():
     replay.add_argument("--config", default=os.path.join(ROOT, "dst", "campaign", "default.json"))
     replay.add_argument("--limit", type=int, default=1000)
     replay.add_argument("--backend")
+    uncovered = commands.add_parser("uncovered")
+    uncovered.add_argument("--config", default=os.path.join(ROOT, "dst", "campaign", "default.json"))
+    uncovered.add_argument("--backend")
     shrink = commands.add_parser("minimize")
     shrink.add_argument("--config", default=os.path.join(ROOT, "dst", "campaign", "default.json"))
     shrink.add_argument("--invariant", required=True)
@@ -809,7 +867,8 @@ def main():
     arguments = parser.parse_args()
     if not os.path.exists(REFERENCE):
         subprocess.run([os.path.join(ROOT, "tools", "ref", "build.sh")], cwd=ROOT, capture_output=True, check=True)
-    return {"run": command_run, "status": command_status, "replay": command_replay, "minimize": command_minimize}[arguments.command](arguments)
+    commands = {"run": command_run, "status": command_status, "replay": command_replay, "minimize": command_minimize, "uncovered": command_uncovered}
+    return commands[arguments.command](arguments)
 
 
 if __name__ == "__main__":

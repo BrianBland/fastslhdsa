@@ -10,6 +10,9 @@ const Reference = @import("reference.zig").Reference;
 pub const ReferenceSubject = struct {
     reference: *Reference,
 
+    /// The pre-hash 256-byte context checks target the library only.
+    pub const checks_prehash_context = false;
+
     pub fn keygen(self: ReferenceSubject, seeds: *const params.Seeds) !params.KeyPair {
         return self.reference.keygen(seeds);
     }
