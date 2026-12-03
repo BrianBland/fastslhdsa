@@ -1,11 +1,15 @@
 # Deterministic simulation
 
-    zig build dst -- --seed N [--cases K] [--case C] [--require-ref | --no-ref]
-    scripts/dst-sweep [--first S] [--seeds N] [--jobs J] [-- dst arguments]
+    zig build dst -- --seed N [--cases K] [--case C] [--faults F] [--verbose]
+                     [--require-ref | --no-ref] [--subject library|reference]
+    scripts/dst-sweep [--first S] [--seeds N] [--jobs J] [--build-arg ARG]...
+                      [-- dst arguments]
     scripts/dst-mutations [--target reference|library|all] [--only NAME]
+                          [--seeds N] [--cases K] [-- dst arguments]
     tools/ref/build.sh [--acvp | --acvp-all]
 
-One seed derives every case: seeds, mode (internal or pure), message
+One seed derives every case: seeds, mode (internal, pure, or pre-hash with
+one of the twelve FIPS 205 pre-hash functions), message
 (short, ending near a SHA-256 block boundary in M', or long), context
 (empty, random, 255 bytes) and opt_rand (deterministic or random). Rerun
 one case with `--seed N --case C`. The summary line names every invariant
@@ -21,9 +25,9 @@ error.
 | sign_verify | a fresh signature verifies |
 | determinism | repeat and variant signing give the same bytes; deterministic signing equals opt_rand = PK.seed |
 | differential | keys, signature bytes and reference verification match slhdsa-c |
-| tamper | one flipped bit in signature, message, context or public key, or pure checked as internal, is rejected by both implementations |
+| tamper | one flipped bit in signature, message, context or public key, a pure or pre-hash signature checked in another mode, or with another pre-hash function, is rejected by both implementations |
 | error_paths | signature one byte short or long is rejected; a 256-byte context fails signing with ContextTooLong and fails verification |
-| fault_* | see below |
+| fault_hook, fault_plan, fault_release, fault_verify | see below |
 
 Each invariant has a mutation in `dst/mutations/` that the simulation must kill.
 
@@ -50,10 +54,18 @@ builds its own library instance with it enabled. Points: randomizer,
 message_digest, fors_secret, fors_node, fors_root, wots_chain,
 wots_public_key, xmss_node, hypertree_root, cache_entry.
 
+Before a campaign the hook must flip exactly the planned bit (fault_hook).
 A fault run signs once clean to count hits per point, picks a reached point
-uniformly, one of its hits and one bit, then signs twice with that flip:
-without verify-after-sign (the faulted signature is recorded as invalid or
-masked) and with it, where the invariant is that a released signature is
-either the clean one or valid under both implementations (a flipped
-randomizer gives another valid signature); anything else must be
-error.FaultDetected.
+uniformly, one of its hits and one bit, then signs with that flip without
+verify-after-sign (recorded as masked, valid or invalid) and with it. A
+third run draws the hit from a clean verify-after-sign signing, so the
+fault can land in any pass it makes. With verify-after-sign a released
+signature must equal the clean one, or be valid under both implementations
+and changed only by a flipped randomizer (fault_release); anything else must
+be error.FaultDetected. --allow-changed-valid counts such releases instead
+of failing, and the summary says so.
+
+`scripts/dst-mutations` runs the unmutated baseline first, then requires
+every mutation in `dst/mutations/reference.txt` (slhdsa-c as the subject)
+and `dst/mutations/library.txt` (a git worktree of HEAD) to fail the
+simulation; a mutation whose search text no longer matches fails as stale.
