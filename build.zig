@@ -26,6 +26,28 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_tests.step);
 
     addSimulation(b, target, test_step);
+    addSha256Bench(b, target, optimize, module);
+}
+
+/// zig build bench-sha256 -Doptimize=ReleaseFast: per-lane cost of every SHA-256 backend.
+fn addSha256Bench(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+    module: *std.Build.Module,
+) void {
+    const bench_sha256 = b.addExecutable(.{
+        .name = "bench-sha256",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/sha256/bench.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "fastslhdsa", .module = module }},
+        }),
+    });
+    const run_bench_sha256 = b.addRunArtifact(bench_sha256);
+    const bench_sha256_step = b.step("bench-sha256", "Benchmark SHA-256 backends (use -Doptimize=ReleaseFast)");
+    bench_sha256_step.dependOn(&run_bench_sha256.step);
 }
 
 /// zig build dst -- --seed N [--cases K]: the deterministic simulation in

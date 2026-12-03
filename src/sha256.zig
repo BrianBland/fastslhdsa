@@ -1,6 +1,11 @@
 const std = @import("std");
 const assert = std.debug.assert;
 
+pub const backend = @import("sha256/backend.zig");
+pub const x86 = @import("sha256/x86.zig");
+pub const aarch64 = @import("sha256/aarch64.zig");
+pub const multi = @import("sha256/multi.zig");
+
 pub const block_bytes = 64;
 pub const digest_bytes = 32;
 pub const length_bytes_max: u64 = std.math.maxInt(u64) / 8;
@@ -12,7 +17,12 @@ pub const iv: State = .{
     0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
 };
 
-const round_constants = [64]u32{
+pub const rounds_count = 64;
+pub const schedule_words_window = 16;
+pub const length_field_bytes = 8;
+pub const padding_byte: u8 = 0x80;
+
+pub const round_constants = [rounds_count]u32{
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
     0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
     0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
@@ -23,12 +33,17 @@ const round_constants = [64]u32{
     0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 };
 
+/// Compresses one block with the fastest single-stream backend the target enables at comptime.
 pub fn compress(state: *State, block: *const [block_bytes]u8) void {
-    var schedule: [64]u32 = undefined;
-    for (0..16) |index| {
+    backend.compressWith(backend.native, state, block);
+}
+
+pub fn compressPortable(state: *State, block: *const [block_bytes]u8) void {
+    var schedule: [rounds_count]u32 = undefined;
+    for (0..schedule_words_window) |index| {
         schedule[index] = std.mem.readInt(u32, block[index * 4 ..][0..4], .big);
     }
-    for (16..64) |index| {
+    for (schedule_words_window..rounds_count) |index| {
         const s0 = std.math.rotr(u32, schedule[index - 15], 7) ^
             std.math.rotr(u32, schedule[index - 15], 18) ^ (schedule[index - 15] >> 3);
         const s1 = std.math.rotr(u32, schedule[index - 2], 17) ^
@@ -43,7 +58,7 @@ pub fn compress(state: *State, block: *const [block_bytes]u8) void {
     var f = state[5];
     var g = state[6];
     var h = state[7];
-    for (0..64) |index| {
+    for (0..rounds_count) |index| {
         const sum1 = std.math.rotr(u32, e, 6) ^ std.math.rotr(u32, e, 11) ^ std.math.rotr(u32, e, 25);
         const choose = (e & f) ^ (~e & g);
         const temp1 = h +% sum1 +% choose +% round_constants[index] +% schedule[index];
@@ -117,15 +132,15 @@ pub const Streaming = struct {
         assert(self.buffered_bytes < block_bytes);
         const length_bits = self.length_bytes * 8;
         var used: usize = self.buffered_bytes;
-        self.buffer[used] = 0x80;
+        self.buffer[used] = padding_byte;
         used += 1;
-        if (used > block_bytes - 8) {
+        if (used > block_bytes - length_field_bytes) {
             @memset(self.buffer[used..], 0);
             compress(&self.state, &self.buffer);
             used = 0;
         }
-        @memset(self.buffer[used .. block_bytes - 8], 0);
-        std.mem.writeInt(u64, self.buffer[block_bytes - 8 ..][0..8], length_bits, .big);
+        @memset(self.buffer[used .. block_bytes - length_field_bytes], 0);
+        std.mem.writeInt(u64, self.buffer[block_bytes - length_field_bytes ..][0..8], length_bits, .big);
         compress(&self.state, &self.buffer);
         stateToDigest(&self.state, digest);
         self.* = undefined;
@@ -154,4 +169,11 @@ test "sha256 matches std across lengths and split points" {
         streaming.final(&actual);
         try std.testing.expectEqualSlices(u8, &expected, &actual);
     }
+}
+
+test {
+    _ = backend;
+    _ = x86;
+    _ = aarch64;
+    _ = multi;
 }
