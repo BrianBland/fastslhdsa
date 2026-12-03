@@ -166,7 +166,7 @@ pub fn Lanes(comptime lane_count: usize) type {
             states.* = compressRounds(rounds_done, splat(&prefix.working), splat(&prefix.midstate), words);
         }
 
-        inline fn finalWords(
+        pub inline fn finalWords(
             comptime final_block: FinalBlock,
             data_words: *const [final_block.dataWordsCount()]Word,
         ) BlockWords {

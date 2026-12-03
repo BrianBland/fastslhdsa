@@ -7,6 +7,7 @@ const Params = @import("params.zig").Params;
 const Address = @import("address.zig").Address;
 const encoding = @import("encoding.zig");
 const hash = @import("hash.zig");
+const kernels = @import("kernels/root.zig");
 
 pub fn Wots(comptime p: Params) type {
     return struct {
@@ -17,6 +18,9 @@ pub fn Wots(comptime p: Params) type {
         pub const len2 = p.len2();
         pub const Signature = [len][n]u8;
         const Hash = hash.Hash(p);
+        /// SHA2 sets run the chains of one key pair across the lanes of the selected backend.
+        pub const uses_kernels = kernels.enabled(p);
+        const Kernel = if (uses_kernels) kernels.WotsOf(p) else void;
         const checksum_bits = len2 * p.lg_w;
         const checksum_shift = (encoding.bits_per_byte - checksum_bits % encoding.bits_per_byte) % encoding.bits_per_byte;
         const checksum_bytes = (checksum_bits + encoding.bits_per_byte - 1) / encoding.bits_per_byte;
@@ -80,6 +84,15 @@ pub fn Wots(comptime p: Params) type {
         /// wots_sign (algorithm 7).
         pub fn sign(context: *const Hash, message: *const [n]u8, sk_seed: *const [n]u8, address: *const Address, signature: *Signature) void {
             assert(address.type == .wots_hash);
+            if (!uses_kernels) return signReference(context, message, sk_seed, address, signature);
+            var lengths: [len]u32 = undefined;
+            chainLengths(message, &lengths);
+            Kernel.sign(context, &lengths, sk_seed, address, signature);
+        }
+
+        /// wots_sign on the scalar path, one chain at a time.
+        pub fn signReference(context: *const Hash, message: *const [n]u8, sk_seed: *const [n]u8, address: *const Address, signature: *Signature) void {
+            assert(address.type == .wots_hash);
             var lengths: [len]u32 = undefined;
             chainLengths(message, &lengths);
             var secret_address = secretAddress(address);
@@ -94,6 +107,17 @@ pub fn Wots(comptime p: Params) type {
 
         /// wots_pkFromSig (algorithm 8).
         pub fn publicKeyFromSignature(context: *const Hash, signature: *const Signature, message: *const [n]u8, address: *const Address, out: *[n]u8) void {
+            assert(address.type == .wots_hash);
+            if (!uses_kernels) return publicKeyFromSignatureReference(context, signature, message, address, out);
+            var lengths: [len]u32 = undefined;
+            chainLengths(message, &lengths);
+            var ends: Signature = signature.*;
+            Kernel.ends(context, &lengths, address, &ends);
+            compressEnds(context, &ends, address, out);
+        }
+
+        /// wots_pkFromSig on the scalar path, one chain at a time.
+        pub fn publicKeyFromSignatureReference(context: *const Hash, signature: *const Signature, message: *const [n]u8, address: *const Address, out: *[n]u8) void {
             assert(address.type == .wots_hash);
             var lengths: [len]u32 = undefined;
             chainLengths(message, &lengths);

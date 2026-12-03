@@ -72,6 +72,10 @@ for optimize in ReleaseSafe ReleaseFast; do
     step "build aarch64 $optimize" "$ZIG" build -Doptimize="$optimize" -Dtarget=aarch64-linux -Dcpu=generic+sha2
     step "build aarch64 no-sha2 $optimize" "$ZIG" build -Doptimize="$optimize" -Dtarget=aarch64-linux -Dcpu=generic-sha2
 done
+# Native tests with each other SLH-DSA hash backend forced (auto is avx512 or sha_ni here).
+for backend in portable sha_ni avx2; do
+    step "test native sha256_backend=$backend ReleaseFast" "$ZIG" build test -Doptimize=ReleaseFast -Dsha256_backend="$backend"
+done
 step "build reference (tools/ref)" tools/ref/build.sh
 if [ -d src/slhdsa ]; then
     step "dst sweep (library native, 4 seeds)" env ZIG="$ZIG" scripts/dst-sweep --seeds 4 -- --cases 1 --faults 2 --require-ref
