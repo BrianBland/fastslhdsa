@@ -25,6 +25,8 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run unit tests and KATs");
     test_step.dependOn(&run_tests.step);
 
+    addKnownAnswerTests(b, module, target, optimize, test_step);
+    addBench(b, module, target, optimize);
     addSimulation(b, target, test_step);
     addSha256Bench(b, target, optimize, module);
 }
@@ -83,4 +85,90 @@ fn addSimulation(b: *std.Build, target: std.Build.ResolvedTarget, test_step: *st
     const simulation_tests = b.addTest(.{ .root_module = module });
     test_step.dependOn(&b.addRunArtifact(library_tests).step);
     test_step.dependOn(&b.addRunArtifact(simulation_tests).step);
+}
+
+const KatMode = enum { quick, default, full };
+
+const acvp_parameter_sets = [_][]const u8{
+    "SLH-DSA-SHA2-128s",  "SLH-DSA-SHA2-128f",  "SLH-DSA-SHA2-192s",  "SLH-DSA-SHA2-192f",
+    "SLH-DSA-SHA2-256s",  "SLH-DSA-SHA2-256f",  "SLH-DSA-SHAKE-128s", "SLH-DSA-SHAKE-128f",
+    "SLH-DSA-SHAKE-192s", "SLH-DSA-SHAKE-192f", "SLH-DSA-SHAKE-256s", "SLH-DSA-SHAKE-256f",
+};
+
+/// Default KATs: every keyGen case, every SHA2-128s case, and signature
+/// cases of fast sets covering SHAKE and the SHA-512 based H_msg and PRF_msg.
+const kat_default_sig_gen = [_][]const u8{ "SLH-DSA-SHA2-128s", "SLH-DSA-SHA2-128f", "SLH-DSA-SHAKE-128f" };
+const kat_default_sig_ver = [_][]const u8{
+    "SLH-DSA-SHA2-128s", "SLH-DSA-SHA2-128f", "SLH-DSA-SHA2-192f", "SLH-DSA-SHA2-256f", "SLH-DSA-SHAKE-128f",
+};
+/// Quick KATs, the default for emulated (foreign architecture) targets.
+const kat_quick_key_gen = [_][]const u8{ "SLH-DSA-SHA2-128s", "SLH-DSA-SHA2-128f", "SLH-DSA-SHAKE-128f" };
+const kat_quick_sig_gen = [_][]const u8{"SLH-DSA-SHA2-128f"};
+const kat_quick_sig_ver = [_][]const u8{ "SLH-DSA-SHA2-128s", "SLH-DSA-SHA2-128f" };
+
+/// zig build test [-Dkat=full]: NIST ACVP vectors from vectors/acvp.
+fn addKnownAnswerTests(
+    b: *std.Build,
+    library: *std.Build.Module,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+    test_step: *std.Build.Step,
+) void {
+    const native = target.result.cpu.arch == b.graph.host.result.cpu.arch;
+    const mode = b.option(KatMode, "kat", "ACVP vectors: quick, default (all SHA2-128s and a subset; quick on foreign targets) or full") orelse
+        if (native) KatMode.default else KatMode.quick;
+    const key_gen: []const []const u8 = switch (mode) {
+        .quick => &kat_quick_key_gen,
+        .default, .full => &acvp_parameter_sets,
+    };
+    const sig_gen: []const []const u8 = switch (mode) {
+        .quick => &kat_quick_sig_gen,
+        .default => &kat_default_sig_gen,
+        .full => &acvp_parameter_sets,
+    };
+    const sig_ver: []const []const u8 = switch (mode) {
+        .quick => &kat_quick_sig_ver,
+        .default => &kat_default_sig_ver,
+        .full => &acvp_parameter_sets,
+    };
+    const options = b.addOptions();
+    options.addOption([]const []const u8, "key_gen", key_gen);
+    options.addOption([]const []const u8, "sig_gen", sig_gen);
+    options.addOption([]const []const u8, "sig_ver", sig_ver);
+    const module = b.createModule(.{
+        .root_source_file = b.path("src/slhdsa/kat.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "fastslhdsa", .module = library }},
+    });
+    module.addOptions("kat_options", options);
+    const selections = [_]struct { []const u8, []const []const u8 }{
+        .{ "keyGen", key_gen },
+        .{ "sigGen", sig_gen },
+        .{ "sigVer", sig_ver },
+    };
+    for (selections) |selection| {
+        for (selection[1]) |name| {
+            module.addAnonymousImport(b.fmt("{s}/{s}", .{ selection[0], name }), .{
+                .root_source_file = b.path(b.fmt("vectors/acvp/{s}/{s}.json", .{ selection[0], name })),
+            });
+        }
+    }
+    const tests = b.addTest(.{ .name = "kat", .root_module = module });
+    test_step.dependOn(&b.addRunArtifact(tests).step);
+}
+
+/// zig build bench -Doptimize=ReleaseFast: SLH-DSA-SHA2-128s timings.
+fn addBench(b: *std.Build, library: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) void {
+    const module = b.createModule(.{
+        .root_source_file = b.path("bench/main.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "fastslhdsa", .module = library }},
+    });
+    const executable = b.addExecutable(.{ .name = "bench", .root_module = module });
+    const run = b.addRunArtifact(executable);
+    run.addPassthruArgs();
+    const step = b.step("bench", "Benchmark SLH-DSA-SHA2-128s keygen, sign and verify");
+    step.dependOn(&run.step);
 }
