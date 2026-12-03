@@ -2,6 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ZIG="${ZIG:-zig}"
+# aarch64 tests run under qemu-aarch64 user mode (zig build -fqemu). A static build lives in
+# $HOME/.local/bin: extract usr/bin/qemu-aarch64 from Debian's qemu-user .deb with dpkg-deb -x.
+QEMU_DIR="${QEMU_DIR:-$HOME/.local/bin}"
+export PATH="$QEMU_DIR:$PATH"
 status=0
 step() {
     local name="$1"
@@ -19,6 +23,47 @@ step() {
     fi
     rm -f /tmp/fastslhdsa-check-$$.log
 }
+background_pids=()
+background_names=()
+background_logs=()
+# Independent cross-target test runs go to the background so the gate stays fast. The
+# x86_64_v3-sha test also covers the runtime-detected (cpuid) SHA-NI path on SHA-NI hosts.
+background_step() {
+    local name="$1"
+    shift
+    local log
+    log=$(mktemp /tmp/fastslhdsa-check-background.XXXXXX)
+    (
+        start=$(date +%s)
+        if "$@" >"$log" 2>&1; then
+            echo "green $(($(date +%s) - start))" >"$log.status"
+        else
+            echo "red $(($(date +%s) - start))" >"$log.status"
+        fi
+    ) &
+    background_pids+=("$!")
+    background_names+=("$name")
+    background_logs+=("$log")
+}
+wait_background_steps() {
+    local index color seconds log
+    for index in "${!background_pids[@]}"; do
+        wait "${background_pids[$index]}" || true
+        log="${background_logs[$index]}"
+        read -r color seconds <"$log.status"
+        if [ "$color" = green ]; then
+            printf 'green %-48s %ss\n' "${background_names[$index]}" "$seconds"
+        else
+            printf 'red   %-48s %ss\n' "${background_names[$index]}" "$seconds"
+            tail -n 40 "$log"
+            status=1
+        fi
+        rm -f "$log" "$log.status"
+    done
+}
+background_step "test x86_64_v4 (avx-512, no sha-ni) ReleaseSafe" "$ZIG" build test -Doptimize=ReleaseSafe -Dtarget=x86_64-linux -Dcpu=x86_64_v4
+background_step "test aarch64 sha2 (qemu) ReleaseSafe" "$ZIG" build test -fqemu -Doptimize=ReleaseSafe -Dtarget=aarch64-linux -Dcpu=generic+sha2
+background_step "test aarch64 no-sha2 (qemu) ReleaseSafe" "$ZIG" build test -fqemu -Doptimize=ReleaseSafe -Dtarget=aarch64-linux -Dcpu=generic-sha2
 for optimize in ReleaseSafe ReleaseFast; do
     step "test native $optimize" "$ZIG" build test -Doptimize="$optimize"
     step "test x86_64 baseline (no sha-ni) $optimize" "$ZIG" build test -Doptimize="$optimize" -Dtarget=x86_64-linux -Dcpu=x86_64_v3-sha
@@ -30,4 +75,5 @@ done
 step "build reference (tools/ref)" tools/ref/build.sh
 step "dst sweep (reference self-test)" env ZIG="$ZIG" scripts/dst-sweep --seeds 4 -- --cases 1 --require-ref --subject reference
 step "fmt" "$ZIG" fmt --check build.zig src dst
+wait_background_steps
 exit "$status"
