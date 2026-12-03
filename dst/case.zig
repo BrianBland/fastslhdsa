@@ -8,6 +8,9 @@ pub const sha256_block_bytes = 64;
 /// Upper bound on generated messages, large enough to cross many SHA-256
 /// blocks in every hash that absorbs M'.
 pub const message_bytes_max = 4096;
+/// Largest message any case may carry (campaign specs reach it); bounded by
+/// what one reference request line holds.
+pub const message_bytes_limit = @import("reference.zig").message_bytes_max;
 const small_message_bytes_max = 200;
 /// Bytes that precede the message in M' for pure signing: domain byte and
 /// context length byte.

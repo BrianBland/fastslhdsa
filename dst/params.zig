@@ -6,6 +6,32 @@ pub const public_key_bytes = 2 * n;
 pub const secret_key_bytes = 4 * n;
 pub const signature_bytes = 7856;
 pub const context_bytes_max = 255;
+/// FIPS 205 table 2 for SHA2-128s: FORS trees k of height a, hypertree of
+/// d layers of height h', WOTS+ chains len.
+pub const fors_trees = 14;
+pub const fors_height = 12;
+pub const layers = 7;
+pub const layer_height = 9;
+pub const wots_chains = 35;
+pub const fors_signature_bytes = fors_trees * (fors_height + 1) * n;
+pub const layer_signature_bytes = (wots_chains + layer_height) * n;
+
+comptime {
+    if (n + fors_signature_bytes + layers * layer_signature_bytes != signature_bytes) @compileError("SHA2-128s layout");
+}
+
+/// Which part of R || SIG_FORS || SIG_HT byte index falls in.
+pub const Region = union(enum) {
+    randomizer,
+    fors,
+    layer: u32,
+};
+
+pub fn region(index: usize) Region {
+    if (index < n) return .randomizer;
+    if (index < n + fors_signature_bytes) return .fors;
+    return .{ .layer = @intCast((index - n - fors_signature_bytes) / layer_signature_bytes) };
+}
 
 pub const Mode = enum { internal, pure, prehash };
 

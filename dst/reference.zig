@@ -8,7 +8,7 @@ pub const default_path = "output/ref/bin/slhdsa-ref";
 /// One response line holds at most a signature plus framing, in hex.
 const line_bytes_max = 4 * params.signature_bytes + 1024;
 /// One request line holds at most a key, message, context and signature.
-pub const message_bytes_max = 64 * 1024;
+pub const message_bytes_max = 1024 * 1024;
 const request_bytes_max = 2 * (message_bytes_max + params.signature_bytes + 1024);
 
 pub const Error = error{ ReferenceProtocol, ReferenceExited } ||

@@ -56,12 +56,16 @@ fn addSha256Bench(
 /// dst/, against a library instance with fault injection compiled in.
 fn addSimulation(b: *std.Build, target: std.Build.ResolvedTarget, test_step: *std.Build.Step) void {
     const optimize = b.option(std.builtin.Optimize, "dst-optimize", "Optimize mode for the simulation (default safe)") orelse .safe;
+    const coverage = b.option(bool, "dst-coverage", "Count code edges of the library in the simulation (campaign feedback)") orelse false;
     const fault_options = b.addOptions();
     fault_options.addOption(bool, "enabled", true);
+    const dst_options = b.addOptions();
+    dst_options.addOption(bool, "coverage", coverage);
     const library = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
+        .fuzz = if (coverage) true else null,
     });
     library.addOptions("fault_options", fault_options);
     const module = b.createModule(.{
@@ -70,6 +74,17 @@ fn addSimulation(b: *std.Build, target: std.Build.ResolvedTarget, test_step: *st
         .optimize = optimize,
         .imports = &.{.{ .name = "fastslhdsa", .module = library }},
     });
+    module.addOptions("dst_options", dst_options);
+    if (coverage) {
+        // The instrumentation's callbacks live in their own object so their
+        // exports do not clash with the instrumented compilation unit.
+        const callbacks = b.addObject(.{ .name = "sancov", .root_module = b.createModule(.{
+            .root_source_file = b.path("dst/sancov.zig"),
+            .target = target,
+            .optimize = optimize,
+        }) });
+        module.addObject(callbacks);
+    }
     const executable = b.addExecutable(.{ .name = "dst", .root_module = module });
     const run = b.addRunArtifact(executable);
     run.setCwd(b.path("."));

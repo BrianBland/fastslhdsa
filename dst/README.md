@@ -7,6 +7,8 @@
     scripts/dst-mutations [--target reference|library|all] [--only NAME]
                           [--seeds N] [--cases K] [-- dst arguments]
     tools/ref/build.sh [--acvp | --acvp-all]
+    zig build dst-install -Ddst-coverage=true; dst --specs FILE --report FILE [--edges FILE]
+    scripts/fuzz-campaign run|status|replay|minimize   (see campaign/README.md)
 
 One seed derives every case: seeds, mode (internal, pure, or pre-hash with
 one of the twelve FIPS 205 pre-hash functions), message
@@ -69,3 +71,14 @@ of failing, and the summary says so.
 every mutation in `dst/mutations/reference.txt` (slhdsa-c as the subject)
 and `dst/mutations/library.txt` (a git worktree of HEAD) to fail the
 simulation; a mutation whose search text no longer matches fails as stale.
+
+## Campaign mode
+
+`--specs` runs one JSON case descriptor per line (`dst/spec.zig`) through
+the same invariants plus the faults each spec names, and `--report` gets one
+line per spec: violations, bounded feature labels, code edges (with
+`-Ddst-coverage=true`, which instruments the library with inline 8-bit
+counters) and a digest of the clean signature. A spec whose context is 256
+bytes checks only the ContextTooLong paths. `--describe` prints the
+dimensions a generator may draw from. `scripts/fuzz-campaign` generates,
+keeps and steers specs; see `campaign/README.md`.

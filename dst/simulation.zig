@@ -7,6 +7,7 @@ const assert = std.debug.assert;
 const params = @import("params.zig");
 const case_mod = @import("case.zig");
 const Reference = @import("reference.zig").Reference;
+const Features = @import("features.zig").Features;
 
 pub const Stats = struct {
     cases: u64 = 0,
@@ -28,6 +29,14 @@ pub const Simulation = struct {
     verbose: bool = false,
     allow_changed_valid: bool = false,
     stats: Stats = .{},
+    /// Labels of the behaviour a case reached, for campaign feedback.
+    features: ?*Features = null,
+
+    /// Records a feature label when a campaign collects them.
+    pub fn note(sim: *Simulation, comptime format: []const u8, arguments: anytype) !void {
+        const features = sim.features orelse return;
+        try features.print(format, arguments);
+    }
 
     pub fn violation(
         sim: *Simulation,
@@ -49,10 +58,21 @@ pub fn runCase(sim: *Simulation, subject: anytype, arena: std.mem.Allocator) !vo
     var prng = std.Random.DefaultPrng.init(case_mod.caseSeed(sim.seed, sim.case_index));
     const random = prng.random();
     const case = try case_mod.generate(random, arena);
+    _ = try checkCase(sim, subject, random, arena, &case);
+}
+
+pub const Signed = struct {
+    key_pair: params.KeyPair,
+    signature: [params.signature_bytes]u8,
+};
+
+/// Every per-case invariant on one materialized case; returns the keys and
+/// the clean signature for checks that build on them.
+pub fn checkCase(sim: *Simulation, subject: anytype, random: std.Random, arena: std.mem.Allocator, case: *const case_mod.Case) !Signed {
     sim.stats.cases += 1;
 
     const key_pair = try subject.keygen(&case.seeds);
-    try checkKeyLayout(sim, &case, &key_pair);
+    try checkKeyLayout(sim, case, &key_pair);
     const request: params.SignRequest = .{
         .mode = case.mode,
         .pre_hash = case.pre_hash,
@@ -69,10 +89,11 @@ pub fn runCase(sim: *Simulation, subject: anytype, arena: std.mem.Allocator) !vo
 
     try checkDeterminism(sim, subject, &request, &key_pair, &signature);
     if (sim.reference) |reference| {
-        try checkDifferential(sim, reference, &case, &request, &key_pair, &signature);
+        try checkDifferential(sim, reference, case, &request, &key_pair, &signature);
     }
     try checkTamper(sim, subject, random, arena, &request, &key_pair, &signature);
     try checkErrorPaths(sim, subject, arena, &request, &key_pair, &signature);
+    return .{ .key_pair = key_pair, .signature = signature };
 }
 
 fn verifyRequest(
@@ -120,6 +141,12 @@ fn checkDeterminism(
         try subject.sign(&explicit, &again);
         try sim.expect(std.mem.eql(u8, &again, signature), "determinism", "deterministic signing differs from opt_rand = PK.seed", .{});
         sim.stats.determinism += 1;
+    } else if (std.mem.eql(u8, request.opt_rand.?, key_pair.public_key[0..params.n])) {
+        var implicit = request.*;
+        implicit.opt_rand = null;
+        try subject.sign(&implicit, &again);
+        try sim.expect(std.mem.eql(u8, &again, signature), "determinism", "opt_rand = PK.seed differs from deterministic signing", .{});
+        sim.stats.determinism += 1;
     }
 }
 
@@ -146,13 +173,20 @@ fn checkDifferential(
 /// Verifies a modified request with the subject (and the reference when
 /// present) and expects both to reject it.
 fn expectReject(sim: *Simulation, subject: anytype, verify_request: *const params.VerifyRequest, comptime what: []const u8) !void {
-    const accepted = try acceptance(subject.verify(verify_request));
+    const result = subject.verify(verify_request);
+    try sim.note("reject:" ++ what ++ ":{s}", .{rejectionName(result)});
+    const accepted = try acceptance(result);
     try sim.expect(!accepted, "tamper", what ++ " still verifies", .{});
     if (sim.reference) |reference| {
         const reference_accepted = try acceptance(reference.verify(verify_request));
         try sim.expect(!reference_accepted, "tamper", what ++ " still verifies under the reference", .{});
     }
     sim.stats.tamper += 1;
+}
+
+fn rejectionName(result: anyerror!bool) []const u8 {
+    const accepted = result catch |err| return @errorName(err);
+    return if (accepted) "accepted" else "false";
 }
 
 /// A verification that fails on a bad length or context is a rejection.
@@ -194,7 +228,7 @@ fn checkTamper(
     try expectReject(sim, subject, &tampered, "signature with one flipped bit");
 
     tampered = base;
-    tampered.message = try tamperedCopy(random, arena, request.message, case_mod.message_bytes_max);
+    tampered.message = try tamperedCopy(random, arena, request.message, case_mod.message_bytes_limit);
     try expectReject(sim, subject, &tampered, "message with one flipped bit or extra byte");
 
     if (request.mode != .internal) {

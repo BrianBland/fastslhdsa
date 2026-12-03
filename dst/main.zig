@@ -6,6 +6,7 @@ const reference_mod = @import("reference.zig");
 const simulation = @import("simulation.zig");
 const subjects = @import("subjects.zig");
 const faults = @import("faults.zig");
+const campaign = @import("campaign.zig");
 
 const usage =
     \\usage: dst --seed N [--cases K] [--case C] [--ref PATH] [--require-ref | --no-ref]
@@ -22,6 +23,12 @@ const usage =
     \\  --verbose       print one line per fault run
     \\  --allow-changed-valid  count, instead of failing on, faults other than
     \\                  the randomizer that release a changed valid signature
+    \\campaign mode (scripts/fuzz-campaign):
+    \\       dst --specs FILE --report FILE [--edges FILE] [reference options]
+    \\  --specs FILE    run one JSON spec per line (dst/spec.zig) instead of --seed
+    \\  --report FILE   one JSON report line per spec: violations, features, edges
+    \\  --edges FILE    known code edges (one byte each), updated after the run
+    \\       dst --describe   print the simulation's dimensions as JSON
     \\
 ;
 
@@ -42,6 +49,10 @@ const Options = struct {
     faults: u64 = faults_default,
     verbose: bool = false,
     allow_changed_valid: bool = false,
+    specs: ?[]const u8 = null,
+    report: ?[]const u8 = null,
+    edges: ?[]const u8 = null,
+    describe: bool = false,
 };
 
 const UsageError = error{Usage};
@@ -64,6 +75,14 @@ fn parseOptions(args: *std.process.Args.Iterator) UsageError!Options {
             options.no_reference = true;
         } else if (std.mem.eql(u8, arg, "--allow-changed-valid")) {
             options.allow_changed_valid = true;
+        } else if (std.mem.eql(u8, arg, "--specs")) {
+            options.specs = args.next() orelse return error.Usage;
+        } else if (std.mem.eql(u8, arg, "--report")) {
+            options.report = args.next() orelse return error.Usage;
+        } else if (std.mem.eql(u8, arg, "--edges")) {
+            options.edges = args.next() orelse return error.Usage;
+        } else if (std.mem.eql(u8, arg, "--describe")) {
+            options.describe = true;
         } else if (std.mem.eql(u8, arg, "--verbose")) {
             options.verbose = true;
         } else if (std.mem.eql(u8, arg, "--faults")) {
@@ -76,6 +95,13 @@ fn parseOptions(args: *std.process.Args.Iterator) UsageError!Options {
         } else {
             return error.Usage;
         }
+    }
+    if (options.describe) return options;
+    if ((options.specs == null) != (options.report == null)) return error.Usage;
+    if (options.edges != null and options.specs == null) return error.Usage;
+    if (options.specs != null) {
+        if (options.seed != null or options.subject != .library) return error.Usage;
+        options.seed = 0;
     }
     if (options.seed == null) return error.Usage;
     if (options.require_reference and options.no_reference) return error.Usage;
@@ -101,6 +127,11 @@ pub fn main(init: std.process.Init) !u8 {
         return 2;
     };
 
+    if (options.describe) {
+        try campaign.describe(out);
+        return 0;
+    }
+
     var reference: ?*reference_mod.Reference = null;
     var differential_note: []const u8 = "ran";
     if (options.no_reference) {
@@ -125,6 +156,14 @@ pub fn main(init: std.process.Init) !u8 {
                 return 2;
             }
             const library = subjects.LibrarySubject.init();
+            if (options.specs) |specs| {
+                try campaign.runSpecs(&sim, &fault_stats, library, gpa, io, .{ .specs = specs, .report = options.report.?, .edges = options.edges });
+                try out.print("dst specs={s} cases={d} faults={d} anywhere={d} differential={s}({d}) violations={d} {s}\n", .{
+                    specs,             sim.stats.cases,        fault_stats.runs,     fault_stats.anywhere_runs,
+                    differential_note, sim.stats.differential, sim.stats.violations, if (sim.stats.violations == 0) "ok" else "FAIL",
+                });
+                return if (sim.stats.violations == 0) 0 else 1;
+            }
             try runAll(&sim, &options, library, gpa);
             try runFaults(&sim, &options, &fault_stats, library, gpa);
         },
@@ -184,4 +223,10 @@ fn printSummary(out: *std.Io.Writer, sim: *const simulation.Simulation, options:
         try out.writeAll(" faults=n/a(reference subject)");
     }
     try out.print(" violations={d} {s}\n", .{ stats.violations, if (stats.violations == 0) "ok" else "FAIL" });
+}
+
+test {
+    _ = @import("case.zig");
+    _ = @import("spec.zig");
+    _ = @import("features.zig");
 }
