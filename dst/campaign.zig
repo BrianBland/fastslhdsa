@@ -15,6 +15,7 @@ const simulation = @import("simulation.zig");
 const coverage = @import("coverage.zig");
 const features_mod = @import("features.zig");
 const parameter_sets = @import("parameter_sets.zig");
+const scheduled = @import("scheduled.zig");
 const Features = features_mod.Features;
 
 /// Spec files and edge maps are bounded so a corrupt file cannot exhaust memory.
@@ -135,6 +136,7 @@ fn runSpec(sim: *simulation.Simulation, stats: *faults.Stats, subject: anytype, 
         .context = case.context,
         .opt_rand = case.optRand(),
     };
+    if (spec.scheduled) |*scheduled_spec| try scheduled.run(sim, scheduled_spec, &request, &signed.key_pair.public_key, &signed.signature);
     if (spec.verify_probes > 0) try checkVerifyProbes(sim, subject, prng.random(), arena, &request, &signed, spec.verify_probes);
     for (spec.faults) |fault_spec| {
         try faults.runPlanned(sim, stats, subject, &request, &signed.key_pair.public_key, &signed.signature, .{

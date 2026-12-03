@@ -11,6 +11,7 @@ const params = @import("params.zig");
 const case_mod = @import("case.zig");
 const faults = @import("faults.zig");
 pub const ParameterSet = @import("parameter_sets.zig").ParameterSet;
+const scheduled = @import("scheduled.zig");
 
 pub const OptRand = enum { deterministic, random, pk_seed, zero, ones };
 pub const Fill = enum { random, zero, ones, counter };
@@ -41,6 +42,9 @@ pub const Spec = struct {
     /// Structured corrupted signatures whose verification must agree with
     /// the reference (campaign.zig checkVerifyProbes).
     verify_probes: u32 = 0,
+    /// Job-decomposed signing of the same request (scheduled.zig). With a
+    /// cache, the key comes from the cache key pool instead of seed.
+    scheduled: ?scheduled.Spec = null,
 };
 
 pub const Invalid = error{InvalidSpec};
@@ -57,6 +61,11 @@ pub fn validate(spec: *const Spec) Invalid!void {
     if (spec.context_bytes > context_bytes_oversized) return error.InvalidSpec;
     if (spec.mode == .internal and spec.context_bytes != 0) return error.InvalidSpec;
     if (spec.verify_probes > verify_probes_max) return error.InvalidSpec;
+    if (spec.scheduled) |*scheduled_spec| {
+        if (spec.parameter_set != .sha2_128s) return error.InvalidSpec;
+        if (spec.context_bytes > params.context_bytes_max) return error.InvalidSpec;
+        try scheduled.validate(scheduled_spec);
+    }
     if (spec.parameter_set != .sha2_128s) {
         if (spec.faults.len != 0) return error.InvalidSpec;
         if (spec.verify_probes != 0) return error.InvalidSpec;
@@ -76,6 +85,9 @@ pub fn materialize(spec: *const Spec, arena: std.mem.Allocator) !case_mod.Case {
     random.bytes(&case.seeds.sk_prf);
     random.bytes(&case.seeds.pk_seed);
     random.bytes(&case.opt_rand_bytes);
+    if (spec.scheduled) |scheduled_spec| {
+        if (scheduled_spec.cache_layers > 0) case.seeds = scheduled.keySeeds(scheduled_spec.key);
+    }
     case.deterministic = spec.opt_rand == .deterministic;
     switch (spec.opt_rand) {
         .deterministic, .random => {},

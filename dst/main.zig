@@ -8,6 +8,7 @@ const subjects = @import("subjects.zig");
 const faults = @import("faults.zig");
 const campaign = @import("campaign.zig");
 const parameter_sets = @import("parameter_sets.zig");
+const scheduled = @import("scheduled.zig");
 
 const usage =
     \\usage: dst --seed N [--cases K] [--case C] [--ref PATH] [--require-ref | --no-ref]
@@ -21,7 +22,8 @@ const usage =
     \\  --subject S     library (default) or reference (harness self-test)
     \\  --subject-ref P driver used as the reference subject (default --ref)
     \\  --faults F      fault-injection runs per seed, library only (default 2)
-    \\  --no-sets       skip the one case per fast parameter set each seed runs
+    \\  --no-sets       skip the cases each seed runs on the fast parameter sets
+    \\                  and through job-decomposed signing
     \\  --verbose       print one line per fault run
     \\  --allow-changed-valid  count, instead of failing on, faults other than
     \\                  the randomizer that release a changed valid signature
@@ -152,7 +154,7 @@ pub fn main(init: std.process.Init) !u8 {
     }
     defer if (reference) |r| r.deinit(gpa);
 
-    var sim: simulation.Simulation = .{ .out = out, .seed = options.seed.?, .reference = reference, .verbose = options.verbose, .allow_changed_valid = options.allow_changed_valid };
+    var sim: simulation.Simulation = .{ .out = out, .seed = options.seed.?, .reference = reference, .verbose = options.verbose, .allow_changed_valid = options.allow_changed_valid, .io = io };
     var fault_stats: faults.Stats = .{};
     switch (options.subject) {
         .library => {
@@ -203,6 +205,9 @@ fn runSets(sim: *simulation.Simulation, options: *const Options, gpa: std.mem.Al
     defer arena_state.deinit();
     sim.phase = "set";
     try parameter_sets.runSeed(sim, arena_state.allocator(), sim.seed);
+    sim.phase = "scheduled";
+    sim.case_index = 0;
+    try scheduled.runSeed(sim, sim.seed);
     sim.phase = "case";
 }
 
@@ -245,4 +250,5 @@ test {
     _ = @import("spec.zig");
     _ = @import("features.zig");
     _ = @import("parameter_sets.zig");
+    _ = @import("scheduled.zig");
 }

@@ -31,6 +31,8 @@ pub const Simulation = struct {
     stats: Stats = .{},
     /// Labels of the behaviour a case reached, for campaign feedback.
     features: ?*Features = null,
+    /// For thread pools of job-decomposed signing.
+    io: ?std.Io = null,
 
     /// Records a feature label when a campaign collects them.
     pub fn note(sim: *Simulation, comptime format: []const u8, arguments: anytype) !void {

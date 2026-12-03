@@ -153,3 +153,40 @@ const domain_prehash = 0x02;
 @replace
         const uses_sha512 = p.family == .sha2 and p.category > 5;
 @end
+
+@mutation pool-drain-skips-last-job
+@file src/slhdsa/pool.zig
+@search
+                if (job_index >= self.job_count) break;
+@replace
+                if (job_index + 1 >= self.job_count) break;
+@end
+
+@mutation cache-auth-path-takes-own-node
+@file src/slhdsa/cache.zig
+@search
+                const sibling_index = (leaf_index >> @intCast(height)) ^ 1;
+@replace
+                const sibling_index = leaf_index >> @intCast(height);
+@end
+
+@mutation cache-check-skips-compares
+@file src/slhdsa/schedule.zig
+@search
+                if (!std.crypto.timing_safe.eql([n]u8, root, self.layer_roots[layer])) return error.CacheMismatch;
+@replace
+@end
+
+@mutation cache-check-skips-pk-root
+@file src/slhdsa/schedule.zig
+@search
+            if (!std.crypto.timing_safe.eql([n]u8, node, self.pk_root)) return error.CacheMismatch;
+@replace
+@end
+
+@mutation redundant-roots-skips-verification
+@file src/slhdsa/slhdsa.zig
+@search
+                    if (options.redundant_roots and !verifyMessage(message, signature, &public_key)) return error.FaultDetected;
+@replace
+@end
