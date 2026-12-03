@@ -123,7 +123,8 @@ run_library_mutations() {
             record library "$name" "does-not-build"
             continue
         fi
-        record library "$name" "$(simulate "$tree/out/bin/dst" "$tree.log")"
+        # shellcheck disable=SC2046
+        record library "$name" "$(simulate "$tree/out/bin/dst" "$tree.log" $(python3 -I dst/mutate.py args dst/mutations/library.txt "$name"))"
     done
 }
 

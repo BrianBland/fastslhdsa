@@ -67,7 +67,7 @@
 
 @mutation context-limit-off-by-one
 @file src/slhdsa/slhdsa.zig
-@count 4
+@count 6
 @search
             if (context.len > context_bytes_max) return error.ContextTooLong;
 @replace
@@ -190,3 +190,37 @@ const domain_prehash = 0x02;
                     if (options.redundant_roots and !verifyMessage(message, signature, &public_key)) return error.FaultDetected;
 @replace
 @end
+
+@mutation scheduled-skips-layer-root-compare
+@file src/slhdsa/schedule.zig
+@args --faults 16 --cases 0
+@search
+                if (!std.mem.eql(u8, std.mem.asBytes(&layer_roots[0]), std.mem.asBytes(&layer_roots[1]))) return error.FaultDetected;
+@replace
+@end
+
+@mutation scheduled-skips-fors-public-key-compare
+@file src/slhdsa/schedule.zig
+@args --faults 16 --cases 0
+@search
+                if (!std.mem.eql(u8, &fors_public_keys[0], &fors_public_keys[1])) return error.FaultDetected;
+@replace
+@end
+
+@mutation scheduled-skips-cache-check
+@file src/slhdsa/schedule.zig
+@args --faults 8 --cases 0
+@search
+            if (cached_layers > 0 and self.options.check_cache) try self.checkCachedPath();
+@replace
+            if (cached_layers > 0 and self.options.check_cache and self.phase == .idle) try self.checkCachedPath();
+@end
+
+@mutation scheduled-climb-tree-index-wrong
+@file src/slhdsa/schedule.zig
+@search
+            node_address.setTreeIndex((tree_number << @intCast(total_height - height)) + node_index);
+@replace
+            node_address.setTreeIndex((tree_number << @intCast(total_height - height)) + node_index / 2);
+@end
+

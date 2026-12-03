@@ -91,3 +91,18 @@ also runs one case on each fast set and one scheduled case (`--no-sets`
 skips them). `--describe` prints the
 dimensions a generator may draw from. `scripts/fuzz-campaign` generates,
 keeps and steers specs; see `campaign/README.md`.
+
+## Job-decomposed signing
+
+The library subject also signs every case through Scheme.Scheduled: on a
+serial runner in order, serial with a seeded job order and redundant roots,
+on a 4-thread pool with a seeded order, and on the pool with one cached
+hypertree layer, redundant roots and verify-after-sign. Each must equal
+sequential signing byte for byte (determinism). Per fault run,
+dst/scheduled_faults.zig also signs on the serial runner with a seeded
+order (so hit numbers repeat) with redundant roots, alternately with the
+cached layer and check_cache, flips one bit at one hit (cache_entry half of
+the cached runs) and requires the clean bytes, a randomizer-only valid
+change, FaultDetected or CacheMismatch (fault_release); a flipped
+cache_entry must be CacheMismatch (fault_cache). A mutation may carry an
+@args line with extra dst arguments, such as more fault runs.

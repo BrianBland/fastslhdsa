@@ -6,6 +6,7 @@ const reference_mod = @import("reference.zig");
 const simulation = @import("simulation.zig");
 const subjects = @import("subjects.zig");
 const faults = @import("faults.zig");
+const scheduled_faults = @import("scheduled_faults.zig");
 const campaign = @import("campaign.zig");
 const parameter_sets = @import("parameter_sets.zig");
 const scheduled = @import("scheduled.zig");
@@ -162,7 +163,8 @@ pub fn main(init: std.process.Init) !u8 {
                 try out.writeAll("dst: the library has no SLH-DSA-SHA2-128s yet; use --subject reference to self-test the harness\n");
                 return 2;
             }
-            const library = subjects.LibrarySubject.init();
+            const library = try subjects.LibrarySubject.init(gpa, io);
+            defer library.deinit(gpa);
             if (options.specs) |specs| {
                 try campaign.runSpecs(&sim, &fault_stats, library, gpa, io, .{ .specs = specs, .report = options.report.?, .edges = options.edges });
                 try out.print("dst specs={s} cases={d} faults={d} anywhere={d} differential={s}({d}) violations={d} {s}\n", .{
@@ -221,6 +223,11 @@ fn runFaults(sim: *simulation.Simulation, options: *const Options, stats: *fault
         sim.phase = "fault";
         sim.case_index = fault_index;
         try faults.run(sim, stats, subject, arena_state.allocator(), fault_index);
+        if (@hasDecl(@TypeOf(subject), "fault_targets")) {
+            _ = arena_state.reset(.retain_capacity);
+            sim.phase = "scheduled-fault";
+            try scheduled_faults.run(sim, &stats.scheduled, subject, arena_state.allocator(), fault_index);
+        }
     }
     assert(stats.runs <= options.faults);
 }
@@ -238,6 +245,11 @@ fn printSummary(out: *std.Io.Writer, sim: *const simulation.Simulation, options:
             fault_stats.valid_other,                             fault_stats.unchecked_invalid, fault_stats.anywhere_runs,
             fault_stats.anywhere_rejected,                       fault_stats.anywhere_masked,   fault_stats.changed_valid,
             if (options.allow_changed_valid) " allowed" else "",
+        });
+        const scheduled_stats = &fault_stats.scheduled;
+        try out.print(" scheduled_faults={d}(fault_detected={d} cache_mismatch={d} masked={d} valid_other={d} cache_entry={d})", .{
+            scheduled_stats.runs,   scheduled_stats.fault_detected, scheduled_stats.cache_mismatch,
+            scheduled_stats.masked, scheduled_stats.valid_other,    scheduled_stats.cache_entry_runs,
         });
     } else {
         try out.writeAll(" faults=n/a(reference subject)");

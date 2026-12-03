@@ -15,22 +15,73 @@ comptime {
     assert(fastslhdsa.slhdsa.context_bytes_max == params.context_bytes_max);
 }
 
+const slhdsa = fastslhdsa.slhdsa;
+const Fresh = Scheme.Scheduled(0);
+/// One cached hypertree layer: the smallest cache that exercises CacheMismatch.
+const cached_layers = 1;
+const Cached = Scheme.Scheduled(cached_layers);
+/// Pool workers besides the calling thread; enough to interleave jobs.
+const pool_workers = 3;
+const Pool = slhdsa.Pool(pool_workers);
+
+const Runner = enum { sequential, serial, pool };
+
 const Variant = struct {
     name: []const u8,
-    options: fastslhdsa.SignOptions,
+    runner: Runner,
+    options: fastslhdsa.SignOptions = .{},
+    scheduled: slhdsa.ScheduledOptions = .{},
+    cached: bool = false,
+    /// Permute the job order with a seed derived from the request.
+    permuted: bool = false,
 };
 
-/// Every way of signing that must produce the same bytes.
+/// Every way of signing that must produce the same bytes: sequential, and
+/// job-decomposed on one thread or a pool, in order or permuted, with and
+/// without redundant roots and a cached top layer.
 const variants = [_]Variant{
-    .{ .name = "repeat", .options = .{} },
-    .{ .name = "verify-after-sign", .options = .{ .verify_after_sign = true } },
+    .{ .name = "repeat", .runner = .sequential },
+    .{ .name = "verify-after-sign", .runner = .sequential, .options = .{ .verify_after_sign = true } },
+    .{ .name = "scheduled-serial", .runner = .serial },
+    .{ .name = "scheduled-serial-permuted-redundant", .runner = .serial, .permuted = true, .scheduled = .{ .redundant_roots = true } },
+    .{ .name = "scheduled-pool-permuted", .runner = .pool, .permuted = true },
+    .{ .name = "scheduled-pool-cached-redundant-checked", .runner = .pool, .permuted = true, .cached = true, .scheduled = .{ .redundant_roots = true, .verify_after_sign = true } },
+};
+
+/// What a scheduled fault run signs with: a serial runner and a seeded job
+/// order keep hit numbering deterministic.
+pub const FaultTarget = enum { redundant_roots, cached_checked };
+
+/// Pool, schedule states and key cache: heap-held so the pool never moves.
+const Runtime = struct {
+    pool: Pool,
+    serial: slhdsa.Serial,
+    fresh: Fresh.State,
+    cached: Cached.State,
+    cache: Cached.Cache,
 };
 
 pub const LibrarySubject = struct {
     pub const checks_prehash_context = true;
+    pub const fault_targets = std.enums.values(FaultTarget);
 
-    pub fn init() LibrarySubject {
-        return .{};
+    runtime: *Runtime,
+
+    pub fn init(gpa: std.mem.Allocator, io: std.Io) !LibrarySubject {
+        const runtime = try gpa.create(Runtime);
+        errdefer gpa.destroy(runtime);
+        runtime.serial = .{};
+        runtime.fresh = .init;
+        runtime.cached = .init;
+        runtime.cache.built = false;
+        try runtime.pool.init(io, pool_workers);
+        return .{ .runtime = runtime };
+    }
+
+    pub fn deinit(self: LibrarySubject, gpa: std.mem.Allocator) void {
+        self.runtime.pool.deinit();
+        self.runtime.cache.zeroize();
+        gpa.destroy(self.runtime);
     }
 
     pub fn keygen(_: LibrarySubject, seeds: *const params.Seeds) !params.KeyPair {
@@ -67,13 +118,81 @@ pub const LibrarySubject = struct {
     }
 
     pub fn variantName(_: LibrarySubject, index: usize) []const u8 {
+        assert(index < variants.len);
         return variants[index].name;
     }
 
-    pub fn signVariant(_: LibrarySubject, index: usize, request: *const params.SignRequest, signature: *[params.signature_bytes]u8) !void {
-        return signWith(request, variants[index].options, signature);
+    pub fn signVariant(self: LibrarySubject, index: usize, request: *const params.SignRequest, signature: *[params.signature_bytes]u8) !void {
+        const variant = &variants[index];
+        var scheduled = variant.scheduled;
+        if (variant.permuted) scheduled.order_seed = orderSeed(request);
+        const runtime = self.runtime;
+        switch (variant.runner) {
+            .sequential => return signWith(request, variant.options, signature),
+            .serial => {
+                assert(!variant.cached);
+                return signScheduled(Fresh, &runtime.serial, &runtime.fresh, {}, request, scheduled, signature);
+            },
+            .pool => if (variant.cached) {
+                try self.ensureCache(request.secret_key);
+                return signScheduled(Cached, &runtime.pool, &runtime.cached, &runtime.cache, request, scheduled, signature);
+            } else {
+                return signScheduled(Fresh, &runtime.pool, &runtime.fresh, {}, request, scheduled, signature);
+            },
+        }
+    }
+
+    /// Job-decomposed signing on the serial runner for fault runs; the
+    /// result is the library's typed verdict on a faulted signing.
+    pub fn signScheduledFaultable(self: LibrarySubject, target: FaultTarget, request: *const params.SignRequest, signature: *[params.signature_bytes]u8) slhdsa.ScheduledSignError!void {
+        const runtime = self.runtime;
+        const order_seed = orderSeed(request);
+        switch (target) {
+            .redundant_roots => return signScheduled(Fresh, &runtime.serial, &runtime.fresh, {}, request, .{ .redundant_roots = true, .order_seed = order_seed }, signature),
+            .cached_checked => {
+                self.ensureCache(request.secret_key) catch @panic("the cache is built outside fault sessions, so it cannot fault");
+                return signScheduled(Cached, &runtime.serial, &runtime.cached, &runtime.cache, request, .{ .redundant_roots = true, .check_cache = true, .order_seed = order_seed }, signature);
+            },
+        }
+    }
+
+    /// Builds the key cache for the request's key when it holds another key.
+    pub fn ensureCache(self: LibrarySubject, secret_key: *const [params.secret_key_bytes]u8) !void {
+        const n = params.n;
+        const cache = &self.runtime.cache;
+        if (cache.matches(secret_key[2 * n .. 3 * n], secret_key[3 * n .. 4 * n])) return;
+        try cache.build(&self.runtime.pool, secret_key, .{ .redundant = true });
+        assert(cache.matches(secret_key[2 * n .. 3 * n], secret_key[3 * n .. 4 * n]));
     }
 };
+
+/// A job order that differs per case yet repeats for the same request.
+fn orderSeed(request: *const params.SignRequest) u64 {
+    var hasher = std.hash.Wyhash.init(@backingInt(request.mode));
+    hasher.update(request.secret_key);
+    hasher.update(request.message);
+    hasher.update(request.context);
+    return hasher.final();
+}
+
+fn signScheduled(
+    comptime Scheduled: type,
+    runner: anytype,
+    state: *Scheduled.State,
+    cache: Scheduled.CachePointer,
+    request: *const params.SignRequest,
+    options: slhdsa.ScheduledOptions,
+    signature: *[params.signature_bytes]u8,
+) slhdsa.ScheduledSignError!void {
+    switch (request.mode) {
+        .pure => return Scheduled.sign(runner, state, cache, request.secret_key, request.message, request.context, request.opt_rand, options, signature),
+        .prehash => return Scheduled.signPrehash(runner, state, cache, request.secret_key, request.message, request.context, libraryPreHash(request.pre_hash), request.opt_rand, options, signature),
+        .internal => {
+            assert(request.context.len == 0);
+            return Scheduled.signInternal(runner, state, cache, request.message, request.secret_key, request.opt_rand, options, signature);
+        },
+    }
+}
 
 fn libraryPreHash(pre_hash: params.PreHash) fastslhdsa.PreHash {
     return switch (pre_hash) {

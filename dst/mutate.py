@@ -5,6 +5,7 @@ Mutation files hold blocks:
     @mutation NAME
     @file PATH            (relative to the tree)
     @count N              (optional; occurrences that must match, default 1)
+    @args ARG...          (optional; extra dst arguments for this mutation)
     @search
     exact lines to find
     @replace
@@ -12,6 +13,7 @@ Mutation files hold blocks:
     @end
 
 usage: mutate.py list FILE
+       mutate.py args FILE NAME
        mutate.py apply FILE NAME TREE
 """
 
@@ -27,13 +29,15 @@ def parse(path):
             stripped = line.rstrip("\n")
             if stripped.startswith("@mutation "):
                 current = {"name": stripped.split(None, 1)[1].strip(), "count": 1,
-                           "search": [], "replace": []}
+                           "args": "", "search": [], "replace": []}
                 section = None
             elif current is None:
                 if stripped and not stripped.startswith("#"):
                     raise SystemExit("%s: text outside a mutation: %r" % (path, stripped))
             elif stripped.startswith("@file "):
                 current["file"] = stripped.split(None, 1)[1].strip()
+            elif stripped.startswith("@args "):
+                current["args"] = stripped.split(None, 1)[1].strip()
             elif stripped.startswith("@count "):
                 current["count"] = int(stripped.split(None, 1)[1])
             elif stripped == "@search":
@@ -74,6 +78,12 @@ def main():
         for mutation in parse(sys.argv[2]):
             print(mutation["name"])
         return 0
+    if len(sys.argv) == 4 and sys.argv[1] == "args":
+        for mutation in parse(sys.argv[2]):
+            if mutation["name"] == sys.argv[3]:
+                print(mutation["args"])
+                return 0
+        raise SystemExit("no mutation named %s" % sys.argv[3])
     if len(sys.argv) == 5 and sys.argv[1] == "apply":
         for mutation in parse(sys.argv[2]):
             if mutation["name"] == sys.argv[3]:

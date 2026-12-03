@@ -17,6 +17,8 @@ comptime {
 const fault_stream_base: u64 = 1 << 32;
 
 pub const Stats = struct {
+    /// Fault runs against job-decomposed signing (scheduled_faults.zig).
+    scheduled: @import("scheduled_faults.zig").Stats = .{},
     runs: u64 = 0,
     /// Verify-after-sign returned error.FaultDetected.
     rejected: u64 = 0,
