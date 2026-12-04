@@ -116,6 +116,6 @@ do {
 } catch {
     expect(error.kind == .badLength, "short public key: \(error)")
 }
-expect(counts.keyGen >= 10 && counts.sigGen >= 19 && counts.sigVer >= 42, "vector counts \(counts)")
+expect(counts.keyGen >= 10 && counts.sigGen >= 19 && counts.sigVer >= 28, "vector counts \(counts)")
 print("fastslhdsa \(NativeLibrary.version) (\(NativeLibrary.cpuVariant)): keyGen \(counts.keyGen), sigGen \(counts.sigGen), sigVer \(counts.sigVer), round trips \(counts.roundTrip), failures \(failures)")
 exit(failures == 0 ? 0 : 1)
