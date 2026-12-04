@@ -1,6 +1,6 @@
 //! Fault campaign: flip one bit at one planned inject() hit while signing and
-//! check that verify-after-sign never releases a signature that differs from
-//! the clean one unless that signature is itself valid under the reference.
+//! check that hardened signing never releases a signature that differs from
+//! the clean one; unhardened signing records what the same flip does.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -19,17 +19,19 @@ const fault_stream_base: u64 = 1 << 32;
 pub const Stats = struct {
     /// Fault runs against job-decomposed signing (scheduled_faults.zig).
     scheduled: @import("scheduled_faults.zig").Stats = .{},
+    /// Fault runs against the key-cache build (cache_faults.zig).
+    cache_build: @import("cache_faults.zig").Stats = .{},
     runs: u64 = 0,
-    /// Verify-after-sign returned error.FaultDetected.
+    /// Hardened signing returned error.FaultDetected.
     rejected: u64 = 0,
     /// The flip did not change the signature.
     masked: u64 = 0,
-    /// The signature changed but is still valid (e.g. a flipped randomizer).
+    /// Hardened signing released a changed signature that is valid.
     valid_other: u64 = 0,
-    /// Released, valid and changed by a fault at a point other than the
-    /// randomizer; a violation unless --allow-changed-valid.
+    /// Hardened signing released a changed signature; a violation unless
+    /// --allow-changed-valid (and then only when it is valid).
     changed_valid: u64 = 0,
-    /// Without verify-after-sign the faulted signature failed verification.
+    /// Unhardened, the faulted signature failed verification.
     unchecked_invalid: u64 = 0,
     per_point: [fault.point_count]u64 = @splat(0),
     /// Checked signings faulted at a hit of any pass (see runAnywhere).
@@ -71,7 +73,7 @@ pub fn run(sim: *simulation.Simulation, stats: *Stats, subject: anytype, arena: 
     };
     var clean: [params.signature_bytes]u8 = undefined;
     fault.begin(null);
-    try subject.sign(&request, &clean);
+    try subject.signUnchecked(&request, &clean);
     const census = fault.end();
     const plan = choosePlan(random, &census) orelse {
         try sim.violation("fault_points", "signing reached no fault point; the core calls no fault.inject", .{});
@@ -84,9 +86,9 @@ pub fn run(sim: *simulation.Simulation, stats: *Stats, subject: anytype, arena: 
 
 /// Which signing passes a planned fault is run in.
 pub const Pass = enum {
-    /// Without, then with verify-after-sign, at a hit of the first signing.
+    /// Unhardened, then hardened, at a hit of the unhardened signing.
     unchecked_and_checked,
-    /// With verify-after-sign, at a hit of any pass it makes.
+    /// Hardened, at a hit of any pass it makes.
     anywhere,
     all,
 };
@@ -117,7 +119,7 @@ pub fn runPlanned(
     assert(choice.position_permille < permille);
     var census_signature: [params.signature_bytes]u8 = undefined;
     fault.begin(null);
-    try subject.sign(request, &census_signature);
+    try subject.signUnchecked(request, &census_signature);
     const census = fault.end();
     try sim.expect(std.mem.eql(u8, &census_signature, clean), "determinism", "signing with the fault hook idle changed the signature", .{});
     const point = reachedPoint(&census, choice.point) orelse {
@@ -153,8 +155,8 @@ fn reachedPoint(census: *const fault.Report, wanted: fault.Point) ?fault.Point {
     return null;
 }
 
-/// Signs once without and once with verify-after-sign with plan armed and
-/// checks what each released.
+/// Signs once unhardened and once hardened with plan armed and checks what
+/// each released.
 fn runPlan(
     sim: *simulation.Simulation,
     stats: *Stats,
@@ -172,7 +174,7 @@ fn runPlan(
 
     var unchecked: [params.signature_bytes]u8 = undefined;
     fault.begin(plan);
-    try subject.sign(request, &unchecked);
+    try subject.signUnchecked(request, &unchecked);
     const unchecked_report = fault.end();
     try sim.expect(unchecked_report.fired, "fault_plan", "planned hit {d} of {s} not reached on a repeat run", .{ plan.occurrence, @tagName(plan.point) });
     const unchecked_valid = try isValid(sim, subject, request, public_key, &unchecked);
@@ -188,13 +190,10 @@ fn runPlan(
     const outcome: Outcome = if (checked_result) |_| outcome: {
         if (std.mem.eql(u8, &checked, clean)) break :outcome .masked;
         const valid = try isValid(sim, subject, request, public_key, &checked);
-        try sim.expect(valid, "fault_release", "verify-after-sign released an invalid signature (fault at {s} hit {d} of {d} bit {d})", .{ @tagName(plan.point), plan.occurrence, census.hits[@backingInt(plan.point)], plan.bit });
-        // Only a flipped randomizer may change a released signature.
-        if (plan.point != .randomizer) {
-            stats.changed_valid += 1;
-            if (!sim.allow_changed_valid) {
-                try sim.violation("fault_release", "verify-after-sign released a changed signature (fault at {s} hit {d} of {d} bit {d})", .{ @tagName(plan.point), plan.occurrence, census.hits[@backingInt(plan.point)], plan.bit });
-            }
+        try sim.expect(valid, "fault_release", "hardened signing released an invalid signature (fault at {s} hit {d} of {d} bit {d})", .{ @tagName(plan.point), plan.occurrence, census.hits[@backingInt(plan.point)], plan.bit });
+        stats.changed_valid += 1;
+        if (!sim.allow_changed_valid) {
+            try sim.violation("fault_release", "hardened signing released a changed signature (fault at {s} hit {d} of {d} bit {d})", .{ @tagName(plan.point), plan.occurrence, census.hits[@backingInt(plan.point)], plan.bit });
         }
         break :outcome .valid_other;
     } else |err| switch (err) {
@@ -245,9 +244,9 @@ const AnywhereHit = union(enum) {
     permille: u32,
 };
 
-/// Flips one bit at a hit drawn from a clean checked signing, so the fault
-/// can land in any pass verify-after-sign makes (a second signing, the
-/// verification), not only the first signing.
+/// Flips one bit at a hit drawn from a clean hardened signing, so the fault
+/// can land in any pass it makes (twin roots, R, the verification), not only
+/// the signing itself.
 fn runAnywhere(
     sim: *simulation.Simulation,
     stats: *Stats,
@@ -262,7 +261,7 @@ fn runAnywhere(
     fault.begin(null);
     try subject.signChecked(request, &signature);
     const census = fault.end();
-    try sim.expect(std.mem.eql(u8, &signature, clean), "determinism", "verify-after-sign changed the clean signature", .{});
+    try sim.expect(std.mem.eql(u8, &signature, clean), "determinism", "hardened signing changed the clean signature", .{});
     const hits = census.hits[@backingInt(point)];
     assert(hits > 0);
     const plan: fault.Plan = switch (where) {
@@ -274,7 +273,7 @@ fn runAnywhere(
     const report = fault.end();
     try sim.expect(report.fired, "fault_plan", "planned checked hit {d} of {s} not reached", .{ plan.occurrence, @tagName(plan.point) });
     stats.anywhere_runs += 1;
-    // Which third of the checked signing's hits: first signing, second, verification.
+    // Which third of the hardened signing's hits the flip landed in.
     const third = plan.occurrence * 3 / hits;
     if (result) |_| {
         if (std.mem.eql(u8, &signature, clean)) {
@@ -284,12 +283,10 @@ fn runAnywhere(
         }
         try sim.note("fault:{s}:anywhere{d}:valid_other", .{ @tagName(point), third });
         const valid = try isValid(sim, subject, request, public_key, &signature);
-        try sim.expect(valid, "fault_release", "verify-after-sign released an invalid signature (fault at {s} checked hit {d} of {d})", .{ @tagName(point), plan.occurrence, hits });
-        if (point != .randomizer) {
-            stats.changed_valid += 1;
-            if (!sim.allow_changed_valid) {
-                try sim.violation("fault_release", "verify-after-sign released a changed signature (fault at {s} checked hit {d} of {d})", .{ @tagName(point), plan.occurrence, hits });
-            }
+        try sim.expect(valid, "fault_release", "hardened signing released an invalid signature (fault at {s} checked hit {d} of {d})", .{ @tagName(point), plan.occurrence, hits });
+        stats.changed_valid += 1;
+        if (!sim.allow_changed_valid) {
+            try sim.violation("fault_release", "hardened signing released a changed signature (fault at {s} checked hit {d} of {d})", .{ @tagName(point), plan.occurrence, hits });
         }
     } else |err| switch (err) {
         error.FaultDetected => {

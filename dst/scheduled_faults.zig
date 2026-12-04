@@ -1,7 +1,6 @@
 //! Fault runs against job-decomposed signing: one bit flipped at one hit of
-//! a serial, seeded-order signing with redundant roots, with and without a
-//! cached top layer. A released signature must be the clean one, or valid
-//! and changed only by a flipped randomizer; anything else must be
+//! a serial, seeded-order hardened signing, with and without a cached top
+//! layer. A released signature must be the clean one; anything else must be
 //! FaultDetected or CacheMismatch, and a flipped cache entry CacheMismatch.
 
 const std = @import("std");
@@ -48,7 +47,7 @@ pub fn run(sim: *simulation.Simulation, stats: *Stats, subject: anytype, arena: 
     const census = fault.end();
     try census_result;
     try sim.expect(std.mem.eql(u8, &signature, &clean), "determinism", "scheduled {s} signing differs from sequential signing", .{@tagName(target)});
-    const prefer_cache = target == .cached_checked and random.boolean();
+    const prefer_cache = target == .cached and random.boolean();
     const plan = choosePlan(random, &census, prefer_cache) orelse {
         try sim.violation("fault_points", "scheduled signing reached no fault point", .{});
         return;
@@ -66,7 +65,7 @@ pub fn run(sim: *simulation.Simulation, stats: *Stats, subject: anytype, arena: 
             stats.masked += 1;
         } else {
             const valid = try isValid(sim, subject, &request, &key_pair.public_key, &signature);
-            try sim.expect(valid and plan.point == .randomizer, "fault_release", "scheduled {s} signing released a changed signature (fault at {s} hit {d} of {d} bit {d}, valid={})", .{ @tagName(target), @tagName(plan.point), plan.occurrence, hits, plan.bit, valid });
+            try sim.expect(false, "fault_release", "scheduled {s} signing released a changed signature (fault at {s} hit {d} of {d} bit {d}, valid={})", .{ @tagName(target), @tagName(plan.point), plan.occurrence, hits, plan.bit, valid });
             stats.valid_other += 1;
         }
     } else |err| switch (err) {

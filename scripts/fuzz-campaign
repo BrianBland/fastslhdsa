@@ -252,14 +252,12 @@ def scheduled_spec(rng, weights, description):
         scheduled["shape"] = pick(rng, weights["shape"])
     else:
         scheduled["key"] = rng.randrange(2)
-        scheduled["check_cache"] = pick(rng, weights["check_cache"]) == "true"
         if rng.random() < weights["corrupt"]:
             targets = dict(weights["corrupt_target"])
             if scheduled["cache_layers"] < 2:
                 targets.pop("wots_signature", None)
             scheduled["corrupt"] = {"target": pick(rng, targets), "position_permille": rng.randint(0, 999), "bit": rng.getrandbits(32)}
-    scheduled["redundant_roots"] = rng.random() < weights["redundant_roots"]
-    scheduled["verify_after_sign"] = rng.random() < weights["verify_after_sign"]
+    scheduled["unhardened"] = rng.random() < weights["unhardened"]
     if rng.random() < weights["fault"]:
         position = pick(rng, {"uniform": 3, "last": 1})
         scheduled["fault"] = {"point": pick(rng, weights["fault_points"], description["points"]), "position_permille": rng.randint(0, 999) if position == "uniform" else 999, "bit": rng.getrandbits(32)}
@@ -335,7 +333,7 @@ def mutate_spec(rng, config, description, base):
             key = rng.choice(sorted(fresh))
             current[key] = fresh[key]
             if current.get("cache_layers", 0) == 0:
-                for dependent in ("corrupt", "key", "check_cache"):
+                for dependent in ("corrupt", "key"):
                     current.pop(dependent, None)
             else:
                 current.pop("shape", None)

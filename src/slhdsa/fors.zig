@@ -92,6 +92,19 @@ pub fn Fors(comptime p: Params) type {
             compressRoots(context, &roots, address, public_key);
         }
 
+        /// The FORS public key alone: every tree root computed without
+        /// authentication paths, then T_k. Signing compares it with the key
+        /// sign returns, as an independent second computation.
+        pub fn publicKey(context: *const Hash, sk_seed: *const [n]u8, address: *const Address, public_key: *[n]u8) void {
+            assert(address.type == .fors_tree);
+            var roots: [k][n]u8 = undefined;
+            var scratch: Tree.AuthPath = undefined;
+            for (&roots, 0..) |*root, tree_number| {
+                subtreeRootAndAuth(a, context, sk_seed, address, @intCast(tree_number), 0, null, &scratch, root);
+            }
+            compressRoots(context, &roots, address, public_key);
+        }
+
         /// FORS tree tree_number: the revealed secret of leaf_index, its authentication path
         /// and the tree root.
         pub fn treeSign(context: *const Hash, sk_seed: *const [n]u8, address: *const Address, tree_number: u32, leaf_index: u32, tree_signature: *TreeSignature, root: *[n]u8) void {

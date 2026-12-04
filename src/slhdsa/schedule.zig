@@ -5,9 +5,12 @@
 //! split into subtrees; a job computes one subtree root and, when it holds the
 //! signing leaf, the low levels of that leaf's authentication path. combine
 //! then climbs the few levels above the subtrees, so every layer root and the
-//! FORS public key are known; cached layers come from a KeyCache. WOTS jobs
-//! then sign, at every layer, the root of the layer below (the FORS public
-//! key at layer 0). finish checks the cached path up to PK.root.
+//! FORS public key are known; cached layers come from a KeyCache. Hardened,
+//! twin jobs compute every fresh root a second time (all but an uncached top
+//! layer, which is checked against PK.root) and the FORS public key, and
+//! combine compares them before anything signs them. WOTS jobs then sign, at
+//! every layer, the root of the layer below (the FORS public key at layer 0).
+//! finish checks the cached path up to PK.root.
 //!
 //! Every job writes only its own slots (subtree roots and its part of the
 //! signature), so jobs may run in any order on any thread and the signature
@@ -24,6 +27,7 @@ const xmss_mod = @import("xmss.zig");
 const fors_mod = @import("fors.zig");
 const hypertree_mod = @import("hypertree.zig");
 const cache_mod = @import("cache.zig");
+const hardening = @import("hardening.zig");
 
 /// How finely trees split into jobs.
 pub const Shape = struct {
@@ -39,19 +43,6 @@ pub const Shape = struct {
 };
 
 pub const Error = error{ FaultDetected, CacheMismatch };
-
-pub const Options = struct {
-    /// Compute every fresh tree a second time in independent jobs and
-    /// compare the two roots (and the FORS public key) before either is
-    /// signed by the layer above.
-    redundant_roots: bool = false,
-    /// Before release, climb from the fresh layer's root through the cached
-    /// layers' signatures and authentication paths to PK.root.
-    check_cache: bool = true,
-    /// Permutes the order jobs are handed out in (simulation hook); null
-    /// keeps index order. The signature does not depend on it.
-    order_seed: ?u64 = null,
-};
 
 const Copy = enum(u1) { primary, twin };
 const copies = 2;
@@ -127,11 +118,15 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
         pub const fors_subtree_height = @min(p.a, shape.fors_subtree_height_max);
         pub const fors_subtree_count: u32 = 1 << (p.a - fors_subtree_height);
         pub const xmss_job_count = fresh_layers * xmss_subtree_count;
+        /// Fresh layers whose root has a twin: all, except the top layer when
+        /// nothing is cached, whose root is checked against PK.root instead.
+        pub const twin_layers = if (cached_layers == 0) fresh_layers - 1 else fresh_layers;
+        pub const xmss_twin_job_count = twin_layers * xmss_subtree_count;
         pub const fors_job_count = p.k * fors_subtree_count;
         /// One job per cached layer recomputes the signing leaf's subtree
         /// below the lowest stored height.
         pub const cached_subtree_job_count = if (cached_layers > 0 and cache_lowest_height > 0) cached_layers else 0;
-        pub const tree_job_count_max = copies * (xmss_job_count + fors_job_count) + cached_subtree_job_count;
+        pub const tree_job_count_max = xmss_job_count + xmss_twin_job_count + cached_subtree_job_count + copies * fors_job_count;
         /// Fresh WOTS signatures: every layer, or the fresh layers plus the
         /// lowest cached layer, which signs the top fresh root.
         pub const wots_job_count = if (cached_layers == 0) p.d else fresh_layers + 1;
@@ -150,7 +145,10 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
         pub const Phase = enum { idle, trees, wots };
 
         phase: Phase = .idle,
-        options: Options,
+        mode: hardening.Mode,
+        /// Permutes the order jobs are handed out in (simulation hook); null
+        /// keeps index order. The signature does not depend on it.
+        order_seed: ?u64,
         context: Hash,
         sk_seed: [n]u8,
         pk_root: [n]u8,
@@ -172,7 +170,8 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
         wots_claimed: [wots_job_count]std.atomic.Value(bool),
 
         pub const init: Self = .{
-            .options = .{},
+            .mode = .hardened,
+            .order_seed = null,
             .context = undefined,
             .sk_seed = undefined,
             .pk_root = undefined,
@@ -194,10 +193,16 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
             .wots_claimed = undefined,
         };
 
-        /// Runs all jobs of one signature on runner (a pool or pool.Serial).
-        /// layout.randomizer is the caller's; everything else is written here.
-        pub fn sign(self: *Self, runner: anytype, request: *const Request, cache: CachePointer, options: Options, layout: *Layout) Error!void {
-            self.begin(request, cache, options, layout);
+        /// Runs all jobs of one hardened signature on runner (a pool or
+        /// pool.Serial). layout.randomizer is the caller's; everything else
+        /// is written here.
+        pub fn sign(self: *Self, runner: anytype, request: *const Request, cache: CachePointer, layout: *Layout) Error!void {
+            return self.signMode(runner, request, cache, layout, .hardened);
+        }
+
+        pub fn signMode(self: *Self, runner: anytype, request: *const Request, cache: CachePointer, layout: *Layout, comptime mode: hardening.Mode) Error!void {
+            comptime hardening.require(mode);
+            self.begin(request, cache, mode, layout);
             errdefer self.reset();
             runner.run(self, runTreeSlot, self.tree_job_count);
             try self.combine();
@@ -206,11 +211,11 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
             assert(self.phase == .idle);
         }
 
-        pub fn begin(self: *Self, request: *const Request, cache: CachePointer, options: Options, layout: *Layout) void {
+        fn begin(self: *Self, request: *const Request, cache: CachePointer, mode: hardening.Mode, layout: *Layout) void {
             assert(self.phase == .idle);
             assert(Hypertree.tree_index_bits == 64 or request.tree_index >> @intCast(Hypertree.tree_index_bits) == 0);
             assert(request.leaf_index < Xmss.leaf_count);
-            self.options = options;
+            self.mode = mode;
             self.context = Hash.init(request.pk_seed);
             self.sk_seed = request.sk_seed.*;
             self.pk_root = request.pk_root.*;
@@ -222,12 +227,11 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
             self.fors_address.setKeyPairAddress(request.leaf_index);
             Fors.indices(request.md, &self.fors_leaf_indices);
             self.splitLayers(request.tree_index, request.leaf_index);
-            const copies_used: u32 = if (options.redundant_roots) copies else 1;
-            self.tree_job_count = copies_used * (xmss_job_count + fors_job_count) + cached_subtree_job_count;
+            self.tree_job_count = if (self.twins()) tree_job_count_max else xmss_job_count + cached_subtree_job_count + fors_job_count;
             assert(self.tree_job_count <= tree_job_count_max);
             for (self.tree_order[0..self.tree_job_count], 0..) |*slot, job| slot.* = @intCast(job);
             for (&self.wots_order, 0..) |*slot, job| slot.* = @intCast(job);
-            if (options.order_seed) |seed| {
+            if (self.order_seed) |seed| {
                 var prng = std.Random.DefaultPrng.init(seed);
                 prng.random().shuffle(u32, self.tree_order[0..self.tree_job_count]);
                 prng.random().shuffle(u32, &self.wots_order);
@@ -247,6 +251,12 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
                 layer_tree >>= @intCast(p.hp);
             }
             assert(layer_tree == 0);
+        }
+
+        /// Whether this signing computes and compares twin roots; always
+        /// without the unhardened mode compiled in.
+        fn twins(self: *const Self) bool {
+            return hardening.checks(self.mode);
         }
 
         /// Zeroes the secret seed and returns to idle; the state may sign again.
@@ -273,22 +283,22 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
             self.signLayer(layer);
         }
 
-        /// Jobs in index order: XMSS subtrees (primary, then twin when
-        /// redundant), the cached layers' signing subtrees, then FORS
-        /// subtrees like the XMSS ones, largest first.
+        /// Jobs in index order: XMSS subtrees (primary, then the twin
+        /// layers' when hardened), the cached layers' signing subtrees, then
+        /// FORS subtrees (primary, then twin when hardened), largest first.
         fn runTreeJob(self: *Self, job: u32) void {
-            const copies_used: u32 = if (self.options.redundant_roots) copies else 1;
-            const xmss_end = copies_used * xmss_job_count;
-            if (job < xmss_end) {
-                const copy: Copy = @fromBackingInt(@intCast(job / xmss_job_count));
-                const index = job % xmss_job_count;
-                self.xmssSubtree(copy, index / xmss_subtree_count, index % xmss_subtree_count);
+            const xmss_end = xmss_job_count + if (self.twins()) xmss_twin_job_count else 0;
+            if (job < xmss_job_count) {
+                self.xmssSubtree(.primary, job / xmss_subtree_count, job % xmss_subtree_count);
+            } else if (job < xmss_end) {
+                const index = job - xmss_job_count;
+                self.xmssSubtree(.twin, index / xmss_subtree_count, index % xmss_subtree_count);
             } else if (job < xmss_end + cached_subtree_job_count) {
                 self.cachedSubtree(job - xmss_end);
             } else {
                 const fors_job = job - xmss_end - cached_subtree_job_count;
-                assert(fors_job < copies_used * fors_job_count);
                 const copy: Copy = @fromBackingInt(@intCast(fors_job / fors_job_count));
+                assert(copy == .primary or self.twins());
                 const index = fors_job % fors_job_count;
                 self.forsSubtree(copy, index / fors_subtree_count, index % fors_subtree_count);
             }
@@ -303,6 +313,7 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
 
         fn xmssSubtree(self: *Self, copy: Copy, layer: u32, subtree: u32) void {
             assert(layer < fresh_layers);
+            assert(copy == .primary or layer < twin_layers);
             assert(subtree < xmss_subtree_count);
             const tree_address = self.layerAddress(layer);
             const leaf = self.layer_leaf[layer];
@@ -341,30 +352,33 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
             Fors.subtreeRootAndAuth(fors_subtree_height, &self.context, &self.sk_seed, &self.fors_address, tree, subtree, if (signs_leaf) leaf else null, auth, root);
         }
 
-        /// After every tree job: FORS public key and the root of every layer.
-        pub fn combine(self: *Self) Error!void {
+        /// After every tree job: FORS public key and the root of every layer,
+        /// each compared with its twin when hardened before any is signed.
+        fn combine(self: *Self) Error!void {
             assert(self.phase == .trees);
             for (self.tree_claimed[0..self.tree_job_count]) |*claimed| assert(claimed.load(.acquire));
-            const copies_used: u32 = if (self.options.redundant_roots) copies else 1;
-            var fors_public_keys: [copies][n]u8 = undefined;
-            var layer_roots: [copies][fresh_layers][n]u8 = undefined;
-            for (0..copies_used) |copy_index| {
-                const copy: Copy = @fromBackingInt(@intCast(copy_index));
-                self.forsPublicKey(copy, &fors_public_keys[copy_index]);
-                for (&layer_roots[copy_index], 0..) |*root, layer| self.layerRoot(copy, @intCast(layer), root);
-            }
-            if (self.options.redundant_roots) {
-                if (!std.mem.eql(u8, &fors_public_keys[0], &fors_public_keys[1])) return error.FaultDetected;
-                if (!std.mem.eql(u8, std.mem.asBytes(&layer_roots[0]), std.mem.asBytes(&layer_roots[1]))) return error.FaultDetected;
-            }
-            self.fors_public_key = fors_public_keys[0];
-            @memcpy(self.layer_roots[0..fresh_layers], &layer_roots[0]);
+            self.forsPublicKey(.primary, &self.fors_public_key);
+            for (self.layer_roots[0..fresh_layers], 0..) |*root, layer| self.layerRoot(.primary, @intCast(layer), root);
+            if (self.twins()) try self.compareTwins();
             if (cached_layers == 0) {
                 if (!std.crypto.timing_safe.eql([n]u8, self.layer_roots[p.d - 1], self.pk_root)) return error.FaultDetected;
             } else {
                 try self.copyCachedLayers();
             }
             self.phase = .wots;
+        }
+
+        /// The twin FORS public key and twin layer roots, from the twin
+        /// jobs' separate subtree roots, against the primary ones.
+        fn compareTwins(self: *Self) Error!void {
+            var fors_public_key: [n]u8 = undefined;
+            self.forsPublicKey(.twin, &fors_public_key);
+            if (!std.crypto.timing_safe.eql([n]u8, fors_public_key, self.fors_public_key)) return error.FaultDetected;
+            for (self.layer_roots[0..twin_layers], 0..) |*primary, layer| {
+                var root: [n]u8 = undefined;
+                self.layerRoot(.twin, @intCast(layer), &root);
+                if (!std.crypto.timing_safe.eql([n]u8, root, primary.*)) return error.FaultDetected;
+            }
         }
 
         fn forsPublicKey(self: *Self, copy: Copy, public_key: *[n]u8) void {
@@ -427,11 +441,11 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
             Wots.sign(&self.context, message, &self.sk_seed, &address, &self.layout.hypertree[layer].wots);
         }
 
-        pub fn finish(self: *Self) Error!void {
+        fn finish(self: *Self) Error!void {
             assert(self.phase == .wots);
             for (&self.wots_claimed) |*claimed| assert(claimed.load(.acquire));
             defer self.reset();
-            if (cached_layers > 0 and self.options.check_cache) try self.checkCachedPath();
+            if (cached_layers > 0 and hardening.checks(self.mode)) try self.checkCachedPath();
         }
 
         /// xmss_pkFromSig from the top fresh root through every cached layer

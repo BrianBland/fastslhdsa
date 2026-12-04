@@ -3,8 +3,9 @@
 //! tier and redundancy must give the same bytes (parallel_determinism,
 //! cache_equivalence); a corrupted cache entry gives CacheMismatch with a
 //! zeroed signature or the same bytes, and never a changed signature that
-//! verifies (cache_corruption); a fault during scheduled signing with a
-//! redundancy option releases the clean bytes or an error (fault_release).
+//! verifies (cache_corruption); a fault during hardened scheduled signing
+//! releases the clean bytes or an error (fault_release). unhardened runs the
+//! same on the bench-only path without self-checks.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -47,10 +48,9 @@ pub const Spec = struct {
     threads: u32 = 1,
     order_seed: ?u64 = null,
     shape: Shape = .default,
-    redundant_roots: bool = false,
-    verify_after_sign: bool = false,
+    /// Sign on the bench-only path without self-checks.
+    unhardened: bool = false,
     cache_layers: u32 = 0,
-    check_cache: bool = true,
     key: u32 = 0,
     corrupt: ?Corruption = null,
     fault: ?FaultSpec = null,
@@ -90,11 +90,10 @@ var caches_two: [keys_max]?*Scheme.Scheduled(2).Cache = @splat(null);
 
 pub fn run(sim: *simulation.Simulation, spec: *const Spec, request: *const params.SignRequest, public_key: *const [params.public_key_bytes]u8, clean: *const [params.signature_bytes]u8) !void {
     try sim.note("scheduled:threads{d}", .{spec.threads});
-    try sim.note("scheduled:cache{d}:check{}", .{ spec.cache_layers, spec.check_cache });
+    try sim.note("scheduled:cache{d}", .{spec.cache_layers});
     try sim.note("scheduled:order:{s}", .{if (spec.order_seed == null) "natural" else "permuted"});
     try sim.note("scheduled:shape:{s}", .{@tagName(spec.shape)});
-    if (spec.redundant_roots) try sim.note("scheduled:redundant_roots", .{});
-    if (spec.verify_after_sign) try sim.note("scheduled:verify_after_sign", .{});
+    try sim.note("scheduled:{s}", .{if (spec.unhardened) "unhardened" else "hardened"});
     if (spec.threads == 1) {
         var serial: fastslhdsa.slhdsa.Serial = .{};
         return dispatch(sim, spec, &serial, request, public_key, clean);
@@ -124,16 +123,27 @@ fn cacheFor(comptime layers: u32, caches: *[keys_max]?*Scheme.Scheduled(layers).
         return cache;
     }
     const cache = try std.heap.page_allocator.create(Scheme.Scheduled(layers).Cache);
-    try cache.build(runner, secret_key, .{ .redundant = false });
+    // The hardened build is the library subject's (library.zig); here the
+    // cache only needs to be right, so the twin trees are skipped.
+    try cache.buildMode(runner, secret_key, .unhardened);
     caches[key] = cache;
     return cache;
 }
 
-fn sign(comptime Scheduled: type, runner: anytype, state: *Scheduled.State, cache: Scheduled.CachePointer, request: *const params.SignRequest, options: fastslhdsa.slhdsa.ScheduledOptions, signature: *[params.signature_bytes]u8) fastslhdsa.slhdsa.ScheduledSignError!void {
+/// How a spec signs: its job order and whether self-checks run.
+const Options = struct { order_seed: ?u64, unhardened: bool };
+
+fn sign(comptime Scheduled: type, runner: anytype, state: *Scheduled.State, cache: Scheduled.CachePointer, request: *const params.SignRequest, options: Options, signature: *[params.signature_bytes]u8) fastslhdsa.slhdsa.ScheduledSignError!void {
+    state.order_seed = options.order_seed;
+    if (options.unhardened) return signWith(Scheduled.Unhardened, runner, state, cache, request, signature);
+    return signWith(Scheduled, runner, state, cache, request, signature);
+}
+
+fn signWith(comptime Sign: type, runner: anytype, state: anytype, cache: anytype, request: *const params.SignRequest, signature: *[params.signature_bytes]u8) fastslhdsa.slhdsa.ScheduledSignError!void {
     return switch (request.mode) {
-        .pure => Scheduled.sign(runner, state, cache, request.secret_key, request.message, request.context, request.opt_rand, options, signature),
-        .prehash => Scheduled.signPrehash(runner, state, cache, request.secret_key, request.message, request.context, libraryPreHash(request.pre_hash), request.opt_rand, options, signature),
-        .internal => Scheduled.signInternal(runner, state, cache, request.message, request.secret_key, request.opt_rand, options, signature),
+        .pure => Sign.sign(runner, state, cache, request.secret_key, request.message, request.context, request.opt_rand, signature),
+        .prehash => Sign.signPrehash(runner, state, cache, request.secret_key, request.message, request.context, libraryPreHash(request.pre_hash), request.opt_rand, signature),
+        .internal => Sign.signInternal(runner, state, cache, request.message, request.secret_key, request.opt_rand, signature),
     };
 }
 
@@ -155,12 +165,7 @@ fn runTier(
     public_key: *const [params.public_key_bytes]u8,
     clean: *const [params.signature_bytes]u8,
 ) !void {
-    const options: fastslhdsa.slhdsa.ScheduledOptions = .{
-        .redundant_roots = spec.redundant_roots,
-        .check_cache = spec.check_cache,
-        .order_seed = spec.order_seed,
-        .verify_after_sign = spec.verify_after_sign,
-    };
+    const options: Options = .{ .order_seed = spec.order_seed, .unhardened = spec.unhardened };
     var signature: [params.signature_bytes]u8 = undefined;
     sign(Scheduled, runner, state, cache, request, options, &signature) catch |err| {
         try sim.violation(if (layers == 0) "parallel_determinism" else "cache_equivalence", "clean scheduled signing ({d} threads, {d}-layer cache) failed with {s}", .{ spec.threads, layers, @errorName(err) });
@@ -192,7 +197,7 @@ fn checkCorruption(
     request: *const params.SignRequest,
     public_key: *const [params.public_key_bytes]u8,
     clean: *const [params.signature_bytes]u8,
-    options: fastslhdsa.slhdsa.ScheduledOptions,
+    options: Options,
 ) !void {
     const trees = std.mem.asBytes(&cache.trees);
     const signatures = std.mem.asBytes(&cache.signatures);
@@ -208,15 +213,15 @@ fn checkCorruption(
     const label = @tagName(corruption.target);
     if (result) |_| {
         if (std.mem.eql(u8, &signature, clean)) {
-            try sim.note("cache_corrupt:{s}:check{}:identical", .{ label, spec.check_cache });
+            try sim.note("cache_corrupt:{s}:unhardened{}:identical", .{ label, spec.unhardened });
             return;
         }
         const valid = try verifies(request, public_key, &signature);
-        try sim.note("cache_corrupt:{s}:check{}:{s}", .{ label, spec.check_cache, if (valid) "changed_valid" else "changed_invalid" });
+        try sim.note("cache_corrupt:{s}:unhardened{}:{s}", .{ label, spec.unhardened, if (valid) "changed_valid" else "changed_invalid" });
         try sim.expect(!valid, "cache_corruption", "a corrupted {s} entry released a changed signature that verifies (a WOTS+ key signed a second value)", .{label});
-        try sim.expect(!spec.check_cache or spec.redundant_roots, "cache_corruption", "check_cache released a changed signature for a corrupted {s} entry", .{label});
+        try sim.expect(spec.unhardened, "cache_corruption", "hardened signing released a changed signature for a corrupted {s} entry", .{label});
     } else |err| {
-        try sim.note("cache_corrupt:{s}:check{}:{s}", .{ label, spec.check_cache, @errorName(err) });
+        try sim.note("cache_corrupt:{s}:unhardened{}:{s}", .{ label, spec.unhardened, @errorName(err) });
         try sim.expect(err == error.CacheMismatch or err == error.FaultDetected, "cache_corruption", "a corrupted {s} entry failed with {s}", .{ label, @errorName(err) });
         try sim.expect(std.mem.allEqual(u8, &signature, 0), "cache_corruption", "a failed signing left signature bytes (corrupted {s})", .{label});
     }
@@ -267,9 +272,9 @@ fn findNode(trees: []const u8, node: *const [params.n]u8) ?usize {
     return null;
 }
 
-/// One bit flipped at a hit of a scheduled signing. With a redundancy
-/// option the release must be the clean bytes or an error; without, a
-/// cache_entry fault must never release a changed signature that verifies.
+/// One bit flipped at a hit of a scheduled signing. Hardened, the release
+/// must be the clean bytes or an error; unhardened, a cache_entry fault must
+/// never release a changed signature that verifies.
 fn checkFault(
     comptime Scheduled: type,
     state: *Scheduled.State,
@@ -281,7 +286,7 @@ fn checkFault(
     request: *const params.SignRequest,
     public_key: *const [params.public_key_bytes]u8,
     clean: *const [params.signature_bytes]u8,
-    options: fastslhdsa.slhdsa.ScheduledOptions,
+    options: Options,
 ) !void {
     var signature: [params.signature_bytes]u8 = undefined;
     fault.begin(null);
@@ -302,21 +307,19 @@ fn checkFault(
     const result = sign(Scheduled, runner, state, cache, request, options, &signature);
     const report = fault.end();
     try sim.expect(report.fired, "fault_plan", "scheduled hit {d} of {s} not reached", .{ plan.occurrence, @tagName(point) });
-    const redundant = spec.redundant_roots or spec.verify_after_sign;
+    const hardened = !spec.unhardened;
     const label = @tagName(point);
     if (result) |_| {
         if (std.mem.eql(u8, &signature, clean)) {
-            try sim.note("scheduled_fault:{s}:redundant{}:masked", .{ label, redundant });
+            try sim.note("scheduled_fault:{s}:hardened{}:masked", .{ label, hardened });
             return;
         }
         const valid = try verifies(request, public_key, &signature);
-        try sim.note("scheduled_fault:{s}:redundant{}:{s}", .{ label, redundant, if (valid) "valid_other" else "invalid" });
-        if (point != .randomizer) {
-            try sim.expect(!redundant, "fault_release", "scheduled signing with redundancy released a changed signature (fault at {s} hit {d} of {d}, {d} threads)", .{ label, plan.occurrence, hits, spec.threads });
-        }
+        try sim.note("scheduled_fault:{s}:hardened{}:{s}", .{ label, hardened, if (valid) "valid_other" else "invalid" });
+        try sim.expect(!hardened, "fault_release", "hardened scheduled signing released a changed signature (fault at {s} hit {d} of {d}, {d} threads)", .{ label, plan.occurrence, hits, spec.threads });
         try sim.expect(!(valid and point == .cache_entry), "cache_corruption", "a fault reading the cache released a changed signature that verifies", .{});
     } else |err| {
-        try sim.note("scheduled_fault:{s}:redundant{}:{s}", .{ label, redundant, @errorName(err) });
+        try sim.note("scheduled_fault:{s}:hardened{}:{s}", .{ label, hardened, @errorName(err) });
         try sim.expect(err == error.FaultDetected or err == error.CacheMismatch, "fault_release", "scheduled signing failed with {s} under a fault", .{@errorName(err)});
     }
 }
@@ -327,10 +330,9 @@ const seed_fault_from_end_max = 200;
 
 /// The seed mode's scheduled case: a short message signed with a seed-drawn
 /// thread count and job order, then with a cached top layer whose
-/// authentication path gets one flipped bit, then serially with
-/// redundant_roots and a fault in one of the last WOTS+ chain hits (the
-/// final verification, or the per-layer WOTS+ signatures after the root
-/// comparison when there is none).
+/// authentication path gets one flipped bit, then serially hardened with a
+/// fault in one of the last WOTS+ chain hits (the final verification, or
+/// the per-layer WOTS+ signatures after the root comparison).
 pub fn runSeed(sim: *simulation.Simulation, seed: u64) !void {
     var prng = std.Random.DefaultPrng.init(seed +% seed_stream_base);
     const random = prng.random();
@@ -349,12 +351,12 @@ pub fn runSeed(sim: *simulation.Simulation, seed: u64) !void {
         .opt_rand = null,
     };
     var clean: [params.signature_bytes]u8 = undefined;
-    try Scheme.sign(request.secret_key, request.message, request.context, null, .{}, &clean);
+    try Scheme.sign(request.secret_key, request.message, request.context, null, &clean);
     sim.stats.cases += 1;
     const specs = [_]Spec{
         .{ .threads = 1 + random.uintLessThan(u32, threads_max), .order_seed = random.int(u64) },
         .{ .threads = 2, .cache_layers = 1, .key = key, .corrupt = .{ .target = .auth_path, .position_permille = random.uintLessThan(u32, permille), .bit = random.int(u32) } },
-        .{ .threads = 1, .redundant_roots = true, .fault = .{ .point = .wots_chain, .from_end = random.uintLessThan(u32, seed_fault_from_end_max), .bit = random.int(u32) } },
+        .{ .threads = 1, .fault = .{ .point = .wots_chain, .from_end = random.uintLessThan(u32, seed_fault_from_end_max), .bit = random.int(u32) } },
     };
     for (&specs) |*spec| try run(sim, spec, &request, &key_pair.public_key, &clean);
 }

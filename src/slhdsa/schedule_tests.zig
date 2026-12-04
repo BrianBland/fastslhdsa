@@ -30,14 +30,15 @@ fn expectScheduledEqual(
     cache: Scheme.Scheduled(cached_layers).CachePointer,
     key_pair: *const Scheme.KeyPair,
     opt_rand: ?*const Scheme.Seed,
-    options: slhdsa.ScheduledOptions,
+    order_seed: ?u64,
 ) !void {
     const Scheduled = Scheme.Scheduled(cached_layers);
     var expected: Scheme.Signature = undefined;
-    try Scheme.sign(&key_pair.secret_key, message, context_string, opt_rand, .{}, &expected);
+    try Scheme.sign(&key_pair.secret_key, message, context_string, opt_rand, &expected);
     var state: Scheduled.State = .init;
+    state.order_seed = order_seed;
     var signature: Scheme.Signature = undefined;
-    try Scheduled.sign(runner, &state, cache, &key_pair.secret_key, message, context_string, opt_rand, options, &signature);
+    try Scheduled.sign(runner, &state, cache, &key_pair.secret_key, message, context_string, opt_rand, &signature);
     try testing.expectEqualSlices(u8, &expected, &signature);
 }
 
@@ -48,7 +49,7 @@ test "scheduled signing equals sequential signing for every fast parameter set" 
         const key_pair = testKeyPair(Scheme, 0);
         var serial: pool_mod.Serial = .{};
         const opt_rand: Scheme.Seed = @splat(0x5a);
-        try expectScheduledEqual(Scheme, 0, &serial, {}, &key_pair, &opt_rand, .{ .order_seed = 7 });
+        try expectScheduledEqual(Scheme, 0, &serial, {}, &key_pair, &opt_rand, 7);
     }
 }
 
@@ -66,9 +67,9 @@ test "a cached top layer equals sequential signing for all 12 parameter sets (s 
         const key_pair = testKeyPair(Scheme, 1);
         const cache = try testing.allocator.create(Scheduled.Cache);
         defer testing.allocator.destroy(cache);
-        try cache.build(&pool, &key_pair.secret_key, .{ .redundant = false });
+        try cache.build(&pool, &key_pair.secret_key);
         defer cache.zeroize();
-        try expectScheduledEqual(Scheme, 1, &pool, cache, &key_pair, null, .{ .order_seed = 3 });
+        try expectScheduledEqual(Scheme, 1, &pool, cache, &key_pair, null, 3);
     }
 }
 
@@ -83,7 +84,7 @@ test "any thread count and job order give the same signature" {
         const Scheduled = if (p.hp == params.sha2_128f.hp) Scheme.ScheduledShaped(0, fine_shape) else Scheme.Scheduled(0);
         const key_pair = testKeyPair(Scheme, 2);
         var expected: Scheme.Signature = undefined;
-        try Scheme.sign(&key_pair.secret_key, message, context_string, null, .{}, &expected);
+        try Scheme.sign(&key_pair.secret_key, message, context_string, null, &expected);
         var state: Scheduled.State = .init;
         for (0..TestPool.threads_max) |worker_count| {
             var pool: TestPool = undefined;
@@ -92,10 +93,8 @@ test "any thread count and job order give the same signature" {
             seed += 1;
             if (p.hp > params.sha2_128f.hp and worker_count % 3 != 0) continue;
             var signature: Scheme.Signature = undefined;
-            try Scheduled.sign(&pool, &state, {}, &key_pair.secret_key, message, context_string, null, .{ .order_seed = seed }, &signature);
-            try testing.expectEqualSlices(u8, &expected, &signature);
-            if (p.hp > params.sha2_128f.hp and worker_count != TestPool.threads_max - 2) continue;
-            try Scheduled.sign(&pool, &state, {}, &key_pair.secret_key, message, context_string, null, .{ .redundant_roots = true }, &signature);
+            state.order_seed = seed;
+            try Scheduled.sign(&pool, &state, {}, &key_pair.secret_key, message, context_string, null, &signature);
             try testing.expectEqualSlices(u8, &expected, &signature);
         }
     }
@@ -112,15 +111,11 @@ test "every cache tier of the fast sets equals sequential signing on a pool" {
             const Scheduled = Scheme.Scheduled(cached_layers);
             const cache = try testing.allocator.create(Scheduled.Cache);
             defer testing.allocator.destroy(cache);
-            try cache.build(&pool, &key_pair.secret_key, .{ .redundant = cached_layers != 2 });
+            try cache.build(&pool, &key_pair.secret_key);
             defer cache.zeroize();
             for (0..3) |seed| {
                 const opt_rand: Scheme.Seed = @splat(@intCast(seed));
-                try expectScheduledEqual(Scheme, cached_layers, &pool, cache, &key_pair, &opt_rand, .{
-                    .order_seed = seed,
-                    .redundant_roots = seed == 1,
-                    .verify_after_sign = seed == 2,
-                });
+                try expectScheduledEqual(Scheme, cached_layers, &pool, cache, &key_pair, &opt_rand, seed);
             }
         }
     }
@@ -129,15 +124,14 @@ test "every cache tier of the fast sets equals sequential signing on a pool" {
 const Fast = slhdsa.SlhDsa(params.sha2_128f);
 const FastCached = Fast.Scheduled(2);
 
-/// Signs with every option combination after corrupt(cache) and expects
-/// CacheMismatch with a zeroed signature.
+/// Signs after corrupt(cache) and expects CacheMismatch with a zeroed signature.
 fn expectCacheMismatch(cache: *FastCached.Cache, key_pair: *const Fast.KeyPair) !void {
     var serial: pool_mod.Serial = .{};
     var state: FastCached.State = .init;
     var signature: Fast.Signature = @splat(0xaa);
     try testing.expectError(
         error.CacheMismatch,
-        FastCached.sign(&serial, &state, cache, &key_pair.secret_key, message, context_string, null, .{}, &signature),
+        FastCached.sign(&serial, &state, cache, &key_pair.secret_key, message, context_string, null, &signature),
     );
     try testing.expect(std.mem.allEqual(u8, &signature, 0));
 }
@@ -148,7 +142,7 @@ fn usedPath(key_pair: *const Fast.KeyPair) struct { layer_tree: [Fast.params.d]u
     var serial: pool_mod.Serial = .{};
     var state: Fast.Scheduled(0).State = .init;
     var signature: Fast.Signature = undefined;
-    Fast.Scheduled(0).sign(&serial, &state, {}, &key_pair.secret_key, message, context_string, null, .{}, &signature) catch unreachable;
+    Fast.Scheduled(0).sign(&serial, &state, {}, &key_pair.secret_key, message, context_string, null, &signature) catch unreachable;
     return .{ .layer_tree = state.layer_tree, .layer_leaf = state.layer_leaf };
 }
 
@@ -158,7 +152,7 @@ test "a corrupted cached node or signature on the used path is CacheMismatch" {
     var serial: pool_mod.Serial = .{};
     const cache = try testing.allocator.create(FastCached.Cache);
     defer testing.allocator.destroy(cache);
-    try cache.build(&serial, &key_pair.secret_key, .{});
+    try cache.build(&serial, &key_pair.secret_key);
     defer cache.zeroize();
     const top = Fast.params.d - 1;
     const lowest = FastCached.Cache.lowest_layer;
@@ -177,25 +171,9 @@ test "a corrupted cached node or signature on the used path is CacheMismatch" {
     }
     const off_path = @constCast(&lowest_tree[path.layer_leaf[lowest]]);
     off_path[0] ^= 0x80;
-    try expectScheduledEqual(Fast, 2, &serial, cache, &key_pair, null, .{});
+    try expectScheduledEqual(Fast, 2, &serial, cache, &key_pair, null, null);
     off_path[0] ^= 0x80;
-    try expectScheduledEqual(Fast, 2, &serial, cache, &key_pair, null, .{ .redundant_roots = true });
-}
-
-test "an unchecked corrupted cache releases a signature that does not verify" {
-    const key_pair = testKeyPair(Fast, 5);
-    const path = usedPath(&key_pair);
-    var serial: pool_mod.Serial = .{};
-    const cache = try testing.allocator.create(FastCached.Cache);
-    defer testing.allocator.destroy(cache);
-    try cache.build(&serial, &key_pair.secret_key, .{});
-    defer cache.zeroize();
-    const top = Fast.params.d - 1;
-    @constCast(&cache.tree(top, 0)[path.layer_leaf[top] ^ 1])[0] ^= 1;
-    var state: FastCached.State = .init;
-    var signature: Fast.Signature = undefined;
-    try FastCached.sign(&serial, &state, cache, &key_pair.secret_key, message, context_string, null, .{ .check_cache = false }, &signature);
-    try testing.expect(!try Fast.verify(&key_pair.public_key, message, context_string, &signature));
+    try expectScheduledEqual(Fast, 2, &serial, cache, &key_pair, null, 5);
 }
 
 test "a cache of another key is CacheKeyMismatch and a wrong PK.root fails to build" {
@@ -204,16 +182,16 @@ test "a cache of another key is CacheKeyMismatch and a wrong PK.root fails to bu
     var serial: pool_mod.Serial = .{};
     const cache = try testing.allocator.create(FastCached.Cache);
     defer testing.allocator.destroy(cache);
-    try cache.build(&serial, &other.secret_key, .{ .redundant = false });
+    try cache.build(&serial, &other.secret_key);
     var state: FastCached.State = .init;
     var signature: Fast.Signature = undefined;
     try testing.expectError(
         error.CacheKeyMismatch,
-        FastCached.sign(&serial, &state, cache, &key_pair.secret_key, message, context_string, null, .{}, &signature),
+        FastCached.sign(&serial, &state, cache, &key_pair.secret_key, message, context_string, null, &signature),
     );
     var inconsistent = key_pair.secret_key;
     inconsistent[Fast.secret_key_bytes - 1] ^= 1;
-    try testing.expectError(error.KeyInconsistent, cache.build(&serial, &inconsistent, .{}));
+    try testing.expectError(error.KeyInconsistent, cache.build(&serial, &inconsistent));
     try testing.expect(!cache.matches(key_pair.public_key[0..Fast.n], key_pair.public_key[Fast.n..]));
 }
 
@@ -224,14 +202,14 @@ test "pre-hash and internal scheduled signing equal their sequential forms" {
     var state: Scheduled.State = .init;
     var expected: Fast.Signature = undefined;
     var signature: Fast.Signature = undefined;
-    try Fast.signPrehash(&key_pair.secret_key, message, context_string, .sha2_256, null, .{}, &expected);
-    try Scheduled.signPrehash(&serial, &state, {}, &key_pair.secret_key, message, context_string, .sha2_256, null, .{}, &signature);
+    try Fast.signPrehash(&key_pair.secret_key, message, context_string, .sha2_256, null, &expected);
+    try Scheduled.signPrehash(&serial, &state, {}, &key_pair.secret_key, message, context_string, .sha2_256, null, &signature);
     try testing.expectEqualSlices(u8, &expected, &signature);
-    try Fast.signInternal(message, &key_pair.secret_key, null, .{}, &expected);
-    try Scheduled.signInternal(&serial, &state, {}, message, &key_pair.secret_key, null, .{}, &signature);
+    try Fast.signInternal(message, &key_pair.secret_key, null, &expected);
+    try Scheduled.signInternal(&serial, &state, {}, message, &key_pair.secret_key, null, &signature);
     try testing.expectEqualSlices(u8, &expected, &signature);
     const context_long: [slhdsa.context_bytes_max + 1]u8 = @splat(0);
-    try testing.expectError(error.ContextTooLong, Scheduled.sign(&serial, &state, {}, &key_pair.secret_key, message, &context_long, null, .{}, &signature));
+    try testing.expectError(error.ContextTooLong, Scheduled.sign(&serial, &state, {}, &key_pair.secret_key, message, &context_long, null, &signature));
 }
 
 test "cache layout: offsets, sizes and node positions" {
@@ -256,7 +234,7 @@ test "cache layout: offsets, sizes and node positions" {
 test "caches storing nodes from height 1 or 2 up equal sequential signing and detect corruption" {
     const key_pair = testKeyPair(Fast, 9);
     var expected: Fast.Signature = undefined;
-    try Fast.sign(&key_pair.secret_key, message, context_string, null, .{}, &expected);
+    try Fast.sign(&key_pair.secret_key, message, context_string, null, &expected);
     const path = usedPath(&key_pair);
     var pool: TestPool = undefined;
     try pool.init(testing.io, 3);
@@ -265,22 +243,24 @@ test "caches storing nodes from height 1 or 2 up equal sequential signing and de
         const Scheduled = Fast.ScheduledShaped(2, .{ .cache_lowest_height = lowest_height });
         const cache = try testing.allocator.create(Scheduled.Cache);
         defer testing.allocator.destroy(cache);
-        try cache.build(&pool, &key_pair.secret_key, .{});
+        try cache.build(&pool, &key_pair.secret_key);
         defer cache.zeroize();
         var state: Scheduled.State = .init;
         var signature: Fast.Signature = undefined;
         for (0..4) |seed| {
-            try Scheduled.sign(&pool, &state, cache, &key_pair.secret_key, message, context_string, null, .{ .order_seed = seed, .redundant_roots = seed == 3 }, &signature);
+            state.order_seed = seed;
+            try Scheduled.sign(&pool, &state, cache, &key_pair.secret_key, message, context_string, null, &signature);
             try testing.expectEqualSlices(u8, &expected, &signature);
         }
         const lowest = Scheduled.Cache.lowest_layer;
         const leaf = path.layer_leaf[lowest];
         const stored = @constCast(cache.node(lowest, path.layer_tree[lowest], lowest_height, leaf >> lowest_height));
         stored[3] ^= 0x10;
-        try testing.expectError(error.CacheMismatch, Scheduled.sign(&pool, &state, cache, &key_pair.secret_key, message, context_string, null, .{}, &signature));
+        state.order_seed = null;
+        try testing.expectError(error.CacheMismatch, Scheduled.sign(&pool, &state, cache, &key_pair.secret_key, message, context_string, null, &signature));
         try testing.expect(std.mem.allEqual(u8, &signature, 0));
         stored[3] ^= 0x10;
-        try Scheduled.sign(&pool, &state, cache, &key_pair.secret_key, message, context_string, null, .{}, &signature);
+        try Scheduled.sign(&pool, &state, cache, &key_pair.secret_key, message, context_string, null, &signature);
         try testing.expectEqualSlices(u8, &expected, &signature);
     }
 }

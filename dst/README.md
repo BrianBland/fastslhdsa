@@ -32,8 +32,8 @@ error.
 | verify_differential | campaign specs with verify_probes: random, multi-bit, zeroed, layer-swapped, FORS-tree-swapped, spliced and structure-uniform one-bit corruptions get the same verdict from the library and the reference, and a changed signature never verifies |
 | parallel_determinism | job-decomposed signing on 1 to 8 threads (a real Pool), permuted job orders and a finer job shape signs the bytes of sequential signing |
 | cache_equivalence | signing with a 1- or 2-layer KeyCache (keys from a two-key pool, each cache built once per process) signs the same bytes |
-| cache_corruption | one bit flipped in a cached node, an authentication-path node, a root on the path or a cached WOTS+ chain gives CacheMismatch with a zeroed signature or the same bytes; a changed signature that verifies (a WOTS+ key signing a second value) is a violation with or without check_cache |
-| fault_hook, fault_plan, fault_release, fault_verify | see below; scheduled signing with redundant_roots or verify_after_sign also releases only the clean bytes or an error |
+| cache_corruption | one bit flipped in a cached node, an authentication-path node, a root on the path or a cached WOTS+ chain gives CacheMismatch with a zeroed signature or the same bytes; a changed signature that verifies (a WOTS+ key signing a second value) is a violation, and hardened signing never releases a changed signature |
+| fault_hook, fault_plan, fault_release, fault_verify | see below; hardened scheduled signing also releases only the clean bytes or an error |
 
 Each invariant has a mutation in `dst/mutations/` that the simulation must kill.
 
@@ -61,15 +61,16 @@ message_digest, fors_secret, fors_node, fors_root, wots_chain,
 wots_public_key, xmss_node, hypertree_root, cache_entry.
 
 Before a campaign the hook must flip exactly the planned bit (fault_hook).
-A fault run signs once clean to count hits per point, picks a reached point
-uniformly, one of its hits and one bit, then signs with that flip without
-verify-after-sign (recorded as masked, valid or invalid) and with it. A
-third run draws the hit from a clean verify-after-sign signing, so the
-fault can land in any pass it makes. With verify-after-sign a released
-signature must equal the clean one, or be valid under both implementations
-and changed only by a flipped randomizer (fault_release); anything else must
-be error.FaultDetected. --allow-changed-valid counts such releases instead
-of failing, and the summary says so.
+A fault run signs once unhardened to count hits per point, picks a reached
+point uniformly, one of its hits and one bit, then signs with that flip
+unhardened (recorded as masked, valid or invalid) and hardened (the public
+signing functions). A third run draws the hit from a clean hardened signing,
+so the fault can land in any pass it makes (twin roots, R, verification).
+Hardened, a released signature must equal the clean one (fault_release);
+anything else must be error.FaultDetected. --allow-changed-valid counts
+valid changed releases instead of failing, and the summary says so. The
+simulation's library instance is built with the unhardened mode
+(docs/HARDENING.md); the exported library has none.
 
 `scripts/dst-mutations` runs the unmutated baseline first, then requires
 every mutation in `dst/mutations/reference.txt` (slhdsa-c as the subject)
@@ -85,8 +86,8 @@ line per spec: violations, bounded feature labels, code edges (with
 counters) and a digest of the clean signature. A spec whose context is 256
 bytes checks only the ContextTooLong paths. `parameter_set` runs another
 FIPS 205 set through the generic checks; `scheduled` adds job-decomposed
-signing (threads, order_seed, shape, cache_layers, check_cache, corrupt,
-redundant_roots, verify_after_sign, fault). Every seed of the seed mode
+signing (threads, order_seed, shape, cache_layers, corrupt, unhardened,
+fault). Every seed of the seed mode
 also runs one case on each fast set and one scheduled case (`--no-sets`
 skips them). `--describe` prints the
 dimensions a generator may draw from. `scripts/fuzz-campaign` generates,
@@ -95,14 +96,15 @@ keeps and steers specs; see `campaign/README.md`.
 ## Job-decomposed signing
 
 The library subject also signs every case through Scheme.Scheduled: on a
-serial runner in order, serial with a seeded job order and redundant roots,
-on a 4-thread pool with a seeded order, and on the pool with one cached
-hypertree layer, redundant roots and verify-after-sign. Each must equal
-sequential signing byte for byte (determinism). Per fault run,
-dst/scheduled_faults.zig also signs on the serial runner with a seeded
-order (so hit numbers repeat) with redundant roots, alternately with the
-cached layer and check_cache, flips one bit at one hit (cache_entry half of
-the cached runs) and requires the clean bytes, a randomizer-only valid
-change, FaultDetected or CacheMismatch (fault_release); a flipped
-cache_entry must be CacheMismatch (fault_cache). A mutation may carry an
+serial runner in order, serial with a seeded job order unhardened, on a
+4-thread pool with a seeded order, and on the pool with one cached
+hypertree layer. Each must equal sequential signing byte for byte
+(determinism), as must sequential unhardened signing. Per fault run,
+dst/scheduled_faults.zig also signs hardened on the serial runner with a
+seeded order (so hit numbers repeat), alternately with the cached layer,
+flips one bit at one hit (cache_entry half of the cached runs) and requires
+the clean bytes, FaultDetected or CacheMismatch (fault_release); a flipped
+cache_entry must be CacheMismatch (fault_cache). dst/cache_faults.zig flips
+one bit while building a two-layer SHA2-128f key cache: the build must fail
+or produce exactly the clean cache (cache_build). A mutation may carry an
 @args line with extra dst arguments, such as more fault runs.

@@ -9,6 +9,7 @@ Fast, zero-allocation SLH-DSA (FIPS 205) in Zig, std only. Many agents work on m
 - TigerStyle: assert arguments, results and invariants, paired pre/postconditions, split compound asserts; bounded loops whose bounds come from FIPS 205 parameters; no magic numbers (name every constant for the spec quantity it is); no hidden fallbacks, truncation or clamping; typed errors for bad external input (lengths, context size), panics for broken internal invariants.
 - Small functions (about 70 lines), whole-word names, units last. Minimal comments: code names the spec quantity.
 - Output must be byte-identical to FIPS 205. Every speed path is checked against the portable path.
+- Signing is always hardened (docs/HARDENING.md): no public option skips a self-check. Signing without them exists only as hardening.Mode.unhardened behind the unsafe_unhardened_bench build option, for the benchmarks and the simulation; speed work on signing measures the hardened path.
 - SIMD/hardware backends are selected explicitly at comptime or by a runtime CPU check that is itself tested; never a silent fallback that hides a wrong result.
 
 ## Checks

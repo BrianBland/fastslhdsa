@@ -1,8 +1,8 @@
-//! zig build bench-parallel -Doptimize=ReleaseFast [-- --runs N --threads-max T --cache-layers-3
-//! --scaling --trace N --trace-idle-ms M]:
+//! zig build bench-parallel -Doptimize=ReleaseFast [-Dunsafe_unhardened_bench=true]
+//! [-- --runs N --threads-max T --cache-layers-3 --scaling --trace N --trace-idle-ms M]:
 //! SLH-DSA-SHA2-128s signing on 1..T threads with and without the key cache,
-//! the redundant-root and verify-after-sign countermeasures, cache build time
-//! and verify. Configurations are interleaved run by run; medians in ms and
+//! cache build time and verify; with -Dunsafe_unhardened_bench=true every
+//! signing and cache build row also runs without its self-checks. Configurations are interleaved run by run; medians in ms and
 //! TSC cycles. Every signature is checked byte for byte against sequential
 //! signing. T independent sequential signatures at once give this machine's
 //! floor for T-thread signing (shared cores, frequency). --scaling keeps the
@@ -32,6 +32,7 @@ const verify_runs = 201;
 const runs_max = 201;
 const threads_default = 5;
 const message = "bench-parallel message";
+const unhardened_available = slhdsa.hardening.unhardened_available;
 
 /// Wall time, TSC cycles and CPU time of all threads of the process: on a
 /// machine shared with other work the CPU time moves least.
@@ -107,13 +108,12 @@ fn milliseconds(nanoseconds: u64) f64 {
     return @as(f64, @floatFromInt(nanoseconds)) / std.time.ns_per_ms;
 }
 
-const Mode = enum { sequential, sequential_verify_after_sign, uncached, cached, cached_unchecked, cached_full, coarse, independent };
+const Mode = enum { sequential, sequential_unhardened, uncached, uncached_unhardened, cached, cached_unhardened, cached_full, coarse, independent };
 
 const Config = struct {
     name: []const u8,
     mode: Mode,
     threads: u32,
-    options: slhdsa.ScheduledOptions = .{},
     samples: [runs_max]Sample = undefined,
 };
 
@@ -132,22 +132,19 @@ const Bench = struct {
         const secret_key = &self.key_pair.secret_key;
         const pool = &self.pools[config.threads - 1];
         switch (config.mode) {
-            .sequential => try Scheme.sign(secret_key, message, "", null, .{}, signature),
-            .sequential_verify_after_sign => try Scheme.sign(secret_key, message, "", null, .{ .verify_after_sign = true }, signature),
-            .uncached => try Uncached.sign(pool, &self.uncached_state, {}, secret_key, message, "", null, config.options, signature),
-            .cached => try Cached.sign(pool, &self.cached_state, self.cache, secret_key, message, "", null, config.options, signature),
-            .coarse => try Coarse.sign(pool, &self.coarse_state, {}, secret_key, message, "", null, config.options, signature),
-            .cached_full => try CachedFull.sign(pool, &self.cached_full_state, self.cache_full, secret_key, message, "", null, config.options, signature),
+            .sequential => try Scheme.sign(secret_key, message, "", null, signature),
+            .sequential_unhardened => if (comptime unhardened_available) try Scheme.Unhardened.sign(secret_key, message, "", null, signature) else unreachable,
+            .uncached => try Uncached.sign(pool, &self.uncached_state, {}, secret_key, message, "", null, signature),
+            .uncached_unhardened => if (comptime unhardened_available) try Uncached.Unhardened.sign(pool, &self.uncached_state, {}, secret_key, message, "", null, signature) else unreachable,
+            .cached => try Cached.sign(pool, &self.cached_state, self.cache, secret_key, message, "", null, signature),
+            .cached_unhardened => if (comptime unhardened_available) try Cached.Unhardened.sign(pool, &self.cached_state, self.cache, secret_key, message, "", null, signature) else unreachable,
+            .coarse => try Coarse.sign(pool, &self.coarse_state, {}, secret_key, message, "", null, signature),
+            .cached_full => try CachedFull.sign(pool, &self.cached_full_state, self.cache_full, secret_key, message, "", null, signature),
             .independent => {
                 var batch: Independent = .{ .secret_key = secret_key };
                 pool.run(&batch, Independent.sign, config.threads);
                 if (batch.failed.load(.acquire)) return error.SignFailed;
                 signature.* = batch.signatures[0];
-            },
-            .cached_unchecked => {
-                var options = config.options;
-                options.check_cache = false;
-                try Cached.sign(pool, &self.cached_state, self.cache, secret_key, message, "", null, options, signature);
             },
         }
     }
@@ -162,7 +159,7 @@ const Independent = struct {
     failed: std.atomic.Value(bool) = .init(false),
 
     fn sign(self: *Independent, job_index: u32) void {
-        Scheme.sign(self.secret_key, message, "", null, .{}, &self.signatures[job_index]) catch self.failed.store(true, .release);
+        Scheme.sign(self.secret_key, message, "", null, &self.signatures[job_index]) catch self.failed.store(true, .release);
     }
 };
 
@@ -200,16 +197,24 @@ fn buildConfigs(configs: []Config, threads_max: u32, scaling_only: bool) []Confi
     var count: usize = 0;
     configs[count] = .{ .name = "sequential (core sign)", .mode = .sequential, .threads = 1 };
     count += 1;
+    if (unhardened_available) {
+        configs[count] = .{ .name = "sequential unhardened", .mode = .sequential_unhardened, .threads = 1 };
+        count += 1;
+    }
     configs[count] = .{ .name = "independent sequential, wall", .mode = .independent, .threads = threads_max };
-    count += 1;
-    configs[count] = .{ .name = "sequential verify_after_sign", .mode = .sequential_verify_after_sign, .threads = 1 };
     count += 1;
     for (1..threads_max + 1) |threads| {
         configs[count] = .{ .name = "scheduled", .mode = .uncached, .threads = @intCast(threads) };
         count += 1;
+        if (!unhardened_available) continue;
+        configs[count] = .{ .name = "scheduled unhardened", .mode = .uncached_unhardened, .threads = @intCast(threads) };
+        count += 1;
     }
     for (1..threads_max + 1) |threads| {
-        configs[count] = .{ .name = "cached 2 layers (checked)", .mode = .cached, .threads = @intCast(threads) };
+        configs[count] = .{ .name = "cached 2 layers", .mode = .cached, .threads = @intCast(threads) };
+        count += 1;
+        if (!unhardened_available) continue;
+        configs[count] = .{ .name = "cached 2 layers unhardened", .mode = .cached_unhardened, .threads = @intCast(threads) };
         count += 1;
     }
     if (scaling_only) return configs[0..count];
@@ -218,25 +223,17 @@ fn buildConfigs(configs: []Config, threads_max: u32, scaling_only: bool) []Confi
         count += 1;
         configs[count] = .{ .name = "cached 2 layers, all nodes", .mode = .cached_full, .threads = threads };
         count += 1;
-        configs[count] = .{ .name = "cached 2 layers unchecked", .mode = .cached_unchecked, .threads = threads };
-        count += 1;
-        configs[count] = .{ .name = "scheduled redundant_roots", .mode = .uncached, .threads = threads, .options = .{ .redundant_roots = true } };
-        count += 1;
-        configs[count] = .{ .name = "cached 2 layers redundant_roots", .mode = .cached, .threads = threads, .options = .{ .redundant_roots = true } };
-        count += 1;
-        configs[count] = .{ .name = "scheduled verify_after_sign", .mode = .uncached, .threads = threads, .options = .{ .verify_after_sign = true } };
-        count += 1;
     }
     return configs[0..count];
 }
 
-fn timeCacheBuild(io: Io, writer: *Io.Writer, pool: *BenchPool, cache: anytype, secret_key: *const Scheme.SecretKey, redundant: bool) !void {
+fn timeCacheBuild(io: Io, writer: *Io.Writer, pool: *BenchPool, cache: anytype, secret_key: *const Scheme.SecretKey, comptime mode: slhdsa.hardening.Mode) !void {
     const timer = Timer.begin(io);
-    try cache.build(pool, secret_key, .{ .redundant = redundant });
+    try cache.buildMode(pool, secret_key, mode);
     const sample = timer.end();
     const Cache = @typeInfo(@TypeOf(cache)).pointer.child;
-    try writer.print("cache build 2 layers, nodes from height {d} ({d} B), {d} threads, redundant {}: {d:.1} ms, {d} cycles\n", .{
-        Cache.lowest_stored_height, @sizeOf(Cache), pool.threadCount(), redundant, milliseconds(sample.nanoseconds), sample.cycles,
+    try writer.print("cache build 2 layers, nodes from height {d} ({d} B), {d} threads, {s}: {d:.1} ms, {d} cycles\n", .{
+        Cache.lowest_stored_height, @sizeOf(Cache), pool.threadCount(), @tagName(mode), milliseconds(sample.nanoseconds), sample.cycles,
     });
     try writer.flush();
 }
@@ -250,9 +247,9 @@ fn benchLargeCache(io: Io, writer: *Io.Writer, pools: []BenchPool, key_pair: *co
     comptime std.debug.assert(CachedLarge.Cache.trees_inline);
     const pool = &pools[pools.len - 1];
     const timer = Timer.begin(io);
-    try memory.build(pool, &key_pair.secret_key, .{ .redundant = false });
+    try memory.build(pool, &key_pair.secret_key);
     const sample = timer.end();
-    try writer.print("cache build 3 layers ({d} B), {d} threads, redundant false: {d:.1} s\n", .{
+    try writer.print("cache build 3 layers ({d} B), {d} threads, hardened: {d:.1} s\n", .{
         @sizeOf(CachedLarge.Cache), pool.threadCount(), milliseconds(sample.nanoseconds) / std.time.ms_per_s,
     });
     try writer.flush();
@@ -262,7 +259,7 @@ fn benchLargeCache(io: Io, writer: *Io.Writer, pools: []BenchPool, key_pair: *co
         var samples: [runs_max]Sample = undefined;
         for (samples[0..runs]) |*run_sample| {
             const sign_timer = Timer.begin(io);
-            try CachedLarge.sign(&pools[pool_index], &state, memory, &key_pair.secret_key, message, "", null, .{}, &signature);
+            try CachedLarge.sign(&pools[pool_index], &state, memory, &key_pair.secret_key, message, "", null, &signature);
             run_sample.* = sign_timer.end();
             if (!std.mem.eql(u8, &signature, expected)) return error.SignatureMismatch;
         }
@@ -296,20 +293,23 @@ pub fn main(init: std.process.Init) !void {
     const pk_seed: Scheme.Seed = @splat(0x03);
     const key_pair = Scheme.keyGenInternal(&sk_seed, &sk_prf, &pk_seed);
     var expected: Scheme.Signature = undefined;
-    try Scheme.sign(&key_pair.secret_key, message, "", null, .{}, &expected);
+    try Scheme.sign(&key_pair.secret_key, message, "", null, &expected);
 
     const cache = try std.heap.page_allocator.create(Cached.Cache);
     defer std.heap.page_allocator.destroy(cache);
     defer cache.zeroize();
-    try timeCacheBuild(io, writer, &pools[0], cache, &key_pair.secret_key, false);
-    try timeCacheBuild(io, writer, &pools[arguments.threads_max - 1], cache, &key_pair.secret_key, false);
-    try timeCacheBuild(io, writer, &pools[arguments.threads_max - 1], cache, &key_pair.secret_key, true);
+    if (unhardened_available) {
+        try timeCacheBuild(io, writer, &pools[0], cache, &key_pair.secret_key, .unhardened);
+        try timeCacheBuild(io, writer, &pools[arguments.threads_max - 1], cache, &key_pair.secret_key, .unhardened);
+    }
+    try timeCacheBuild(io, writer, &pools[0], cache, &key_pair.secret_key, .hardened);
+    try timeCacheBuild(io, writer, &pools[arguments.threads_max - 1], cache, &key_pair.secret_key, .hardened);
     const cache_full = try std.heap.page_allocator.create(CachedFull.Cache);
     defer std.heap.page_allocator.destroy(cache_full);
     defer cache_full.zeroize();
-    try timeCacheBuild(io, writer, &pools[arguments.threads_max - 1], cache_full, &key_pair.secret_key, false);
+    try timeCacheBuild(io, writer, &pools[arguments.threads_max - 1], cache_full, &key_pair.secret_key, .hardened);
 
-    var config_storage: [32]Config = undefined;
+    var config_storage: [64]Config = undefined;
     const configs = buildConfigs(&config_storage, arguments.threads_max, arguments.scaling_only);
     var bench: Bench = .{ .io = io, .pools = pools[0..arguments.threads_max], .key_pair = &key_pair, .cache = cache, .cache_full = cache_full };
     if (arguments.trace_runs > 0) {
@@ -456,8 +456,8 @@ fn traceSignatures(io: Io, writer: *Io.Writer, bench: *Bench, mode: Mode, thread
         var runner: TracingRunner = .{ .pool = &bench.pools[threads - 1] };
         const timer = Timer.begin(io);
         switch (mode) {
-            .uncached => try Uncached.sign(&runner, &bench.uncached_state, {}, &bench.key_pair.secret_key, message, "", null, .{}, &signature),
-            .cached => try Cached.sign(&runner, &bench.cached_state, bench.cache, &bench.key_pair.secret_key, message, "", null, .{}, &signature),
+            .uncached => try Uncached.sign(&runner, &bench.uncached_state, {}, &bench.key_pair.secret_key, message, "", null, &signature),
+            .cached => try Cached.sign(&runner, &bench.cached_state, bench.cache, &bench.key_pair.secret_key, message, "", null, &signature),
             else => unreachable,
         }
         const sample = timer.end();

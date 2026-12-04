@@ -97,16 +97,16 @@ pub fn run(comptime set: ParameterSet, sim: *simulation.Simulation, request: *co
     const key_pair = Scheme.keyGenInternal(&seeds[0], &seeds[1], &seeds[2]);
     try checkKeyImport(Scheme, set, sim, random, &key_pair);
     var signature: Scheme.Signature = undefined;
-    try sign(Scheme, request, &key_pair.secret_key, opt_rand, .{}, &signature);
+    try sign(Scheme, request, &key_pair.secret_key, opt_rand, .hardened, &signature);
     const valid = try verify(Scheme, request, &key_pair.public_key, &signature);
     try sim.expect(valid, "sign_verify", "{s}: fresh signature rejected", .{@tagName(set)});
     sim.stats.sign_verify += 1;
 
     var again: Scheme.Signature = undefined;
-    try sign(Scheme, request, &key_pair.secret_key, opt_rand, .{ .verify_after_sign = true }, &again);
-    try sim.expect(std.mem.eql(u8, &again, &signature), "determinism", "{s}: verify-after-sign signed different bytes", .{@tagName(set)});
+    try sign(Scheme, request, &key_pair.secret_key, opt_rand, .unhardened, &again);
+    try sim.expect(std.mem.eql(u8, &again, &signature), "determinism", "{s}: unhardened signing signed different bytes", .{@tagName(set)});
     if (opt_rand == null) {
-        try sign(Scheme, request, &key_pair.secret_key, &seeds[2], .{}, &again);
+        try sign(Scheme, request, &key_pair.secret_key, &seeds[2], .hardened, &again);
         try sim.expect(std.mem.eql(u8, &again, &signature), "determinism", "{s}: deterministic signing differs from opt_rand = PK.seed", .{@tagName(set)});
     }
     sim.stats.determinism += 1;
@@ -224,11 +224,12 @@ fn libraryPreHash(pre_hash: params.PreHash) fastslhdsa.PreHash {
     };
 }
 
-fn sign(comptime Scheme: type, request: *const Request, secret_key: *const Scheme.SecretKey, opt_rand: ?*const [Scheme.n]u8, options: fastslhdsa.SignOptions, signature: *Scheme.Signature) !void {
+fn sign(comptime Scheme: type, request: *const Request, secret_key: *const Scheme.SecretKey, opt_rand: ?*const [Scheme.n]u8, comptime mode: fastslhdsa.slhdsa.hardening.Mode, signature: *Scheme.Signature) !void {
+    const Sign = if (mode == .hardened) Scheme else Scheme.Unhardened;
     return switch (request.mode) {
-        .pure => Scheme.sign(secret_key, request.message, request.context, opt_rand, options, signature),
-        .prehash => Scheme.signPrehash(secret_key, request.message, request.context, libraryPreHash(request.pre_hash), opt_rand, options, signature),
-        .internal => Scheme.signInternal(request.message, secret_key, opt_rand, options, signature),
+        .pure => Sign.sign(secret_key, request.message, request.context, opt_rand, signature),
+        .prehash => Sign.signPrehash(secret_key, request.message, request.context, libraryPreHash(request.pre_hash), opt_rand, signature),
+        .internal => Sign.signInternal(request.message, secret_key, opt_rand, signature),
     };
 }
 

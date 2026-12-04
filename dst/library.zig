@@ -25,12 +25,16 @@ const pool_workers = 3;
 const Pool = slhdsa.Pool(pool_workers);
 
 const Runner = enum { sequential, serial, pool };
+const Mode = slhdsa.hardening.Mode;
+
+comptime {
+    assert(slhdsa.hardening.unhardened_available);
+}
 
 const Variant = struct {
     name: []const u8,
     runner: Runner,
-    options: fastslhdsa.SignOptions = .{},
-    scheduled: slhdsa.ScheduledOptions = .{},
+    mode: Mode = .hardened,
     cached: bool = false,
     /// Permute the job order with a seed derived from the request.
     permuted: bool = false,
@@ -38,19 +42,19 @@ const Variant = struct {
 
 /// Every way of signing that must produce the same bytes: sequential, and
 /// job-decomposed on one thread or a pool, in order or permuted, with and
-/// without redundant roots and a cached top layer.
+/// without a cached top layer, hardened and unhardened.
 const variants = [_]Variant{
     .{ .name = "repeat", .runner = .sequential },
-    .{ .name = "verify-after-sign", .runner = .sequential, .options = .{ .verify_after_sign = true } },
+    .{ .name = "unhardened", .runner = .sequential, .mode = .unhardened },
     .{ .name = "scheduled-serial", .runner = .serial },
-    .{ .name = "scheduled-serial-permuted-redundant", .runner = .serial, .permuted = true, .scheduled = .{ .redundant_roots = true } },
+    .{ .name = "scheduled-serial-permuted-unhardened", .runner = .serial, .permuted = true, .mode = .unhardened },
     .{ .name = "scheduled-pool-permuted", .runner = .pool, .permuted = true },
-    .{ .name = "scheduled-pool-cached-redundant-checked", .runner = .pool, .permuted = true, .cached = true, .scheduled = .{ .redundant_roots = true, .verify_after_sign = true } },
+    .{ .name = "scheduled-pool-cached", .runner = .pool, .permuted = true, .cached = true },
 };
 
 /// What a scheduled fault run signs with: a serial runner and a seeded job
 /// order keep hit numbering deterministic.
-pub const FaultTarget = enum { redundant_roots, cached_checked };
+pub const FaultTarget = enum { uncached, cached };
 
 /// Pool, schedule states and key cache: heap-held so the pool never moves.
 const Runtime = struct {
@@ -89,16 +93,22 @@ pub const LibrarySubject = struct {
         return .{ .secret_key = key_pair.secret_key, .public_key = key_pair.public_key };
     }
 
-    pub fn sign(_: LibrarySubject, request: *const params.SignRequest, signature: *[params.signature_bytes]u8) !void {
-        signWith(request, .{}, signature) catch |err| switch (err) {
+    /// The public (hardened) signing functions.
+    pub fn sign(_: LibrarySubject, request: *const params.SignRequest, signature: *[params.signature_bytes]u8) fastslhdsa.slhdsa.SignError!void {
+        return signWith(request, .hardened, signature);
+    }
+
+    /// Signing without self-checks: what a fault does when nothing checks.
+    pub fn signUnchecked(_: LibrarySubject, request: *const params.SignRequest, signature: *[params.signature_bytes]u8) !void {
+        signWith(request, .unhardened, signature) catch |err| switch (err) {
             error.ContextTooLong => return error.ContextTooLong,
-            error.FaultDetected => @panic("verify-after-sign is off, so no fault can be detected"),
+            error.FaultDetected => @panic("unhardened signing runs no check that could detect a fault"),
         };
     }
 
-    /// Signs with verify-after-sign; error.FaultDetected means nothing was released.
+    /// Hardened signing; error.FaultDetected means nothing was released.
     pub fn signChecked(_: LibrarySubject, request: *const params.SignRequest, signature: *[params.signature_bytes]u8) fastslhdsa.slhdsa.SignError!void {
-        return signWith(request, .{ .verify_after_sign = true }, signature);
+        return signWith(request, .hardened, signature);
     }
 
     pub fn verify(_: LibrarySubject, request: *const params.VerifyRequest) !bool {
@@ -124,20 +134,21 @@ pub const LibrarySubject = struct {
 
     pub fn signVariant(self: LibrarySubject, index: usize, request: *const params.SignRequest, signature: *[params.signature_bytes]u8) !void {
         const variant = &variants[index];
-        var scheduled = variant.scheduled;
-        if (variant.permuted) scheduled.order_seed = orderSeed(request);
+        const order_seed = if (variant.permuted) orderSeed(request) else null;
         const runtime = self.runtime;
-        switch (variant.runner) {
-            .sequential => return signWith(request, variant.options, signature),
-            .serial => {
-                assert(!variant.cached);
-                return signScheduled(Fresh, &runtime.serial, &runtime.fresh, {}, request, scheduled, signature);
-            },
-            .pool => if (variant.cached) {
-                try self.ensureCache(request.secret_key);
-                return signScheduled(Cached, &runtime.pool, &runtime.cached, &runtime.cache, request, scheduled, signature);
-            } else {
-                return signScheduled(Fresh, &runtime.pool, &runtime.fresh, {}, request, scheduled, signature);
+        switch (variant.mode) {
+            inline else => |mode| switch (variant.runner) {
+                .sequential => return signWith(request, mode, signature),
+                .serial => {
+                    assert(!variant.cached);
+                    return signScheduled(Fresh, &runtime.serial, &runtime.fresh, {}, request, order_seed, mode, signature);
+                },
+                .pool => if (variant.cached) {
+                    try self.ensureCache(request.secret_key);
+                    return signScheduled(Cached, &runtime.pool, &runtime.cached, &runtime.cache, request, order_seed, mode, signature);
+                } else {
+                    return signScheduled(Fresh, &runtime.pool, &runtime.fresh, {}, request, order_seed, mode, signature);
+                },
             },
         }
     }
@@ -148,10 +159,10 @@ pub const LibrarySubject = struct {
         const runtime = self.runtime;
         const order_seed = orderSeed(request);
         switch (target) {
-            .redundant_roots => return signScheduled(Fresh, &runtime.serial, &runtime.fresh, {}, request, .{ .redundant_roots = true, .order_seed = order_seed }, signature),
-            .cached_checked => {
+            .uncached => return signScheduled(Fresh, &runtime.serial, &runtime.fresh, {}, request, order_seed, .hardened, signature),
+            .cached => {
                 self.ensureCache(request.secret_key) catch @panic("the cache is built outside fault sessions, so it cannot fault");
-                return signScheduled(Cached, &runtime.serial, &runtime.cached, &runtime.cache, request, .{ .redundant_roots = true, .check_cache = true, .order_seed = order_seed }, signature);
+                return signScheduled(Cached, &runtime.serial, &runtime.cached, &runtime.cache, request, order_seed, .hardened, signature);
             },
         }
     }
@@ -161,7 +172,7 @@ pub const LibrarySubject = struct {
         const n = params.n;
         const cache = &self.runtime.cache;
         if (cache.matches(secret_key[2 * n .. 3 * n], secret_key[3 * n .. 4 * n])) return;
-        try cache.build(&self.runtime.pool, secret_key, .{ .redundant = true });
+        try cache.build(&self.runtime.pool, secret_key);
         assert(cache.matches(secret_key[2 * n .. 3 * n], secret_key[3 * n .. 4 * n]));
     }
 };
@@ -181,15 +192,18 @@ fn signScheduled(
     state: *Scheduled.State,
     cache: Scheduled.CachePointer,
     request: *const params.SignRequest,
-    options: slhdsa.ScheduledOptions,
+    order_seed: ?u64,
+    comptime mode: Mode,
     signature: *[params.signature_bytes]u8,
 ) slhdsa.ScheduledSignError!void {
+    state.order_seed = order_seed;
+    const Sign = if (mode == .hardened) Scheduled else Scheduled.Unhardened;
     switch (request.mode) {
-        .pure => return Scheduled.sign(runner, state, cache, request.secret_key, request.message, request.context, request.opt_rand, options, signature),
-        .prehash => return Scheduled.signPrehash(runner, state, cache, request.secret_key, request.message, request.context, libraryPreHash(request.pre_hash), request.opt_rand, options, signature),
+        .pure => return Sign.sign(runner, state, cache, request.secret_key, request.message, request.context, request.opt_rand, signature),
+        .prehash => return Sign.signPrehash(runner, state, cache, request.secret_key, request.message, request.context, libraryPreHash(request.pre_hash), request.opt_rand, signature),
         .internal => {
             assert(request.context.len == 0);
-            return Scheduled.signInternal(runner, state, cache, request.message, request.secret_key, request.opt_rand, options, signature);
+            return Sign.signInternal(runner, state, cache, request.message, request.secret_key, request.opt_rand, signature);
         },
     }
 }
@@ -200,13 +214,14 @@ fn libraryPreHash(pre_hash: params.PreHash) fastslhdsa.PreHash {
     };
 }
 
-fn signWith(request: *const params.SignRequest, options: fastslhdsa.SignOptions, signature: *[params.signature_bytes]u8) fastslhdsa.slhdsa.SignError!void {
+fn signWith(request: *const params.SignRequest, comptime mode: Mode, signature: *[params.signature_bytes]u8) fastslhdsa.slhdsa.SignError!void {
+    const Sign = if (mode == .hardened) Scheme else Scheme.Unhardened;
     switch (request.mode) {
-        .pure => return Scheme.sign(request.secret_key, request.message, request.context, request.opt_rand, options, signature),
-        .prehash => return Scheme.signPrehash(request.secret_key, request.message, request.context, libraryPreHash(request.pre_hash), request.opt_rand, options, signature),
+        .pure => return Sign.sign(request.secret_key, request.message, request.context, request.opt_rand, signature),
+        .prehash => return Sign.signPrehash(request.secret_key, request.message, request.context, libraryPreHash(request.pre_hash), request.opt_rand, signature),
         .internal => {
             assert(request.context.len == 0);
-            return Scheme.signInternal(request.message, request.secret_key, request.opt_rand, options, signature);
+            return Sign.signInternal(request.message, request.secret_key, request.opt_rand, signature);
         },
     }
 }

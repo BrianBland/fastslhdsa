@@ -90,20 +90,18 @@ const domain_pure = 0x00;
 const domain_pure = 0x02;
 @end
 
-@mutation verify-after-sign-ignored
+@mutation release-skips-verification
 @file src/slhdsa/slhdsa.zig
 @search
-            if (!signatureConsistent(message, secret_key, opt_rand, signature, &top_root)) {
+            if (!verifyMessage(message, signature, &public_key)) return error.FaultDetected;
 @replace
-            if (!options.verify_after_sign and !signatureConsistent(message, secret_key, opt_rand, signature, &top_root)) {
 @end
 
-@mutation verify-after-sign-skips-second-signing-compare
+@mutation release-skips-randomizer-check
 @file src/slhdsa/slhdsa.zig
 @search
-            const same = std.mem.eql(u8, signature, &recomputed) and std.mem.eql(u8, top_root, &recomputed_root);
+            if (!std.crypto.timing_safe.eql(Seed, randomizer, layout.randomizer)) return error.FaultDetected;
 @replace
-            const same = std.mem.eql(u8, top_root, &recomputed_root);
 @end
 
 @mutation prehash-domain-separator-wrong
@@ -125,11 +123,11 @@ const domain_prehash = 0x02;
 @mutation prehash-sign-context-unchecked
 @file src/slhdsa/slhdsa.zig
 @search
-        pub fn signPrehash(secret_key: *const SecretKey, message: []const u8, context: []const u8, pre_hash: PreHash, opt_rand: ?*const Seed, options: SignOptions, signature: *Signature) SignError!void {
+        fn signPrehashMode(secret_key: *const SecretKey, message: []const u8, context: []const u8, pre_hash: PreHash, opt_rand: ?*const Seed, signature: *Signature, comptime mode: hardening.Mode) SignError!void {
             if (context.len > context_bytes_max) return error.ContextTooLong;
             const prefix = [2]u8{ domain_prehash, @intCast(context.len) };
 @replace
-        pub fn signPrehash(secret_key: *const SecretKey, message: []const u8, context: []const u8, pre_hash: PreHash, opt_rand: ?*const Seed, options: SignOptions, signature: *Signature) SignError!void {
+        fn signPrehashMode(secret_key: *const SecretKey, message: []const u8, context: []const u8, pre_hash: PreHash, opt_rand: ?*const Seed, signature: *Signature, comptime mode: hardening.Mode) SignError!void {
             const prefix = [2]u8{ domain_prehash, @truncate(context.len) };
 @end
 
@@ -170,18 +168,26 @@ const domain_prehash = 0x02;
                 const sibling_index = leaf_index >> @intCast(height);
 @end
 
-@mutation redundant-roots-skips-verification
+@mutation sequential-skips-fors-public-key-compare
 @file src/slhdsa/slhdsa.zig
 @search
-                    if (options.redundant_roots and !verifyMessage(message, signature, &public_key)) return error.FaultDetected;
+            if (!std.crypto.timing_safe.eql(Seed, fors_public_key, fors_public_key_twin)) return error.FaultDetected;
 @replace
+@end
+
+@mutation sequential-skips-layer-root-compare
+@file src/slhdsa/hypertree.zig
+@search
+                if (!std.crypto.timing_safe.eql([n]u8, layer_root, expected)) return error.FaultDetected;
+@replace
+                if (layer + 1 == p.d and !std.crypto.timing_safe.eql([n]u8, layer_root, expected)) return error.FaultDetected;
 @end
 
 @mutation scheduled-skips-layer-root-compare
 @file src/slhdsa/schedule.zig
 @args --faults 16 --cases 0
 @search
-                if (!std.mem.eql(u8, std.mem.asBytes(&layer_roots[0]), std.mem.asBytes(&layer_roots[1]))) return error.FaultDetected;
+                if (!std.crypto.timing_safe.eql([n]u8, root, primary.*)) return error.FaultDetected;
 @replace
 @end
 
@@ -189,7 +195,7 @@ const domain_prehash = 0x02;
 @file src/slhdsa/schedule.zig
 @args --faults 16 --cases 0
 @search
-                if (!std.mem.eql(u8, &fors_public_keys[0], &fors_public_keys[1])) return error.FaultDetected;
+            if (!std.crypto.timing_safe.eql([n]u8, fors_public_key, self.fors_public_key)) return error.FaultDetected;
 @replace
 @end
 
@@ -197,9 +203,9 @@ const domain_prehash = 0x02;
 @file src/slhdsa/schedule.zig
 @args --faults 8 --cases 0
 @search
-            if (cached_layers > 0 and self.options.check_cache) try self.checkCachedPath();
+            if (cached_layers > 0 and hardening.checks(self.mode)) try self.checkCachedPath();
 @replace
-            if (cached_layers > 0 and self.options.check_cache and self.phase == .idle) try self.checkCachedPath();
+            if (cached_layers > 0 and hardening.checks(self.mode) and self.phase == .idle) try self.checkCachedPath();
 @end
 
 @mutation scheduled-climb-tree-index-wrong
@@ -233,5 +239,13 @@ const domain_prehash = 0x02;
 @file src/slhdsa/slhdsa.zig
 @search
             if (!std.crypto.timing_safe.eql(Seed, root, pkRoot(&secret_key).*)) return error.KeyInconsistent;
+@replace
+@end
+
+@mutation cache-build-skips-twin-compare
+@file src/slhdsa/cache.zig
+@args --faults 16 --cases 0
+@search
+                if (!std.mem.eql(u8, std.mem.asBytes(nodes), std.mem.asBytes(&twin))) self.fault_detected.store(true, .release);
 @replace
 @end

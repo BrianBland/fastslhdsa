@@ -49,6 +49,39 @@ pub fn Hypertree(comptime p: Params) type {
             top_root.* = root;
         }
 
+        /// ht_sign that checks every layer root before the layer above signs
+        /// it: below the top, against a second computation of the root alone
+        /// (separate pass and buffers); at the top, against pk_root. On a
+        /// mismatch the signature is partly written and FaultDetected.
+        pub fn signChecked(context: *const Hash, message: *const [n]u8, sk_seed: *const [n]u8, tree_index: u64, leaf_index: u32, pk_root: *const [n]u8, signature: *Signature) error{FaultDetected}!void {
+            assert(treeIndexValid(tree_index));
+            assert(leaf_index < Xmss.leaf_count);
+            var address: Address = .{};
+            var root = message.*;
+            var layer_tree = tree_index;
+            var layer_leaf = leaf_index;
+            for (signature, 0..) |*layer_signature, layer| {
+                address.setLayerAddress(@intCast(layer));
+                address.setTreeAddress(layer_tree);
+                var layer_root: [n]u8 = undefined;
+                Xmss.sign(context, &root, sk_seed, layer_leaf, &address, layer_signature, &layer_root);
+                fault.inject(.hypertree_root, &layer_root);
+                var expected: [n]u8 = undefined;
+                if (layer + 1 == p.d) {
+                    expected = pk_root.*;
+                } else {
+                    Xmss.treeRoot(context, sk_seed, &address, &expected);
+                    fault.inject(.hypertree_root, &expected);
+                }
+                if (!std.crypto.timing_safe.eql([n]u8, layer_root, expected)) return error.FaultDetected;
+                root = layer_root;
+                layer_leaf = @intCast(layer_tree & leaf_mask);
+                layer_tree >>= @intCast(p.hp);
+            }
+            assert(layer_tree == 0);
+            assert(std.mem.eql(u8, &root, pk_root));
+        }
+
         /// ht_verify (algorithm 13).
         pub fn verify(context: *const Hash, message: *const [n]u8, signature: *const Signature, tree_index: u64, leaf_index: u32, pk_root: *const [n]u8) bool {
             assert(treeIndexValid(tree_index));

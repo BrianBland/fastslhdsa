@@ -12,6 +12,7 @@ const fors_mod = @import("fors.zig");
 const hypertree_mod = @import("hypertree.zig");
 const prehash_mod = @import("prehash.zig");
 const schedule_mod = @import("schedule.zig");
+const hardening = @import("hardening.zig");
 
 pub const PreHash = prehash_mod.PreHash;
 pub const context_bytes_max = 255;
@@ -20,33 +21,15 @@ pub const context_bytes_max = 255;
 const domain_pure = 0x00;
 const domain_prehash = 0x01;
 
-pub const SignOptions = struct {
-    /// Before returning, sign a second time and compare, check the hypertree
-    /// root against PK.root and verify, so a fault during signing never
-    /// releases a signature. Costs one more signing and one verification.
-    verify_after_sign: bool = false,
-};
-
+/// FaultDetected: a self-check failed (docs/HARDENING.md); the signature
+/// buffer is zeroed and nothing is released.
 pub const SignError = error{ ContextTooLong, FaultDetected };
 pub const VerifyError = error{ ContextTooLong, SignatureLength };
 pub const KeyError = error{ KeyLength, KeyInconsistent };
 /// Job-decomposed signing adds CacheMismatch (a cached layer failed its
 /// check against PK.root) and CacheKeyMismatch (the cache belongs to another key).
 pub const ScheduledSignError = SignError || schedule_mod.Error || error{CacheKeyMismatch};
-
-pub const ScheduledOptions = struct {
-    /// Second independent computation of every fresh tree root and the FORS
-    /// public key, compared before the layer above signs it, then a
-    /// verification of the signature.
-    redundant_roots: bool = false,
-    /// Climb from the top fresh root through the cached layers to PK.root
-    /// before release.
-    check_cache: bool = true,
-    /// Permutes the order jobs are handed out in (simulation hook).
-    order_seed: ?u64 = null,
-    /// As SignOptions.verify_after_sign: sign twice, compare and verify.
-    verify_after_sign: bool = false,
-};
+pub const unhardened_available = hardening.unhardened_available;
 
 pub fn SlhDsa(comptime p: Params) type {
     comptime p.validate();
@@ -171,47 +154,67 @@ pub fn SlhDsa(comptime p: Params) type {
             return address;
         }
 
-        /// slh_sign_internal (algorithm 19) on M' given as parts. With
-        /// verify_after_sign, a second independent signing must match byte
-        /// for byte, the hypertree root must equal PK.root and the signature
-        /// must verify; otherwise the signature is zeroed and FaultDetected.
-        fn signMessage(message: *const hash.Message, secret_key: *const SecretKey, opt_rand: ?*const Seed, options: SignOptions, signature: *Signature) SignError!void {
-            var top_root: Seed = undefined;
-            signOnce(message, secret_key, opt_rand, signature, &top_root);
-            if (!options.verify_after_sign) return;
-            if (!signatureConsistent(message, secret_key, opt_rand, signature, &top_root)) {
-                std.crypto.secureZero(u8, signature);
-                return error.FaultDetected;
-            }
-        }
-
-        fn signatureConsistent(message: *const hash.Message, secret_key: *const SecretKey, opt_rand: ?*const Seed, signature: *const Signature, top_root: *const Seed) bool {
-            if (!std.crypto.timing_safe.eql(Seed, top_root.*, pkRoot(secret_key).*)) return false;
-            var recomputed: Signature = undefined;
-            var recomputed_root: Seed = undefined;
-            signOnce(message, secret_key, opt_rand, &recomputed, &recomputed_root);
-            const same = std.mem.eql(u8, signature, &recomputed) and std.mem.eql(u8, top_root, &recomputed_root);
-            std.crypto.secureZero(u8, &recomputed);
-            if (!same) return false;
-            const public_key = publicKeyFromSecretKey(secret_key);
-            return verifyMessage(message, signature, &public_key);
-        }
-
-        fn signOnce(message: *const hash.Message, secret_key: *const SecretKey, opt_rand: ?*const Seed, signature: *Signature, top_root: *Seed) void {
-            const layout: *SignatureLayout = @ptrCast(signature);
+        /// R = PRF_msg(SK.prf, opt_rand, M'), opt_rand null being PK.seed.
+        fn prfRandomizer(message: *const hash.Message, secret_key: *const SecretKey, opt_rand: ?*const Seed, randomizer: *Seed) void {
             const pk_seed = pkSeed(secret_key);
             const randomness = opt_rand orelse pk_seed;
-            Hash.prfMessage(skPrf(secret_key), randomness, message, &layout.randomizer);
-            fault.inject(.randomizer, &layout.randomizer);
+            Hash.prfMessage(skPrf(secret_key), randomness, message, randomizer);
+        }
+
+        /// Algorithm 19, lines 2-12: R, then the H_msg digest split into
+        /// md, idx_tree and idx_leaf.
+        fn prepare(message: *const hash.Message, secret_key: *const SecretKey, opt_rand: ?*const Seed, randomizer: *Seed) DigestIndices {
+            prfRandomizer(message, secret_key, opt_rand, randomizer);
+            fault.inject(.randomizer, randomizer);
             var digest: [p.m]u8 = undefined;
-            Hash.hashMessage(&layout.randomizer, pk_seed, pkRoot(secret_key), message, &digest);
+            Hash.hashMessage(randomizer, pkSeed(secret_key), pkRoot(secret_key), message, &digest);
             fault.inject(.message_digest, &digest);
-            const indices = splitDigest(&digest);
-            const context = Hash.init(pk_seed);
+            return splitDigest(&digest);
+        }
+
+        /// slh_sign_internal (algorithm 19) on M' given as parts. Hardened:
+        /// the FORS public key and every hypertree layer root are computed a
+        /// second time and compared before they are signed (the top root
+        /// against PK.root), then checkRelease; on any mismatch the
+        /// signature is zeroed and FaultDetected.
+        fn signMessage(message: *const hash.Message, secret_key: *const SecretKey, opt_rand: ?*const Seed, signature: *Signature, comptime mode: hardening.Mode) SignError!void {
+            comptime hardening.require(mode);
+            if (!hardening.checks(mode)) return signUnchecked(message, secret_key, opt_rand, signature);
+            errdefer std.crypto.secureZero(u8, signature);
+            const layout: *SignatureLayout = @ptrCast(signature);
+            const indices = prepare(message, secret_key, opt_rand, &layout.randomizer);
+            const context = Hash.init(pkSeed(secret_key));
             const address = forsAddress(&indices);
             var fors_public_key: Seed = undefined;
             Fors.sign(&context, &indices.md, skSeed(secret_key), &address, &layout.fors, &fors_public_key);
-            Hypertree.sign(&context, &fors_public_key, skSeed(secret_key), indices.tree_index, indices.leaf_index, &layout.hypertree, top_root);
+            var fors_public_key_twin: Seed = undefined;
+            Fors.publicKey(&context, skSeed(secret_key), &address, &fors_public_key_twin);
+            if (!std.crypto.timing_safe.eql(Seed, fors_public_key, fors_public_key_twin)) return error.FaultDetected;
+            try Hypertree.signChecked(&context, &fors_public_key, skSeed(secret_key), indices.tree_index, indices.leaf_index, pkRoot(secret_key), &layout.hypertree);
+            try checkRelease(message, secret_key, opt_rand, signature);
+        }
+
+        /// The last checks of every hardened signing: R recomputed equals the
+        /// signature's R, and the signature verifies under the key's PK.
+        fn checkRelease(message: *const hash.Message, secret_key: *const SecretKey, opt_rand: ?*const Seed, signature: *const Signature) SignError!void {
+            const layout: *const SignatureLayout = @ptrCast(signature);
+            var randomizer: Seed = undefined;
+            prfRandomizer(message, secret_key, opt_rand, &randomizer);
+            if (!std.crypto.timing_safe.eql(Seed, randomizer, layout.randomizer)) return error.FaultDetected;
+            const public_key = publicKeyFromSecretKey(secret_key);
+            if (!verifyMessage(message, signature, &public_key)) return error.FaultDetected;
+        }
+
+        /// Algorithm 19 without self-checks (hardening.Mode.unhardened).
+        fn signUnchecked(message: *const hash.Message, secret_key: *const SecretKey, opt_rand: ?*const Seed, signature: *Signature) void {
+            const layout: *SignatureLayout = @ptrCast(signature);
+            const indices = prepare(message, secret_key, opt_rand, &layout.randomizer);
+            const context = Hash.init(pkSeed(secret_key));
+            const address = forsAddress(&indices);
+            var fors_public_key: Seed = undefined;
+            Fors.sign(&context, &indices.md, skSeed(secret_key), &address, &layout.fors, &fors_public_key);
+            var top_root: Seed = undefined;
+            Hypertree.sign(&context, &fors_public_key, skSeed(secret_key), indices.tree_index, indices.leaf_index, &layout.hypertree, &top_root);
         }
 
         /// slh_verify_internal (algorithm 20) on M' given as parts.
@@ -229,9 +232,8 @@ pub fn SlhDsa(comptime p: Params) type {
         }
 
         /// slh_sign_internal: opt_rand null selects the deterministic variant (PK.seed).
-        pub fn signInternal(message: []const u8, secret_key: *const SecretKey, opt_rand: ?*const Seed, options: SignOptions, signature: *Signature) SignError!void {
-            const parts = hash.Message.init(&.{message});
-            return signMessage(&parts, secret_key, opt_rand, options, signature);
+        pub fn signInternal(message: []const u8, secret_key: *const SecretKey, opt_rand: ?*const Seed, signature: *Signature) SignError!void {
+            return signInternalMode(message, secret_key, opt_rand, signature, .hardened);
         }
 
         pub fn verifyInternal(message: []const u8, signature: *const Signature, public_key: *const PublicKey) bool {
@@ -240,22 +242,49 @@ pub fn SlhDsa(comptime p: Params) type {
         }
 
         /// slh_sign (algorithm 22): M' = 0x00 || |ctx| || ctx || M.
-        pub fn sign(secret_key: *const SecretKey, message: []const u8, context: []const u8, opt_rand: ?*const Seed, options: SignOptions, signature: *Signature) SignError!void {
-            if (context.len > context_bytes_max) return error.ContextTooLong;
-            const prefix = [2]u8{ domain_pure, @intCast(context.len) };
-            const parts = hash.Message.init(&.{ &prefix, context, message });
-            return signMessage(&parts, secret_key, opt_rand, options, signature);
+        pub fn sign(secret_key: *const SecretKey, message: []const u8, context: []const u8, opt_rand: ?*const Seed, signature: *Signature) SignError!void {
+            return signMode(secret_key, message, context, opt_rand, signature, .hardened);
         }
 
         /// hash_slh_sign (algorithm 23): M' = 0x01 || |ctx| || ctx || OID || PH(M).
-        pub fn signPrehash(secret_key: *const SecretKey, message: []const u8, context: []const u8, pre_hash: PreHash, opt_rand: ?*const Seed, options: SignOptions, signature: *Signature) SignError!void {
+        pub fn signPrehash(secret_key: *const SecretKey, message: []const u8, context: []const u8, pre_hash: PreHash, opt_rand: ?*const Seed, signature: *Signature) SignError!void {
+            return signPrehashMode(secret_key, message, context, pre_hash, opt_rand, signature, .hardened);
+        }
+
+        fn signInternalMode(message: []const u8, secret_key: *const SecretKey, opt_rand: ?*const Seed, signature: *Signature, comptime mode: hardening.Mode) SignError!void {
+            const parts = hash.Message.init(&.{message});
+            return signMessage(&parts, secret_key, opt_rand, signature, mode);
+        }
+
+        fn signMode(secret_key: *const SecretKey, message: []const u8, context: []const u8, opt_rand: ?*const Seed, signature: *Signature, comptime mode: hardening.Mode) SignError!void {
+            if (context.len > context_bytes_max) return error.ContextTooLong;
+            const prefix = [2]u8{ domain_pure, @intCast(context.len) };
+            const parts = hash.Message.init(&.{ &prefix, context, message });
+            return signMessage(&parts, secret_key, opt_rand, signature, mode);
+        }
+
+        fn signPrehashMode(secret_key: *const SecretKey, message: []const u8, context: []const u8, pre_hash: PreHash, opt_rand: ?*const Seed, signature: *Signature, comptime mode: hardening.Mode) SignError!void {
             if (context.len > context_bytes_max) return error.ContextTooLong;
             const prefix = [2]u8{ domain_prehash, @intCast(context.len) };
             var digest: prehash_mod.Digest = undefined;
             const digest_bytes = pre_hash.digest(message, &digest);
             const parts = hash.Message.init(&.{ &prefix, context, pre_hash.oid(), digest_bytes });
-            return signMessage(&parts, secret_key, opt_rand, options, signature);
+            return signMessage(&parts, secret_key, opt_rand, signature, mode);
         }
+
+        /// Signing without self-checks, only in builds with
+        /// -Dunsafe_unhardened_bench=true (benchmarks, simulation); empty otherwise.
+        pub const Unhardened = if (hardening.unhardened_available) struct {
+            pub fn sign(secret_key: *const SecretKey, message: []const u8, context: []const u8, opt_rand: ?*const Seed, signature: *Signature) SignError!void {
+                return signMode(secret_key, message, context, opt_rand, signature, .unhardened);
+            }
+            pub fn signPrehash(secret_key: *const SecretKey, message: []const u8, context: []const u8, pre_hash: PreHash, opt_rand: ?*const Seed, signature: *Signature) SignError!void {
+                return signPrehashMode(secret_key, message, context, pre_hash, opt_rand, signature, .unhardened);
+            }
+            pub fn signInternal(message: []const u8, secret_key: *const SecretKey, opt_rand: ?*const Seed, signature: *Signature) SignError!void {
+                return signInternalMode(message, secret_key, opt_rand, signature, .unhardened);
+            }
+        } else struct {};
 
         /// Signing as independent jobs run by a caller-provided runner (a
         /// pool.Pool or pool.Serial), with the top cached_layers layers taken
@@ -273,66 +302,71 @@ pub fn SlhDsa(comptime p: Params) type {
                 pub const CachePointer = State.CachePointer;
 
                 /// slh_sign (algorithm 22).
-                pub fn sign(runner: anytype, state: *State, cache: CachePointer, secret_key: *const SecretKey, message: []const u8, context: []const u8, opt_rand: ?*const Seed, options: ScheduledOptions, signature: *Signature) ScheduledSignError!void {
-                    if (context.len > context_bytes_max) return error.ContextTooLong;
-                    const prefix = [2]u8{ domain_pure, @intCast(context.len) };
-                    const parts = hash.Message.init(&.{ &prefix, context, message });
-                    return signParts(runner, state, cache, &parts, secret_key, opt_rand, options, signature);
+                pub fn sign(runner: anytype, state: *State, cache: CachePointer, secret_key: *const SecretKey, message: []const u8, context: []const u8, opt_rand: ?*const Seed, signature: *Signature) ScheduledSignError!void {
+                    return scheduledPure(runner, state, cache, secret_key, message, context, opt_rand, signature, .hardened);
                 }
 
                 /// hash_slh_sign (algorithm 23).
-                pub fn signPrehash(runner: anytype, state: *State, cache: CachePointer, secret_key: *const SecretKey, message: []const u8, context: []const u8, pre_hash: PreHash, opt_rand: ?*const Seed, options: ScheduledOptions, signature: *Signature) ScheduledSignError!void {
+                pub fn signPrehash(runner: anytype, state: *State, cache: CachePointer, secret_key: *const SecretKey, message: []const u8, context: []const u8, pre_hash: PreHash, opt_rand: ?*const Seed, signature: *Signature) ScheduledSignError!void {
+                    return scheduledPrehash(runner, state, cache, secret_key, message, context, pre_hash, opt_rand, signature, .hardened);
+                }
+
+                /// slh_sign_internal (algorithm 19).
+                pub fn signInternal(runner: anytype, state: *State, cache: CachePointer, message: []const u8, secret_key: *const SecretKey, opt_rand: ?*const Seed, signature: *Signature) ScheduledSignError!void {
+                    const parts = hash.Message.init(&.{message});
+                    return signParts(runner, state, cache, &parts, secret_key, opt_rand, signature, .hardened);
+                }
+
+                /// Scheduled signing without self-checks, only in builds with
+                /// -Dunsafe_unhardened_bench=true; empty otherwise.
+                pub const Unhardened = if (hardening.unhardened_available) struct {
+                    pub fn sign(runner: anytype, state: *State, cache: CachePointer, secret_key: *const SecretKey, message: []const u8, context: []const u8, opt_rand: ?*const Seed, signature: *Signature) ScheduledSignError!void {
+                        return scheduledPure(runner, state, cache, secret_key, message, context, opt_rand, signature, .unhardened);
+                    }
+                    pub fn signPrehash(runner: anytype, state: *State, cache: CachePointer, secret_key: *const SecretKey, message: []const u8, context: []const u8, pre_hash: PreHash, opt_rand: ?*const Seed, signature: *Signature) ScheduledSignError!void {
+                        return scheduledPrehash(runner, state, cache, secret_key, message, context, pre_hash, opt_rand, signature, .unhardened);
+                    }
+                    pub fn signInternal(runner: anytype, state: *State, cache: CachePointer, message: []const u8, secret_key: *const SecretKey, opt_rand: ?*const Seed, signature: *Signature) ScheduledSignError!void {
+                        const parts = hash.Message.init(&.{message});
+                        return signParts(runner, state, cache, &parts, secret_key, opt_rand, signature, .unhardened);
+                    }
+                } else struct {};
+
+                fn scheduledPure(runner: anytype, state: *State, cache: CachePointer, secret_key: *const SecretKey, message: []const u8, context: []const u8, opt_rand: ?*const Seed, signature: *Signature, comptime mode: hardening.Mode) ScheduledSignError!void {
+                    if (context.len > context_bytes_max) return error.ContextTooLong;
+                    const prefix = [2]u8{ domain_pure, @intCast(context.len) };
+                    const parts = hash.Message.init(&.{ &prefix, context, message });
+                    return signParts(runner, state, cache, &parts, secret_key, opt_rand, signature, mode);
+                }
+
+                fn scheduledPrehash(runner: anytype, state: *State, cache: CachePointer, secret_key: *const SecretKey, message: []const u8, context: []const u8, pre_hash: PreHash, opt_rand: ?*const Seed, signature: *Signature, comptime mode: hardening.Mode) ScheduledSignError!void {
                     if (context.len > context_bytes_max) return error.ContextTooLong;
                     const prefix = [2]u8{ domain_prehash, @intCast(context.len) };
                     var digest: prehash_mod.Digest = undefined;
                     const digest_bytes = pre_hash.digest(message, &digest);
                     const parts = hash.Message.init(&.{ &prefix, context, pre_hash.oid(), digest_bytes });
-                    return signParts(runner, state, cache, &parts, secret_key, opt_rand, options, signature);
+                    return signParts(runner, state, cache, &parts, secret_key, opt_rand, signature, mode);
                 }
 
-                /// slh_sign_internal (algorithm 19).
-                pub fn signInternal(runner: anytype, state: *State, cache: CachePointer, message: []const u8, secret_key: *const SecretKey, opt_rand: ?*const Seed, options: ScheduledOptions, signature: *Signature) ScheduledSignError!void {
-                    const parts = hash.Message.init(&.{message});
-                    return signParts(runner, state, cache, &parts, secret_key, opt_rand, options, signature);
-                }
-
-                fn signParts(runner: anytype, state: *State, cache: CachePointer, message: *const hash.Message, secret_key: *const SecretKey, opt_rand: ?*const Seed, options: ScheduledOptions, signature: *Signature) ScheduledSignError!void {
+                /// Algorithm 19 as jobs. Hardened, the schedule compares twin
+                /// roots and checks the cached path; then checkRelease. On any
+                /// error the signature is zeroed.
+                fn signParts(runner: anytype, state: *State, cache: CachePointer, message: *const hash.Message, secret_key: *const SecretKey, opt_rand: ?*const Seed, signature: *Signature, comptime mode: hardening.Mode) ScheduledSignError!void {
+                    comptime hardening.require(mode);
                     errdefer std.crypto.secureZero(u8, signature);
-                    try signOnceScheduled(runner, state, cache, message, secret_key, opt_rand, options, signature);
-                    const public_key = publicKeyFromSecretKey(secret_key);
-                    if (options.redundant_roots and !verifyMessage(message, signature, &public_key)) return error.FaultDetected;
-                    if (!options.verify_after_sign) return;
-                    var again: Signature = undefined;
-                    defer std.crypto.secureZero(u8, &again);
-                    try signOnceScheduled(runner, state, cache, message, secret_key, opt_rand, options, &again);
-                    if (!std.mem.eql(u8, signature, &again)) return error.FaultDetected;
-                    if (!verifyMessage(message, signature, &public_key)) return error.FaultDetected;
-                }
-
-                fn signOnceScheduled(runner: anytype, state: *State, cache: CachePointer, message: *const hash.Message, secret_key: *const SecretKey, opt_rand: ?*const Seed, options: ScheduledOptions, signature: *Signature) ScheduledSignError!void {
                     if (cached_layers > 0 and !cache.matches(pkSeed(secret_key), pkRoot(secret_key))) return error.CacheKeyMismatch;
                     const layout: *State.Layout = @ptrCast(signature);
-                    const pk_seed = pkSeed(secret_key);
-                    Hash.prfMessage(skPrf(secret_key), opt_rand orelse pk_seed, message, &layout.randomizer);
-                    fault.inject(.randomizer, &layout.randomizer);
-                    var digest: [p.m]u8 = undefined;
-                    Hash.hashMessage(&layout.randomizer, pk_seed, pkRoot(secret_key), message, &digest);
-                    fault.inject(.message_digest, &digest);
-                    const indices = splitDigest(&digest);
+                    const indices = prepare(message, secret_key, opt_rand, &layout.randomizer);
                     const request: State.Request = .{
                         .sk_seed = skSeed(secret_key),
-                        .pk_seed = pk_seed,
+                        .pk_seed = pkSeed(secret_key),
                         .pk_root = pkRoot(secret_key),
                         .md = &indices.md,
                         .tree_index = indices.tree_index,
                         .leaf_index = indices.leaf_index,
                     };
-                    const schedule_options: schedule_mod.Options = .{
-                        .redundant_roots = options.redundant_roots,
-                        .check_cache = options.check_cache,
-                        .order_seed = options.order_seed,
-                    };
-                    try state.sign(runner, &request, cache, schedule_options, layout);
+                    try state.signMode(runner, &request, cache, layout, mode);
+                    if (hardening.checks(mode)) try checkRelease(message, secret_key, opt_rand, signature);
                 }
             };
         }

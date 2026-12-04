@@ -11,9 +11,9 @@
 //!
 //! The cache is secret material derived from SK.seed: zeroize it when done.
 //! Building checks the top root against PK.root and every cached WOTS+
-//! signature against the leaf it must chain to; with redundant (default) it
-//! also builds every tree twice and compares, so a fault while building
-//! never makes a cached layer sign a wrong root.
+//! signature against the leaf it must chain to, and builds every tree below
+//! the top layer twice and compares, so a fault while building never makes a
+//! cached layer sign a wrong root (docs/HARDENING.md).
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -23,11 +23,7 @@ const Address = @import("address.zig").Address;
 const hash = @import("hash.zig");
 const merkle = @import("merkle.zig");
 const xmss_mod = @import("xmss.zig");
-
-pub const BuildOptions = struct {
-    /// Build every cached tree twice and compare every stored node.
-    redundant: bool = true,
-};
+const hardening = @import("hardening.zig");
 
 pub const BuildError = error{ KeyInconsistent, FaultDetected };
 
@@ -156,8 +152,15 @@ pub fn KeyCache(comptime p: Params, comptime cached_layers: u32, comptime lowest
         }
 
         /// Builds the cache for secret_key = SK.seed || SK.prf || PK.seed ||
-        /// PK.root with runner (a pool or pool.Serial).
-        pub fn build(self: *Self, runner: anytype, secret_key: *const [p.secretKeyBytes()]u8, options: BuildOptions) BuildError!void {
+        /// PK.root with runner (a pool or pool.Serial), hardened.
+        pub fn build(self: *Self, runner: anytype, secret_key: *const [p.secretKeyBytes()]u8) BuildError!void {
+            return self.buildMode(runner, secret_key, .hardened);
+        }
+
+        /// build; unhardened (no twin trees) only in builds with
+        /// -Dunsafe_unhardened_bench=true.
+        pub fn buildMode(self: *Self, runner: anytype, secret_key: *const [p.secretKeyBytes()]u8, comptime mode: hardening.Mode) BuildError!void {
+            comptime hardening.require(mode);
             assert(self.trees.len == tree_count);
             self.built = false;
             self.pk_seed = secret_key[2 * n .. 3 * n].*;
@@ -166,7 +169,7 @@ pub fn KeyCache(comptime p: Params, comptime cached_layers: u32, comptime lowest
                 .cache = self,
                 .context = Hash.init(&self.pk_seed),
                 .sk_seed = secret_key[0..n].*,
-                .redundant = options.redundant,
+                .twins = hardening.checks(mode),
                 .fault_detected = .init(false),
             };
             defer std.crypto.secureZero(u8, &builder.sk_seed);
@@ -183,7 +186,7 @@ pub fn KeyCache(comptime p: Params, comptime cached_layers: u32, comptime lowest
             cache: *Self,
             context: Hash,
             sk_seed: [n]u8,
-            redundant: bool,
+            twins: bool,
             fault_detected: std.atomic.Value(bool),
 
             fn treeJob(self: *Builder, job: u32) void {
@@ -195,7 +198,8 @@ pub fn KeyCache(comptime p: Params, comptime cached_layers: u32, comptime lowest
                 const layer = p.d - 1 - depth;
                 const nodes = &self.cache.trees[job];
                 buildTree(&self.context, &self.sk_seed, layer, tree_index, nodes);
-                if (!self.redundant) return;
+                // The top tree's root is checked against PK.root after the build.
+                if (!self.twins or depth == 0) return;
                 var twin: Tree = undefined;
                 buildTree(&self.context, &self.sk_seed, layer, tree_index, &twin);
                 if (!std.mem.eql(u8, std.mem.asBytes(nodes), std.mem.asBytes(&twin))) self.fault_detected.store(true, .release);

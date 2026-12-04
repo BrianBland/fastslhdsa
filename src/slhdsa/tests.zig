@@ -1,5 +1,5 @@
 //! API behaviour: context and length checks, key import, domain separation,
-//! deterministic and hedged signing, verify-after-sign, digest splitting.
+//! deterministic and hedged signing, hardened signing, digest splitting.
 
 const std = @import("std");
 const params = @import("params.zig");
@@ -20,7 +20,7 @@ fn testKeyPair(comptime Scheme: type) Scheme.KeyPair {
 test "SHA2-128s pure sign verifies and rejects a changed message or context" {
     const key_pair = testKeyPair(Small);
     var signature: Small.Signature = undefined;
-    try Small.sign(&key_pair.secret_key, "message", "context", null, .{ .verify_after_sign = true }, &signature);
+    try Small.sign(&key_pair.secret_key, "message", "context", null, &signature);
     try testing.expect(try Small.verify(&key_pair.public_key, "message", "context", &signature));
     try testing.expect(!try Small.verify(&key_pair.public_key, "messagf", "context", &signature));
     try testing.expect(!try Small.verify(&key_pair.public_key, "message", "", &signature));
@@ -31,14 +31,14 @@ test "SHA2-128s pure sign verifies and rejects a changed message or context" {
 test "deterministic signing equals opt_rand = PK.seed and hedged signing differs" {
     const key_pair = testKeyPair(Fast);
     var deterministic: Fast.Signature = undefined;
-    try Fast.sign(&key_pair.secret_key, "m", "", null, .{}, &deterministic);
+    try Fast.sign(&key_pair.secret_key, "m", "", null, &deterministic);
     var explicit: Fast.Signature = undefined;
     const pk_seed: Fast.Seed = key_pair.public_key[0..Fast.n].*;
-    try Fast.sign(&key_pair.secret_key, "m", "", &pk_seed, .{}, &explicit);
+    try Fast.sign(&key_pair.secret_key, "m", "", &pk_seed, &explicit);
     try testing.expectEqualSlices(u8, &deterministic, &explicit);
     var hedged: Fast.Signature = undefined;
     const opt_rand: Fast.Seed = @splat(0x99);
-    try Fast.sign(&key_pair.secret_key, "m", "", &opt_rand, .{}, &hedged);
+    try Fast.sign(&key_pair.secret_key, "m", "", &opt_rand, &hedged);
     try testing.expect(!std.mem.eql(u8, &deterministic, &hedged));
     try testing.expect(try Fast.verify(&key_pair.public_key, "m", "", &hedged));
 }
@@ -48,10 +48,10 @@ test "context of 255 bytes is accepted and 256 bytes is ContextTooLong" {
     const context_max: [slhdsa.context_bytes_max]u8 = @splat(7);
     const context_long: [slhdsa.context_bytes_max + 1]u8 = @splat(7);
     var signature: Fast.Signature = undefined;
-    try Fast.sign(&key_pair.secret_key, "m", &context_max, null, .{}, &signature);
+    try Fast.sign(&key_pair.secret_key, "m", &context_max, null, &signature);
     try testing.expect(try Fast.verify(&key_pair.public_key, "m", &context_max, &signature));
-    try testing.expectError(error.ContextTooLong, Fast.sign(&key_pair.secret_key, "m", &context_long, null, .{}, &signature));
-    try testing.expectError(error.ContextTooLong, Fast.signPrehash(&key_pair.secret_key, "m", &context_long, .sha2_256, null, .{}, &signature));
+    try testing.expectError(error.ContextTooLong, Fast.sign(&key_pair.secret_key, "m", &context_long, null, &signature));
+    try testing.expectError(error.ContextTooLong, Fast.signPrehash(&key_pair.secret_key, "m", &context_long, .sha2_256, null, &signature));
     try testing.expectError(error.ContextTooLong, Fast.verify(&key_pair.public_key, "m", &context_long, &signature));
     try testing.expectError(error.ContextTooLong, Fast.verifyPrehash(&key_pair.public_key, "m", &context_long, .sha2_256, &signature));
 }
@@ -59,7 +59,7 @@ test "context of 255 bytes is accepted and 256 bytes is ContextTooLong" {
 test "signatures one byte short or long are SignatureLength" {
     const key_pair = testKeyPair(Fast);
     var signature: [Fast.signature_bytes + 1]u8 = @splat(0);
-    try Fast.sign(&key_pair.secret_key, "m", "", null, .{}, signature[0..Fast.signature_bytes]);
+    try Fast.sign(&key_pair.secret_key, "m", "", null, signature[0..Fast.signature_bytes]);
     try testing.expectError(error.SignatureLength, Fast.verify(&key_pair.public_key, "m", "", signature[0 .. Fast.signature_bytes - 1]));
     try testing.expectError(error.SignatureLength, Fast.verify(&key_pair.public_key, "m", "", &signature));
     try testing.expectError(error.SignatureLength, Fast.verifyPrehash(&key_pair.public_key, "m", "", .sha2_512, &signature));
@@ -69,12 +69,12 @@ test "signatures one byte short or long are SignatureLength" {
 test "pure, pre-hash and internal messages are domain separated by 0x00 and 0x01" {
     const key_pair = testKeyPair(Fast);
     var signature: Fast.Signature = undefined;
-    try Fast.sign(&key_pair.secret_key, "m", "ab", null, .{}, &signature);
+    try Fast.sign(&key_pair.secret_key, "m", "ab", null, &signature);
     try testing.expect(!Fast.verifyInternal("m", &signature, &key_pair.public_key));
     try testing.expect(Fast.verifyInternal(&.{ 0x00, 2, 'a', 'b', 'm' }, &signature, &key_pair.public_key));
     try testing.expect(!try Fast.verifyPrehash(&key_pair.public_key, "m", "ab", .sha2_256, &signature));
 
-    try Fast.signPrehash(&key_pair.secret_key, "m", "ab", .sha2_256, null, .{}, &signature);
+    try Fast.signPrehash(&key_pair.secret_key, "m", "ab", .sha2_256, null, &signature);
     try testing.expect(try Fast.verifyPrehash(&key_pair.public_key, "m", "ab", .sha2_256, &signature));
     try testing.expect(!try Fast.verifyPrehash(&key_pair.public_key, "m", "ab", .sha2_512, &signature));
     try testing.expect(!try Fast.verify(&key_pair.public_key, "m", "ab", &signature));
@@ -100,13 +100,15 @@ test "secret key import checks length and recomputes PK.root" {
     try testing.expectEqualSlices(u8, &key_pair.public_key, &Fast.publicKeyFromSecretKey(&key_pair.secret_key));
 }
 
-test "verify-after-sign reports an inconsistent secret key as FaultDetected" {
+test "signing reports an inconsistent secret key as FaultDetected with a zeroed signature" {
     const key_pair = testKeyPair(Fast);
     var corrupted = key_pair.secret_key;
     corrupted[Fast.secret_key_bytes - 1] ^= 0x80;
     var signature: Fast.Signature = undefined;
-    try testing.expectError(error.FaultDetected, Fast.sign(&corrupted, "m", "", null, .{ .verify_after_sign = true }, &signature));
-    try Fast.sign(&key_pair.secret_key, "m", "", null, .{ .verify_after_sign = true }, &signature);
+    try testing.expectError(error.FaultDetected, Fast.sign(&corrupted, "m", "", null, &signature));
+    try testing.expect(std.mem.allEqual(u8, &signature, 0));
+    try Fast.sign(&key_pair.secret_key, "m", "", null, &signature);
+    try testing.expect(try Fast.verify(&key_pair.public_key, "m", "", &signature));
 }
 
 test "keyGen draws SK.seed, SK.prf, PK.seed in order from the random fill" {
@@ -145,7 +147,7 @@ test "SHAKE and SHA2 category 3 and 5 round trips" {
         const Scheme = slhdsa.SlhDsa(p);
         const key_pair = testKeyPair(Scheme);
         var signature: Scheme.Signature = undefined;
-        try Scheme.sign(&key_pair.secret_key, "m", "c", null, .{ .verify_after_sign = true }, &signature);
+        try Scheme.sign(&key_pair.secret_key, "m", "c", null, &signature);
         try testing.expect(try Scheme.verify(&key_pair.public_key, "m", "c", &signature));
         try testing.expect(!try Scheme.verify(&key_pair.public_key, "n", "c", &signature));
     }

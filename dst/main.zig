@@ -7,6 +7,7 @@ const simulation = @import("simulation.zig");
 const subjects = @import("subjects.zig");
 const faults = @import("faults.zig");
 const scheduled_faults = @import("scheduled_faults.zig");
+const cache_faults = @import("cache_faults.zig");
 const campaign = @import("campaign.zig");
 const parameter_sets = @import("parameter_sets.zig");
 const scheduled = @import("scheduled.zig");
@@ -238,6 +239,8 @@ fn runFaults(sim: *simulation.Simulation, options: *const Options, stats: *fault
             _ = arena_state.reset(.retain_capacity);
             sim.phase = "scheduled-fault";
             try scheduled_faults.run(sim, &stats.scheduled, subject, arena_state.allocator(), fault_index);
+            sim.phase = "cache-build-fault";
+            try cache_faults.run(sim, &stats.cache_build, fault_index);
         }
     }
     assert(stats.runs <= options.faults);
@@ -262,6 +265,8 @@ fn printSummary(out: *std.Io.Writer, sim: *const simulation.Simulation, options:
             scheduled_stats.runs,   scheduled_stats.fault_detected, scheduled_stats.cache_mismatch,
             scheduled_stats.masked, scheduled_stats.valid_other,    scheduled_stats.cache_entry_runs,
         });
+        const cache_stats = &fault_stats.cache_build;
+        try out.print(" cache_build_faults={d}(detected={d} identical={d})", .{ cache_stats.runs, cache_stats.detected, cache_stats.identical });
     } else {
         try out.writeAll(" faults=n/a(reference subject)");
     }

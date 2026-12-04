@@ -148,16 +148,16 @@ fn SigGenCheck(comptime p: params.Params) type {
             var signature: Scheme.Signature = undefined;
             switch (job.interface) {
                 .internal => {
-                    try Scheme.signInternal(message, &secret_key, opt_rand, .{}, &signature);
+                    try Scheme.signInternal(message, &secret_key, opt_rand, &signature);
                     try testing.expect(Scheme.verifyInternal(message, &signature, &public_key));
                 },
                 .pure => {
-                    try Scheme.sign(&secret_key, message, context, opt_rand, .{}, &signature);
+                    try Scheme.sign(&secret_key, message, context, opt_rand, &signature);
                     try testing.expect(try Scheme.verify(&public_key, message, context, &signature));
                 },
                 .prehash => {
                     const pre_hash = try preHashOf(case.hashAlg);
-                    try Scheme.signPrehash(&secret_key, message, context, pre_hash, opt_rand, .{}, &signature);
+                    try Scheme.signPrehash(&secret_key, message, context, pre_hash, opt_rand, &signature);
                     try testing.expect(try Scheme.verifyPrehash(&public_key, message, context, pre_hash, &signature));
                 },
             }

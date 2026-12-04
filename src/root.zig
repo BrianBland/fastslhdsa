@@ -5,7 +5,6 @@ pub const slhdsa = @import("slhdsa/root.zig");
 pub const Params = slhdsa.Params;
 pub const SlhDsa = slhdsa.SlhDsa;
 pub const PreHash = slhdsa.PreHash;
-pub const SignOptions = slhdsa.SignOptions;
 pub const SlhDsaSha2_128s = slhdsa.SlhDsaSha2_128s;
 
 test {

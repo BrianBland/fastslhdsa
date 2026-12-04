@@ -16,6 +16,7 @@ pub fn build(b: *std.Build) void {
     module.addOptions("test_options", test_options);
     const sha256_options = sha256BackendOptions(b);
     module.addOptions("sha256_options", sha256_options);
+    module.addOptions("hardening_options", hardeningOptions(b, false));
 
     const library = b.addLibrary(.{
         .name = "fastslhdsa",
@@ -30,10 +31,47 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_tests.step);
 
     addKnownAnswerTests(b, module, target, optimize, test_step);
-    addBench(b, module, target, optimize);
-    addParallelBench(b, module, target, optimize);
+    const bench_library = benchLibrary(b, module, target, optimize, test_options, sha256_options);
+    addBench(b, bench_library, target, optimize);
+    addParallelBench(b, bench_library, target, optimize);
     addSimulation(b, target, test_step, test_options, sha256_options);
     addSha256Bench(b, target, optimize, module);
+}
+
+/// Whether the library instance carries signing without its self-checks
+/// (hardening.Mode.unhardened). Off in the exported module; on only in the
+/// simulation's instance and, with -Dunsafe_unhardened_bench=true, the
+/// benchmarks' instance, which then time both.
+fn hardeningOptions(b: *std.Build, unhardened: bool) *std.Build.Step.Options {
+    const options = b.addOptions();
+    options.addOption(bool, "unsafe_unhardened_bench", unhardened);
+    return options;
+}
+
+/// The library the benchmarks link: the exported module, or with
+/// -Dunsafe_unhardened_bench=true a private instance that also signs unchecked.
+fn benchLibrary(
+    b: *std.Build,
+    module: *std.Build.Module,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+    test_options: *std.Build.Step.Options,
+    sha256_options: *std.Build.Step.Options,
+) *std.Build.Module {
+    const unhardened = b.option(bool, "unsafe_unhardened_bench", "Benchmarks also time signing without its self-checks (never in the exported module)") orelse false;
+    if (!unhardened) return module;
+    const library = b.createModule(.{
+        .root_source_file = b.path("src/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const fault_options = b.addOptions();
+    fault_options.addOption(bool, "enabled", false);
+    library.addOptions("fault_options", fault_options);
+    library.addOptions("test_options", test_options);
+    library.addOptions("sha256_options", sha256_options);
+    library.addOptions("hardening_options", hardeningOptions(b, true));
+    return library;
 }
 
 /// SHA-256 backend of the SLH-DSA hash kernels. auto picks from the target CPU features
@@ -88,6 +126,7 @@ fn addSimulation(b: *std.Build, target: std.Build.ResolvedTarget, test_step: *st
     library.addOptions("fault_options", fault_options);
     library.addOptions("test_options", test_options);
     library.addOptions("sha256_options", sha256_options);
+    library.addOptions("hardening_options", hardeningOptions(b, true));
     const module = b.createModule(.{
         .root_source_file = b.path("dst/main.zig"),
         .target = target,

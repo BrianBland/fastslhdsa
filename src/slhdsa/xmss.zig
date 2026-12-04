@@ -56,6 +56,12 @@ pub fn Xmss(comptime p: Params) type {
             subtreeRootAndAuth(p.hp, context, sk_seed, tree_address, 0, leaf_index, auth, root);
         }
 
+        /// The root alone of the tree at tree_address (layer and tree set).
+        pub fn treeRoot(context: *const Hash, sk_seed: *const [n]u8, tree_address: *const Address, out: *[n]u8) void {
+            var scratch: Tree.AuthPath = undefined;
+            subtreeRootAndAuth(p.hp, context, sk_seed, tree_address, 0, null, &scratch, out);
+        }
+
         /// Root of the subtree of the given height over leaves subtree_index * 2^height ..
         /// (subtree_index + 1) * 2^height, whose node at height j and position i has tree index
         /// subtree_index * 2^(height - j) + i; with leaf_index (within the whole tree, inside the
