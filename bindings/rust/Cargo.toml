@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = ["fastslhdsa-sys", "fastslhdsa", "bench"]
+default-members = ["fastslhdsa-sys", "fastslhdsa", "bench"]
+
+[workspace.package]
+# The repository's single version (build.zig.zon); scripts/set-version rewrites it.
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+repository = "https://github.com/gakonst/fastslhdsa"
+keywords = ["slh-dsa", "sphincs", "fips205", "post-quantum", "signature"]
+categories = ["cryptography", "no-std"]
+
+[workspace.dependencies]
+# Must equal workspace.package.version.
+fastslhdsa-sys = { path = "fastslhdsa-sys", version = "=0.1.0" }
+fastslhdsa = { path = "fastslhdsa", version = "=0.1.0", default-features = false }
+
+[profile.bench]
+debug = false

@@ -1,0 +1,47 @@
+[package]
+name = "fastslhdsa"
+description = "Fast SLH-DSA (FIPS 205) post-quantum signatures: safe API over the fastslhdsa native library"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
+include = ["src/**", "tests/**", "examples/**", "README.md"]
+
+[features]
+default = ["std"]
+# Signer (threads and cache), std::error::Error.
+std = ["signature?/alloc"]
+# RustCrypto signature traits: Signer, Verifier, Keypair, SignatureEncoding.
+signature = ["dep:signature"]
+# Build the native library with Zig even when the crate ships prebuilt libraries.
+build-from-source = ["fastslhdsa-sys/build-from-source"]
+
+[dependencies]
+fastslhdsa-sys.workspace = true
+signature = { version = "3", optional = true, default-features = false }
+
+[dev-dependencies]
+serde_json = "1"
+
+[package.metadata.docs.rs]
+all-features = true
+targets = ["x86_64-unknown-linux-gnu"]
+
+[[example]]
+name = "quickstart"
+required-features = ["std"]
+
+[[test]]
+name = "acvp"
+required-features = ["std"]
+
+[[test]]
+name = "misuse"
+required-features = ["std"]
+
+[[test]]
+name = "rustcrypto"
+required-features = ["std", "signature"]

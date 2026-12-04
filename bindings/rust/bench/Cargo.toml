@@ -1,0 +1,16 @@
+[package]
+name = "fastslhdsa-bench"
+description = "Overhead of the Rust binding against the C ABI, and a comparison with the slh-dsa crate"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+fastslhdsa = { workspace = true, features = ["std", "signature"] }
+fastslhdsa-sys.workspace = true
+slh-dsa = { version = "0.2", optional = true }
+
+[features]
+# Also time the RustCrypto slh-dsa crate (pure Rust).
+rustcrypto = ["dep:slh-dsa"]

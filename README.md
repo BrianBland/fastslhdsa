@@ -40,3 +40,13 @@ go get github.com/gakonst/fastslhdsa/bindings/go@latest
 Release tags `bindings/go/vX.Y.Z` carry the static library for Linux (glibc
 and musl), macOS and Windows on x86_64 and arm64, linked through cgo; a source
 checkout builds it with `go generate`. See [bindings/go](bindings/go/README.md).
+
+## Rust
+
+```toml
+[dependencies]
+fastslhdsa = { git = "https://github.com/gakonst/fastslhdsa" }
+```
+
+Builds the library from the Zig sources with Zig 0.17.1 on `PATH` (or links a
+prebuilt one from `FASTSLHDSA_LIB_DIR`). See [bindings/rust](bindings/rust/README.md).

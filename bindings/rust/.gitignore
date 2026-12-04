@@ -1,0 +1,4 @@
+target/
+fastslhdsa-sys/prebuilt/
+fastslhdsa-sys/zig/
+Cargo.lock

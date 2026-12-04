@@ -58,6 +58,9 @@ BINDING_FIELDS = [
     ("bindings/go/fastslhdsa.h", r"^#define FASTSLHDSA_VERSION_MINOR (?P<v>[0-9]+)$", minor_only),
     ("bindings/go/fastslhdsa.h", r"^#define FASTSLHDSA_VERSION_PATCH (?P<v>[0-9]+)$", patch_only),
     ("bindings/go/fastslhdsa.h", r'^#define FASTSLHDSA_VERSION_STRING "(?P<v>[^"]+)"$', full),
+    ("bindings/rust/Cargo.toml", r'^version = "(?P<v>[^"]+)"$', full),
+    ("bindings/rust/Cargo.toml", r'^fastslhdsa-sys = \{ path = "fastslhdsa-sys", version = "=(?P<v>[^"]+)" \}$', full),
+    ("bindings/rust/Cargo.toml", r'^fastslhdsa = \{ path = "fastslhdsa", version = "=(?P<v>[^"]+)", default-features = false \}$', full),
 ]
 
 # File names that carry a package version. Every such file under bindings/ must be named
@@ -69,6 +72,11 @@ MANIFEST_NAMES = re.compile(
 )
 UNVERSIONED = {
     "bindings/ruby/fastslhdsa.gemspec",  # reads lib/fastslhdsa/version.rb
+    # Cargo workspace members inherit version.workspace; the lockfile is not committed.
+    "bindings/rust/Cargo.lock",
+    "bindings/rust/bench/Cargo.toml",
+    "bindings/rust/fastslhdsa/Cargo.toml",
+    "bindings/rust/fastslhdsa-sys/Cargo.toml",
 }
 SKIPPED_DIRECTORIES = {
     "node_modules", "target", "build", "dist", ".venv", "venv", "obj", "bin", ".gradle",
