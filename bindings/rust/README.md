@@ -88,6 +88,24 @@ Rust moves values by copying bytes, so a moved `SecretKey` may leave a copy
 behind on the stack; keep long-lived keys in one place (for example a `Box`)
 or use a `Signer`, whose key copy lives in native memory that never moves.
 
+## Overhead
+
+The binding adds no measurable cost over calling the C ABI directly.
+`fastslhdsa-bench` alternates the two calls, 15 rounds each. These numbers are from
+an AMD EPYC 9255 (4 vCPUs, avx512_sha code path) under other load (load average
+3.3-3.7), SLH-DSA-SHA2-128s, with the process pinned to one CPU unless noted:
+
+| Operation | C median / min (ms) | Rust median / min (ms) | Overhead median / min |
+| --- | --- | --- | --- |
+| sign, one-shot (hedged) | 35.565 / 33.259 | 34.894 / 32.955 | -1.9% / -0.9% |
+| sign, Signer, 1 thread | 27.061 / 25.412 | 26.406 / 25.444 | -2.4% / +0.1% |
+| sign, Signer, 4 threads (unpinned) | 12.641 / 9.417 | 10.742 / 8.831 | -15.0% / -6.2% |
+| verify, 20 in a row | 0.806 / 0.759 | 0.835 / 0.761 | +3.5% / +0.3% |
+
+Against the pure-Rust `slh-dsa` 0.2.0 crate with the same key (`--features rustcrypto`),
+deterministic signing took 150.1 ms for `slh-dsa` against 34.1 ms for this crate, and
+verification took 0.137 ms against 0.039 ms (medians).
+
 ## Tests and benchmark
 
 ```sh

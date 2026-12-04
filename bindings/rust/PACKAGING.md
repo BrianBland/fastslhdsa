@@ -88,8 +88,10 @@ Not published; kept so a registry release is one command away.
   unless `build-from-source` is on.
 - **PACKAGE** (no Zig): `bindings/rust/scripts/package.sh DIST_DIR OUT_DIR` writes
   `fastslhdsa-sys-<version>.crate` and `fastslhdsa-<version>.crate` to `OUT_DIR`.
-  crates.io limits a .crate to 10 MB; measured sizes are in the commit that
-  added this file.
+  crates.io limits a .crate to 10 MB. The x86_64-linux-gnu static library alone is
+  7.2 MB (ReleaseFast, every runtime-dispatched core variant), so eight targets do
+  not fit as they are. Before a registry release, strip the libraries or ship fewer
+  targets per crate. The .crate size has not been measured.
 - **Publish** (order matters): `cd bindings/rust && cargo publish -p fastslhdsa-sys && cargo publish -p fastslhdsa`
   (after `package.sh` populated `prebuilt/` and `zig/`). A dry run of both:
   `cargo publish --workspace --exclude fastslhdsa-bench --dry-run --allow-dirty`.
