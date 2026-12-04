@@ -51,3 +51,8 @@ within [propext, Classical.choice, Quot.sound]. -/
 #print axioms Fastslhdsa.Jobs.run_perm
 #print axioms Fastslhdsa.Jobs.two_phase
 #print axioms Fastslhdsa.Jobs.writes_perm
+-- Key cache (src/slhdsa/cache.zig).
+#print axioms Fastslhdsa.cached_htSign_eq
+-- Hardened signing under a single fault (docs/HARDENING.md).
+#print axioms Fastslhdsa.Hardening.signed_canonical
+#print axioms Fastslhdsa.Hardening.released_clean

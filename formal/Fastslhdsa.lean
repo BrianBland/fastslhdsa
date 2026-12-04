@@ -5,3 +5,5 @@ import Fastslhdsa.Lanes
 import Fastslhdsa.Wots
 import Fastslhdsa.Tree
 import Fastslhdsa.Jobs
+import Fastslhdsa.Cache
+import Fastslhdsa.Hardening
