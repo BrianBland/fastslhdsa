@@ -56,3 +56,9 @@ within [propext, Classical.choice, Quot.sound]. -/
 -- Hardened signing under a single fault (docs/HARDENING.md).
 #print axioms Fastslhdsa.Hardening.signed_canonical
 #print axioms Fastslhdsa.Hardening.released_clean
+-- Solidity reference verifier (solidity/src/SLHDSAReference.sol).
+#print axioms Fastslhdsa.Solidity.solBase2b_eq
+#print axioms Fastslhdsa.Solidity.solCompress_eq
+#print axioms Fastslhdsa.Solidity.solFrame_eq
+#print axioms Fastslhdsa.Solidity.solVerify_eq
+#print axioms Fastslhdsa.Solidity.solHtVerify_eq

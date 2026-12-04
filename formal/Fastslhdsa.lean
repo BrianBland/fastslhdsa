@@ -7,3 +7,4 @@ import Fastslhdsa.Tree
 import Fastslhdsa.Jobs
 import Fastslhdsa.Cache
 import Fastslhdsa.Hardening
+import Fastslhdsa.Solidity
