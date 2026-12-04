@@ -53,6 +53,11 @@ BINDING_FIELDS = [
     ("bindings/python/pyproject.toml", r'^version = "(?P<v>[^"]+)"$', full),
     ("bindings/python/src/fastslhdsa/_version.py", r'^__version__ = "(?P<v>[^"]+)"$', full),
     ("bindings/ruby/lib/fastslhdsa/version.rb", r'^  VERSION = "(?P<v>[^"]+)"$', full),
+    ("bindings/go/version.go", r'^const Version = "(?P<v>[^"]+)"$', full),
+    ("bindings/go/fastslhdsa.h", r"^#define FASTSLHDSA_VERSION_MAJOR (?P<v>[0-9]+)$", major_only),
+    ("bindings/go/fastslhdsa.h", r"^#define FASTSLHDSA_VERSION_MINOR (?P<v>[0-9]+)$", minor_only),
+    ("bindings/go/fastslhdsa.h", r"^#define FASTSLHDSA_VERSION_PATCH (?P<v>[0-9]+)$", patch_only),
+    ("bindings/go/fastslhdsa.h", r'^#define FASTSLHDSA_VERSION_STRING "(?P<v>[^"]+)"$', full),
 ]
 
 # File names that carry a package version. Every such file under bindings/ must be named

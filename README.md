@@ -30,3 +30,13 @@ gem "fastslhdsa", git: "https://github.com/gakonst/fastslhdsa", glob: "bindings/
 
 Builds the library with Zig (on `PATH` or `$ZIG`) at `bundle install`. See
 [bindings/ruby](bindings/ruby/README.md).
+
+## Go
+
+```sh
+go get github.com/gakonst/fastslhdsa/bindings/go@latest
+```
+
+Release tags `bindings/go/vX.Y.Z` carry the static library for Linux (glibc
+and musl), macOS and Windows on x86_64 and arm64, linked through cgo; a source
+checkout builds it with `go generate`. See [bindings/go](bindings/go/README.md).
