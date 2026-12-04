@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Regenerates vectors/formal/<parameter set>.json from the Lean executable
+# FIPS 205 specification (Conformance.lean). The output is deterministic.
+#
+#   formal/gen-vectors [--missing] [SET ...]
+#
+# --missing skips sets whose file exists. SET defaults to all twelve.
+set -euo pipefail
+cd "$(dirname "$0")"
+export PATH="$HOME/.elan/bin:$PATH"
+missing=0
+if [ "${1:-}" = --missing ]; then missing=1; shift; fi
+sets=("$@")
+if [ ${#sets[@]} -eq 0 ]; then
+    sets=(SLH-DSA-SHA2-128s SLH-DSA-SHA2-128f SLH-DSA-SHA2-192s SLH-DSA-SHA2-192f SLH-DSA-SHA2-256s SLH-DSA-SHA2-256f
+          SLH-DSA-SHAKE-128s SLH-DSA-SHAKE-128f SLH-DSA-SHAKE-192s SLH-DSA-SHAKE-192f SLH-DSA-SHAKE-256s SLH-DSA-SHAKE-256f)
+fi
+lake build conformance > /dev/null
+mkdir -p ../vectors/formal
+for set in "${sets[@]}"; do
+    out="../vectors/formal/$set.json"
+    if [ "$missing" -eq 1 ] && [ -s "$out" ]; then continue; fi
+    ./.lake/build/bin/conformance "$set" "$out.tmp"
+    mv "$out.tmp" "$out"
+done
