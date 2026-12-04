@@ -29,22 +29,54 @@ pub fn Wots(comptime p: Params, comptime E: type) type {
         const zero: Word = @splat(0);
 
         /// One chain per job: values[job] runs steps[job] applications of F from starts[job].
+        /// Lanes take the jobs longest first, so the last jobs to start are the shortest and
+        /// the lanes finish close together.
         const Jobs = struct {
             starts: *const [len]u32,
             steps: *const [len]u32,
             values: *[len][n]u8,
+            order: [len]u32,
             next: u32 = 0,
+
+            fn init(starts: *const [len]u32, steps: *const [len]u32, values: *[len][n]u8) Jobs {
+                return .{ .starts = starts, .steps = steps, .values = values, .order = longestFirst(steps) };
+            }
 
             /// The next job with work, or idle.
             fn take(jobs: *Jobs) u32 {
                 while (jobs.next < len) {
-                    const job = jobs.next;
+                    const job = jobs.order[jobs.next];
                     jobs.next += 1;
                     if (jobs.steps[job] > 0) return job;
                 }
                 return idle;
             }
         };
+
+        /// The job indices by step count, descending (a counting sort over the w step counts),
+        /// ties in index order.
+        fn longestFirst(steps: *const [len]u32) [len]u32 {
+            var counts: [w]u32 = @splat(0);
+            for (steps) |step| {
+                assert(step < w);
+                counts[step] += 1;
+            }
+            var offsets: [w]u32 = undefined;
+            var offset: u32 = 0;
+            for (0..w) |rank| {
+                const step = w - 1 - rank;
+                offsets[step] = offset;
+                offset += counts[step];
+            }
+            assert(offset == len);
+            var order: [len]u32 = undefined;
+            for (steps, 0..) |step, job| {
+                order[offsets[step]] = @intCast(job);
+                offsets[step] += 1;
+            }
+            for (order[1..], order[0 .. len - 1]) |later, earlier| assert(steps[later] <= steps[earlier]);
+            return order;
+        }
 
         const LaneMask = @Int(.unsigned, lanes);
 
@@ -183,7 +215,7 @@ pub fn Wots(comptime p: Params, comptime E: type) type {
             assert(address.type == .wots_hash);
             secrets(context, sk_seed, address, signature);
             const starts: [len]u32 = @splat(0);
-            var jobs: Jobs = .{ .starts = &starts, .steps = lengths, .values = signature };
+            var jobs: Jobs = .init(&starts, lengths, signature);
             runJobs(context, address, &jobs);
         }
 
@@ -195,7 +227,7 @@ pub fn Wots(comptime p: Params, comptime E: type) type {
                 assert(length < w);
                 step.* = w - 1 - length;
             }
-            var jobs: Jobs = .{ .starts = lengths, .steps = &steps, .values = values };
+            var jobs: Jobs = .init(lengths, &steps, values);
             runJobs(context, address, &jobs);
         }
     };

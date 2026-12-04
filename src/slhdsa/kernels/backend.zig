@@ -26,6 +26,8 @@ pub const Backend = enum {
 
 pub const lanes_avx2 = 8;
 pub const lanes_avx512 = 32;
+/// One 512-bit vector per word: WOTS+ chains of one key pair and FORS root recovery.
+pub const lanes_avx512_chains = 16;
 /// Interleaved SHA streams: each holds two state and four schedule vectors, so 8 streams
 /// fit the 32 vector registers of AVX-512 and Armv8 and 4 fit the 16 of SSE/AVX2.
 pub const streams_sha_wide = 8;

@@ -16,6 +16,14 @@ const unroll_branch_quota = 20_000;
 
 /// One ternary-logic instruction computes choose and majority when AVX-512VL is enabled.
 const ternary_logic_comptime = builtin.cpu.has(.x86, .avx512vl);
+const native_vector_bits: usize = if (builtin.cpu.arch != .x86_64)
+    0
+else if (builtin.cpu.has(.x86, .avx512f))
+    512
+else if (builtin.cpu.has(.x86, .avx2))
+    256
+else
+    128;
 
 /// The final block of a fixed-length message whose first prefix_bytes (whole blocks) are
 /// already absorbed into the midstate: data_bytes message bytes, then padding and length,
@@ -240,23 +248,50 @@ pub fn Lanes(comptime lane_count: usize) type {
                 const slot = round % block_words;
                 if (round >= block_words) window[slot] = scheduleNext(&window, slot);
                 const scheduled = window[slot] +% @as(Word, @splat(sha256.round_constants[round]));
-                const temp1 = scheduled +% h +% bigSigma1(e) +% choose(e, f, g);
                 const a_xor_b = a ^ b;
-                const temp2 = bigSigma0(a) +% majority(a, b, c, a_xor_b, b_xor_c);
+                const majority_value = majority(a, b, c, a_xor_b, b_xor_c);
                 b_xor_c = a_xor_b;
+                var e_next: Word = undefined;
+                var a_next: Word = undefined;
+                if (latency_bound) {
+                    // e' = (h + K + W + d + Ch) + Sigma1 and a' = ((e' - d) + Maj) + Sigma0: the
+                    // only additions after the Sigma functions are the last ones of each chain.
+                    const early = pinned((scheduled +% h) +% d);
+                    e_next = pinned(pinned(early +% choose(e, f, g)) +% bigSigma1(e));
+                    a_next = pinned(pinned(e_next -% d) +% majority_value) +% bigSigma0(a);
+                } else {
+                    const temp1 = scheduled +% h +% bigSigma1(e) +% choose(e, f, g);
+                    e_next = d +% temp1;
+                    a_next = temp1 +% (bigSigma0(a) +% majority_value);
+                }
                 h = g;
                 g = f;
                 f = e;
-                e = d +% temp1;
+                e = e_next;
                 d = c;
                 c = b;
                 b = a;
-                a = temp1 +% temp2;
+                a = a_next;
             }
             return .{
                 feedforward[0] +% a, feedforward[1] +% b, feedforward[2] +% c, feedforward[3] +% d,
                 feedforward[4] +% e, feedforward[5] +% f, feedforward[6] +% g, feedforward[7] +% h,
             };
+        }
+
+        /// One vector register per word: a single chain of rounds whose latency, not the
+        /// vector units, bounds the compression, so the additions are ordered to shorten it.
+        const latency_bound = builtin.cpu.arch == .x86_64 and lane_count >= 4 and
+            lane_count * word_bits <= native_vector_bits;
+
+        /// The value unchanged, as an opaque register so the compiler keeps the order of the
+        /// additions around it.
+        inline fn pinned(x: Word) Word {
+            comptime assert(latency_bound);
+            return asm (""
+                : [out] "=v" (-> Word),
+                : [in] "0" (x),
+            );
         }
 
         inline fn scheduleNext(window: *const BlockWords, comptime slot: usize) Word {

@@ -205,6 +205,15 @@ test "tree kernels on 32 transposed lanes equal the scalar trees" {
     try expectEngine(engine.Transposed(32), prng.random());
 }
 
+test "chain kernels on 16 transposed lanes equal the scalar chains" {
+    var prng = std.Random.DefaultPrng.init(test_seed + 5);
+    const E = engine.Transposed(16);
+    inline for (sha2_sets) |p| {
+        try expectWots(p, E, prng.random());
+        if (p.category == 1) try expectForsRoots(p, E, prng.random());
+    }
+}
+
 test "tree kernels on SHA-NI streams equal the scalar trees" {
     if (!(sha256.x86.compiles and sha256.x86.detect())) return error.SkipZigTest;
     var prng = std.Random.DefaultPrng.init(test_seed + 2);

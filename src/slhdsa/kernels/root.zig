@@ -25,6 +25,17 @@ pub fn EngineOf(comptime selected: backend.Backend) type {
     };
 }
 
+/// The engine of the WOTS+ chains of one key pair and of FORS root recovery: len chains
+/// or k trees of a few dozen dependent steps, where the critical path is the longest chain
+/// and the work is short. AVX-512 runs them on one vector of lanes per word, which halves the
+/// time of each step against the paired vectors of the tree engine.
+pub fn ChainEngineOf(comptime selected: backend.Backend) type {
+    return switch (selected) {
+        .avx512 => engine.Transposed(backend.lanes_avx512_chains),
+        else => EngineOf(selected),
+    };
+}
+
 /// Whether p's trees run on the kernels of the selected backend: SHA2 sets on the SHA-256
 /// backend, SHAKE sets on the multi-state Keccak backend.
 pub fn enabled(comptime p: Params) bool {
@@ -43,13 +54,13 @@ pub fn TreesOf(comptime p: Params) type {
 /// The WOTS+ kernels of p on the selected backend.
 pub fn WotsOf(comptime p: Params) type {
     if (p.family == .shake) return shake.WotsOf(p);
-    return wots.Wots(p, EngineOf(backend.selected));
+    return wots.Wots(p, ChainEngineOf(backend.selected));
 }
 
 /// The FORS root recovery kernel of p on the selected backend.
 pub fn ForsOf(comptime p: Params) type {
     if (p.family == .shake) return shake.ForsOf(p);
-    return fors.Fors(p, EngineOf(backend.selected));
+    return fors.Fors(p, ChainEngineOf(backend.selected));
 }
 
 test {

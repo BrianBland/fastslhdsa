@@ -35,6 +35,7 @@ pub fn build(b: *std.Build) void {
     addBench(b, bench_library, target, optimize);
     addSetsBench(b, bench_library, target, optimize);
     addParallelBench(b, bench_library, target, optimize);
+    addOpsBench(b, bench_library, target, optimize);
     addSimulation(b, target, test_step, test_options, sha256_options);
     addSha256Bench(b, target, optimize, module);
     addFfi(b, target);
@@ -141,6 +142,7 @@ fn addSha256Bench(
             .imports = &.{.{ .name = "fastslhdsa", .module = module }},
         }),
     });
+    b.getInstallStep().dependOn(&b.addInstallArtifact(bench_sha256, .{}).step);
     const run_bench_sha256 = b.addRunArtifact(bench_sha256);
     const bench_sha256_step = b.step("bench-sha256", "Benchmark SHA-256 backends (use -Doptimize=ReleaseFast)");
     bench_sha256_step.dependOn(&run_bench_sha256.step);
@@ -294,6 +296,23 @@ fn addParallelBench(b: *std.Build, library: *std.Build.Module, target: std.Build
     const run = b.addRunArtifact(executable);
     run.addPassthruArgs();
     const step = b.step("bench-parallel", "Benchmark multi-thread and cached SLH-DSA-SHA2-128s signing (use -Doptimize=ReleaseFast)");
+    step.dependOn(&run.step);
+}
+
+/// zig build bench-ops -Doptimize=ReleaseFast [-- --runs N --raw --only OP]: one-thread
+/// SLH-DSA-SHA2-128s operations with user-mode cycle and instruction counts.
+fn addOpsBench(b: *std.Build, library: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) void {
+    const module = b.createModule(.{
+        .root_source_file = b.path("bench/ops.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "fastslhdsa", .module = library }},
+    });
+    const executable = b.addExecutable(.{ .name = "bench-ops", .root_module = module });
+    b.getInstallStep().dependOn(&b.addInstallArtifact(executable, .{}).step);
+    const run = b.addRunArtifact(executable);
+    run.addPassthruArgs();
+    const step = b.step("bench-ops", "Benchmark one-thread SLH-DSA-SHA2-128s operations with cycle and instruction counts (use -Doptimize=ReleaseFast)");
     step.dependOn(&run.step);
 }
 
