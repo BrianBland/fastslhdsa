@@ -71,3 +71,21 @@ dotnet add reference fastslhdsa/bindings/dotnet/src/FastSlhDsa/FastSlhDsa.csproj
 
 The first build compiles the library with Zig (`zig` on `PATH` or `ZIG`). See
 [bindings/dotnet](bindings/dotnet/README.md).
+
+## Java and Kotlin
+
+```kotlin
+// settings.gradle.kts
+sourceControl {
+    gitRepository(uri("https://github.com/gakonst/fastslhdsa.git")) {
+        producesModule("io.github.gakonst:fastslhdsa")
+        rootDir = "bindings/java"
+    }
+}
+// build.gradle.kts
+dependencies { implementation("io.github.gakonst:fastslhdsa") { version { branch = "master" } } }
+```
+
+One Java 11+ jar over JNI; the build compiles the library with Zig (`zig` on
+`PATH` or `ZIG`). Maven users run `./gradlew publishToMavenLocal` in a clone.
+See [bindings/java](bindings/java/README.md).
