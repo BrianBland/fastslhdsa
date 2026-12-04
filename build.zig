@@ -366,10 +366,12 @@ fn ffiEntryModule(b: *std.Build, target: std.Build.ResolvedTarget, config: FfiCo
     const ffi_options = b.addOptions();
     ffi_options.addOption([]const []const u8, "variants", names[0..count]);
     ffi_options.addOption(bool, "dispatch", dispatch and config.forced_variant == null);
+    const strip = config.optimize == .fast or config.optimize == .small;
     const entry = b.createModule(.{
         .root_source_file = b.path("src/ffi/root.zig"),
         .target = target,
         .optimize = config.optimize,
+        .strip = strip,
         .pic = true,
         .link_libc = if (arch.isWasm()) null else true,
         .single_threaded = if (arch.isWasm()) true else null,
@@ -394,6 +396,7 @@ fn ffiEntryModule(b: *std.Build, target: std.Build.ResolvedTarget, config: FfiCo
             .root_source_file = b.path("src/ffi/core.zig"),
             .target = variant_target,
             .optimize = config.optimize,
+            .strip = strip,
             .pic = true,
             .link_libc = if (arch.isWasm()) null else true,
             .single_threaded = if (arch.isWasm()) true else null,
@@ -505,8 +508,10 @@ fn addFfiTests(b: *std.Build, target: std.Build.ResolvedTarget, artifacts: FfiAr
     katgen.addDirectoryArg(b.path("vectors/acvp"));
     const kat_file = katgen.addOutputFileArg("ffi-kat.txt");
 
-    const unit_tests = b.addTest(.{ .name = "ffi-unit", .root_module = ffiEntryModule(b, target, .{ .optimize = .safe, .forced_variant = null }) });
-    test_step.dependOn(&b.addRunArtifact(unit_tests).step);
+    if (!target.result.cpu.arch.isWasm()) {
+        const unit_tests = b.addTest(.{ .name = "ffi-unit", .root_module = ffiEntryModule(b, target, .{ .optimize = .safe, .forced_variant = null }) });
+        test_step.dependOn(&b.addRunArtifact(unit_tests).step);
+    }
 
     for ([_][]const u8{ "c99", "c++17" }) |standard| {
         const is_cpp = std.mem.eql(u8, standard, "c++17");

@@ -178,7 +178,7 @@ static void kat_sigver(int32_t param, char **fields) {
 
 /* One signer per key of the SHA2-128s siggen cases: the handle path must
  * give the same deterministic signatures as the one-shot path. */
-static uint8_t kat_signer_memory[FASTSLHDSA_SHA2_128S_SIGNER_BYTES_2];
+static uint8_t kat_signer_memory[FASTSLHDSA_SHA2_128S_SIGNER_BYTES_1];
 static uint8_t kat_signer_key[FASTSLHDSA_SECRET_KEY_BYTES_MAX];
 
 static void *kat_signer_for(int32_t param, char **fields) {
@@ -191,7 +191,7 @@ static void *kat_signer_for(int32_t param, char **fields) {
     }
     memcpy(kat_signer_key, sk, (size_t)sk_len);
     CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_signer_init(kat_signer_memory, sizeof(kat_signer_memory), param, sk, (size_t)sk_len,
-                                                       2, 2));
+                                                       2, 1));
     return kat_signer_memory;
 }
 

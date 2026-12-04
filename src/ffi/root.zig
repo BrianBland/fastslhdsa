@@ -241,6 +241,19 @@ export fn fastslhdsa_zeroize(pointer: ?*anyopaque, length: usize) callconv(.c) v
     zero(bytes[0..length]);
 }
 
+/// wasm32 only: the first byte of linear memory the module never uses. A
+/// JavaScript wrapper places every buffer from here up (docs/ABI.md).
+fn wasmHeapBase() callconv(.c) usize {
+    return @intFromPtr(&__heap_base);
+}
+
+/// Set by the wasm linker past the data and the stack.
+extern var __heap_base: u8;
+
+comptime {
+    if (builtin.cpu.arch.isWasm()) @export(&wasmHeapBase, .{ .name = "fastslhdsa_wasm_heap_base" });
+}
+
 // ---------------------------------------------------------------- keys
 
 export fn fastslhdsa_keygen(param: i32, pk_out: ?[*]u8, pk_len: usize, sk_out: ?[*]u8, sk_len: usize) callconv(.c) i32 {
