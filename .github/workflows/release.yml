@@ -172,9 +172,34 @@ jobs:
           path: package
           if-no-files-found: error
 
+  package-dotnet:
+    name: package dotnet
+    needs: [verify, build-and-test]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "8.0.x"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: nupkg and snupkg with every platform, restored from a local feed and tested
+        run: .github/scripts/bindings/dotnet.sh package dist package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-dotnet
+          path: package
+          if-no-files-found: error
+
   assets:
     name: release assets
-    needs: [verify, build-and-test, solidity, formal, package-python, package-node, package-rust, package-ruby]
+    needs: [verify, build-and-test, solidity, formal, package-python, package-node, package-rust, package-ruby, package-dotnet]
     runs-on: ubuntu-24.04
     permissions:
       contents: read

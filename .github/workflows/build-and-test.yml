@@ -217,3 +217,31 @@ jobs:
         env:
           FASTSLHDSA_GIT_URL: ${{ github.server_url }}/${{ github.repository }}
           FASTSLHDSA_GIT_REV: ${{ github.sha }}
+
+  dotnet:
+    name: dotnet on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.runners) }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Zig (pinned sha256)
+        run: .github/scripts/install-zig.sh
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "8.0.x"
+      - name: clone, project reference (builds with Zig); tests and KATs
+        run: .github/scripts/bindings/dotnet.sh test
+        env:
+          FASTSLHDSA_GIT_URL: ${{ github.server_url }}/${{ github.repository }}
+          FASTSLHDSA_GIT_REV: ${{ github.sha }}

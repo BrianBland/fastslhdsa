@@ -24,11 +24,19 @@ optional accelerator whose sha256 is checked against `SHA256SUMS`.
 | --- | --- |
 | Zig | `zig fetch --save git+https://github.com/gakonst/fastslhdsa#v0.1.0`, then `b.dependency("fastslhdsa", .{}).module("fastslhdsa")` |
 | C / C++ | download `fastslhdsa-0.1.0-<target>.tar.gz` (`.zip` on Windows) from the [release](https://github.com/gakonst/fastslhdsa/releases/tag/v0.1.0), or build: `git clone --branch v0.1.0 https://github.com/gakonst/fastslhdsa && cd fastslhdsa && zig build lib` |
-<!-- install-matrix: one row per binding; .github/scripts/bindings/<lang>.sh tests exactly this line -->
+| Python | `pip install "fastslhdsa @ git+https://github.com/gakonst/fastslhdsa@v0.1.0#subdirectory=bindings/python"` (pip fetches the `ziglang` build dependency) |
+| Node.js | `git clone --depth 1 --branch v0.1.0 https://github.com/gakonst/fastslhdsa && cd fastslhdsa/bindings/node && npm install && npm pack`, then `npm install <path>/fastslhdsa-0.1.0.tgz`; prebuilt for every platform: `npm install https://github.com/gakonst/fastslhdsa/releases/download/v0.1.0/fastslhdsa-0.1.0.tgz` |
+| Rust | `fastslhdsa = { git = "https://github.com/gakonst/fastslhdsa", tag = "v0.1.0" }` in Cargo.toml |
+| Go | `go get github.com/gakonst/fastslhdsa/bindings/go@v0.1.0` (cgo and a C compiler; the tag `bindings/go/v0.1.0` carries prebuilt static libraries, so no Zig) |
+| Ruby | `gem "fastslhdsa", git: "https://github.com/gakonst/fastslhdsa", tag: "v0.1.0", glob: "bindings/ruby/*.gemspec"` in the Gemfile |
+| .NET | `git clone --branch v0.1.0 https://github.com/gakonst/fastslhdsa && dotnet add reference fastslhdsa/bindings/dotnet/src/FastSlhDsa/FastSlhDsa.csproj`; prebuilt for every platform: download `FastSlhDsa.0.1.0.nupkg` from the release and `dotnet add package FastSlhDsa --version 0.1.0 --source <its directory>` |
 
-The release workflow and `bindings.yml` install each binding with exactly
-the line above (pointing at the commit under test) in a clean environment on
-Linux, macOS and Windows, x86_64 and arm64, and run its tests and KATs.
+The release workflow and `bindings.yml` install each binding with the line
+above, pointing at the commit under test, in a clean environment on Linux,
+macOS and Windows, x86_64 and arm64, and run its tests and KATs against what
+got installed (`.github/scripts/bindings/<language>.sh`). Two go through a
+local clone at that commit: Node's script clones a branch, and Go needs the
+release tag commit that carries the libraries.
 
 ## What CI runs
 
@@ -40,7 +48,8 @@ every commit.
 | --- | --- | --- |
 | `.github/workflows/build-and-test.yml` | called by the two below | `native`: Zig (pinned sha256 and minisign signature), `scripts/set-version --check`, `zig fmt --check`, unit tests and KATs in ReleaseSafe and ReleaseFast, C ABI tests (static, shared, wasm32 under Node), `zig build dist` uploaded as the `dist` artifact. `platforms`: unit tests, KATs and C ABI tests on ubuntu-24.04, ubuntu-24.04-arm, macos-15 (arm64), macos-15-intel, windows-2025 and windows-11-arm. One job per binding on the same runners: install from git, run the binding's tests and KATs. |
 | `.github/workflows/bindings.yml` | push to master touching `bindings/`, `src/`, `include/`, `build.zig`, `build.zig.zon`, `Package.swift`, `scripts/set-version` or `.github/`; manual run | build-and-test.yml; publishes nothing |
-| `.github/workflows/release.yml` | push of a tag `v*`; manual run (`dry_run` defaults to true) | `verify` (tag equals `v` + build.zig.zon version, every manifest agrees, the commit is on master), build-and-test.yml, `assets`, then (not on a dry run) `github-release` |
+| `.github/workflows/solidity.yml`, `formal.yml` | push to master touching `solidity/` or `formal/` (or `vectors/acvp/`); manual run; called by release.yml | `solidity/check` with Foundry v1.10.1 (bundles Solar 0.3.1) from a sha256-pinned tarball; `formal/check` with elan v4.5.0 from a sha256-pinned tarball and the toolchain of `formal/lean-toolchain` |
+| `.github/workflows/release.yml` | push of a tag `v*`; manual run (`dry_run` defaults to true) | `verify` (tag equals `v` + build.zig.zon version, every manifest agrees, the commit is on master), build-and-test.yml, solidity.yml, formal.yml, one `package-<language>` job per binding (built from the tested dist, tested again as installed), `assets`, then (not on a dry run) `github-release` and `go-module-tag` |
 
 Supply chain: every action is pinned to a full commit SHA with its version in
 a comment; every workflow starts from `permissions: {}` and each job asks
