@@ -22,7 +22,9 @@ const zig = findZig();
 const prefix = path.join(packageDir, 'build', 'zig-out');
 const steps = targets.map((target) => 'dist-' + target).concat(wasm ? ['dist-' + WASM_TARGET] : []);
 console.log('fastslhdsa: zig build ' + steps.join(' ') + ' (takes a few minutes)');
-run(zig, ['build', ...steps, '--prefix', prefix], { cwd: repoDir });
+// FASTSLHDSA_ZIG_JOBS=<n> limits the build to n parallel jobs (zig build -j<n>).
+const jobs = process.env.FASTSLHDSA_ZIG_JOBS === undefined ? [] : ['-j' + process.env.FASTSLHDSA_ZIG_JOBS];
+run(zig, ['build', ...jobs, ...steps, '--prefix', prefix], { cwd: repoDir });
 const dist = path.join(prefix, 'dist');
 for (const target of targets) compileAddon(zig, dist, target, path.join(packageDir, 'prebuilds'));
 if (wasm) copyWasm(dist);

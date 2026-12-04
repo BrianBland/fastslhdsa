@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>fastslhdsa browser check</title>
+<pre id="out">running</pre>
+<script type="module">
+// Serve bindings/node over HTTP and open test/browser.html: the wasm entry
+// signs and verifies in the page and prints PASS or FAIL.
+const out = document.getElementById('out');
+try {
+  const api = await import('../lib/wasm.mjs');
+  const message = new TextEncoder().encode('browser');
+  const { publicKey, secretKey } = api.keygen();
+  const signature = api.sign(secretKey, message, { context: new Uint8Array([1]) });
+  const ok = api.verify(publicKey, message, signature, { context: new Uint8Array([1]) }) &&
+    !api.verify(publicKey, new Uint8Array(1), signature, { context: new Uint8Array([1]) });
+  const signer = new api.Signer(secretKey, { cacheLayers: 0 });
+  const viaSigner = api.verify(publicKey, message, signer.sign(message));
+  signer.close();
+  out.textContent = (ok && viaSigner ? 'PASS' : 'FAIL') + ' backend=' + api.info.backend + ' version=' + api.info.version + ' ' + String(secretKey);
+} catch (error) {
+  out.textContent = 'FAIL ' + error;
+}
+</script>
