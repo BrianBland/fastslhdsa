@@ -95,6 +95,47 @@ pub fn Xmss(comptime p: Params) type {
             merkle.TreeHash(p, height, .xmss_node).compute(context, &source, subtree_index, target orelse 0, &node_address, auth_out, root);
         }
 
+        /// Nodes of a whole XMSS tree, level-major: node i at height j is at
+        /// 2 * leaf_count - (2 * leaf_count >> j) + i, the root last.
+        pub const tree_node_count = 2 * leaf_count - 1;
+        pub const TreeNodes = [tree_node_count][n]u8;
+
+        pub fn treeNodeOffset(height: u32, index: u32) u32 {
+            assert(height <= p.hp);
+            assert(index < leaf_count >> @intCast(height));
+            return 2 * leaf_count - ((2 * leaf_count) >> @intCast(height)) + index;
+        }
+
+        /// Every node of the tree at tree_address (layer and tree set), for key caches.
+        pub fn treeNodes(context: *const Hash, sk_seed: *const [n]u8, tree_address: *const Address, nodes: *TreeNodes) void {
+            if (uses_kernels) {
+                const kernel_context = Kernels.Context.init(context, sk_seed);
+                Kernels.treeNodes(p.hp, &kernel_context, tree_address, nodes);
+            } else {
+                treeNodesReference(context, sk_seed, tree_address, nodes);
+            }
+        }
+
+        /// treeNodes on the scalar path: WOTS+ public keys, then H level by level.
+        pub fn treeNodesReference(context: *const Hash, sk_seed: *const [n]u8, tree_address: *const Address, nodes: *TreeNodes) void {
+            const source: LeafSource = .{ .context = context, .sk_seed = sk_seed, .tree_address = tree_address.* };
+            source.leaves(0, nodes[0..leaf_count]);
+            var node_address = tree_address.*;
+            node_address.setTypeAndClear(.tree);
+            for (1..p.hp + 1) |height_index| {
+                const height: u32 = @intCast(height_index);
+                node_address.setTreeHeight(height);
+                const below = treeNodeOffset(height - 1, 0);
+                const level = treeNodeOffset(height, 0);
+                for (0..leaf_count >> @intCast(height)) |index| {
+                    node_address.setTreeIndex(@intCast(index));
+                    const out = &nodes[level + index];
+                    context.h(&node_address, &nodes[below + 2 * index], &nodes[below + 2 * index + 1], out);
+                    fault.inject(.xmss_node, out);
+                }
+            }
+        }
+
         /// xmss_sign (algorithm 10); also returns the tree root it computed. The kernels read
         /// the WOTS+ signature off the signed leaf's chains while building the tree.
         pub fn sign(context: *const Hash, message: *const [n]u8, sk_seed: *const [n]u8, leaf_index: u32, tree_address: *const Address, signature: *Signature, root: *[n]u8) void {

@@ -157,6 +157,24 @@ fn expectForsRoots(comptime p: params.Params, comptime E: type, random: std.Rand
     try testing.expectEqualSlices(u8, &expected, &actual);
 }
 
+fn expectTreeNodes(comptime p: params.Params, comptime E: type, random: std.Random) !void {
+    const K = tree.Trees(p, E);
+    const X = xmss.Xmss(p);
+    const setup = Setup(p).init(random);
+    const address = treeAddress(p, random);
+    var expected: X.TreeNodes = undefined;
+    X.treeNodesReference(&setup.context, &setup.sk_seed, &address, &expected);
+    var nodes: X.TreeNodes = undefined;
+    const kernel_context = K.Context.init(&setup.context, &setup.sk_seed);
+    K.treeNodes(p.hp, &kernel_context, &address, &nodes);
+    try testing.expectEqualSlices(u8, std.mem.asBytes(&expected), std.mem.asBytes(&nodes));
+    var auth: X.Tree.AuthPath = undefined;
+    var root: [p.n]u8 = undefined;
+    X.subtreeReference(p.hp, &setup.context, &setup.sk_seed, &address, 0, 0, &auth, &root);
+    try testing.expectEqualSlices(u8, &root, &nodes[X.tree_node_count - 1]);
+    try testing.expectEqualSlices(u8, &auth[0], &nodes[X.treeNodeOffset(0, 1)]);
+}
+
 /// Small subtrees for every set, the whole tree for the fast sets and for SHA2-128s.
 fn expectEngine(comptime E: type, random: std.Random) !void {
     inline for (sha2_sets) |p| {
@@ -167,11 +185,13 @@ fn expectEngine(comptime E: type, random: std.Random) !void {
         if (p.category == 1) try expectForsRoots(p, E, random);
         try expectForsSubtree(p, E, p.a, random);
         if (p.hp <= 4) {
+            try expectTreeNodes(p, E, random);
             try expectXmssSubtree(p, E, p.hp, random);
             try expectXmssSign(p, E, random);
         }
     }
     try expectXmssSign(params.sha2_128s, E, random);
+    try expectTreeNodes(params.sha2_128s, E, random);
     try expectXmssSubtree(params.sha2_128s, E, 6, random);
 }
 

@@ -244,9 +244,12 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
             tree_offset: u32,
             target: ?u32,
             auth: [][n]u8,
+            nodes_out: ?[][n]u8,
             root: *[n]u8,
         ) void {
             assert(std.math.isPowerOfTwo(count));
+            if (nodes_out) |out| assert(out.len == 2 * count - 1);
+            var out_offset: usize = 0;
             assert(base_height + std.math.log2_int(u32, count) == top_height);
             assert(nodes.len == @max(1, count / lanes));
             var cache: PrefixCache = .{ .prefix = undefined };
@@ -259,6 +262,10 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
                 if (target) |leaf| {
                     const sibling = (leaf >> @intCast(height - base_height)) ^ 1;
                     T.laneBytes(&nodes[sibling / lanes], sibling % lanes, &auth[height - base_height]);
+                }
+                if (nodes_out) |out| {
+                    storeLevel(nodes, level_count, out[out_offset..][0..level_count]);
+                    out_offset += level_count;
                 }
                 const parent_count = level_count / 2;
                 const valid = @min(lanes, parent_count);
@@ -274,6 +281,15 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
             }
             assert(height == top_height);
             T.laneBytes(&nodes[0], 0, root);
+            if (nodes_out) |out| {
+                assert(out_offset == out.len - 1);
+                out[out_offset] = root.*;
+            }
+        }
+
+        fn storeLevel(nodes: []const Value, count: u32, out: [][n]u8) void {
+            assert(out.len == count);
+            for (out, 0..) |*node, index| T.laneBytes(&nodes[index / lanes], index % lanes, node);
         }
 
         fn leafChunk(
@@ -308,6 +324,32 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
         ) void {
             if (target) |leaf| assert(leaf < @as(u32, 1) << height);
             if (height > subtree_height_max) return subtreeSplit(kind, height, context, address, tree_offset, target, auth, capture, root);
+            subtreeLevels(kind, height, context, address, tree_offset, target, auth, capture, null, root);
+        }
+
+        /// Every node of the XMSS tree at tree_address, level-major: the leaves, then each
+        /// height in turn, the root last.
+        pub fn treeNodes(comptime height: u32, context: *const Context, tree_address: *const Address, nodes: *[2 * (1 << height) - 1][n]u8) void {
+            comptime assert(height <= subtree_height_max);
+            var auth: [height][n]u8 = undefined;
+            var root: [n]u8 = undefined;
+            subtreeLevels(.xmss, height, context, tree_address, 0, null, &auth, null, nodes, &root);
+            assert(std.mem.eql(u8, &root, &nodes[nodes.len - 1]));
+        }
+
+        fn subtreeLevels(
+            comptime kind: Kind,
+            comptime height: u32,
+            context: *const Context,
+            address: *const Address,
+            tree_offset: u32,
+            target: ?u32,
+            auth: *[height][n]u8,
+            capture: ?Capture,
+            nodes_out: ?[][n]u8,
+            root: *[n]u8,
+        ) void {
+            comptime assert(height <= subtree_height_max);
             const leaf_count: u32 = 1 << height;
             var nodes: [chunksFor(leaf_count)]Value = undefined;
             var caches: [2]PrefixCache = @splat(.{ .prefix = undefined });
@@ -322,7 +364,7 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
             var node_address = address.*;
             if (kind == .xmss) node_address.setTypeAndClear(.tree);
             const point: fault.Point = if (kind == .xmss) .xmss_node else .fors_node;
-            reduce(point, context, &node_address, &nodes, leaf_count, 0, height, tree_offset, target, auth, root);
+            reduce(point, context, &node_address, &nodes, leaf_count, 0, height, tree_offset, target, auth, nodes_out, root);
         }
 
         fn subtreeSplit(
@@ -352,7 +394,7 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
             if (kind == .xmss) node_address.setTypeAndClear(.tree);
             const point: fault.Point = if (kind == .xmss) .xmss_node else .fors_node;
             const upper_target: ?u32 = if (target) |leaf| leaf >> low else null;
-            reduce(point, context, &node_address, &roots, part_count, low, height, tree_offset, upper_target, auth[low..], root);
+            reduce(point, context, &node_address, &roots, part_count, low, height, tree_offset, upper_target, auth[low..], null, root);
         }
     };
 }
