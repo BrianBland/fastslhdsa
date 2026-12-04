@@ -3,10 +3,11 @@
 sigVer case of the ACVP vectors for the SHA-2 parameter sets, so the Solidity
 tests can check HashSLH-DSA with pre-hash functions the EVM cannot compute
 cheaply (SHA-224, SHA-512/t, SHA-3, SHAKE). Usage: script/acvp_digests.py
-from the solidity/ directory."""
+[--check]; --check fails when the checked-in file differs."""
 import hashlib
 import json
 import pathlib
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 VECTORS = ROOT.parent / "vectors" / "acvp" / "sigVer"
@@ -43,8 +44,13 @@ def main():
                 digest = function(bytes.fromhex(test["message"]))
                 cases[f"t{test['tcId']}"] = {"preHash": identifier, "digest": digest.hex()}
         out[name.replace("-", "_")] = cases
+    text = json.dumps(out, indent=1, sort_keys=True) + "\n"
+    if "--check" in sys.argv:
+        if not OUT.exists() or OUT.read_text() != text:
+            sys.exit(f"stale: {OUT.relative_to(ROOT)} (run script/acvp_digests.py)")
+        return
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
+    OUT.write_text(text)
 
 
 if __name__ == "__main__":

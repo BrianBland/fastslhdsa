@@ -115,7 +115,7 @@ contract PropertiesTest is Fixtures {
     /// At any gas limit a call either runs out of gas or returns the right
     /// answer: a precompile call that fails for lack of gas never turns into a
     /// result (see the SLHDSACore notes).
-    function test_gasLimitSweep() public {
+    function test_gasLimitSweep() public view {
         Case memory tampered = typical;
         tampered.signature = flipBit(typical.signature, 12345);
         uint256 needed = gasOfCall(typical);

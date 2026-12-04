@@ -97,9 +97,10 @@ def make_case(lib, name, index, prehash):
     param = SETS[name][0]
     entropy = stream(name, index)
     pk, sk = lib.keypair(param, entropy)
-    # Lengths cover the edges: empty message, empty and 255-byte contexts.
+    # Lengths cover the edges: empty message, empty and 255-byte contexts, and
+    # a 32-byte message with an empty context (the ERC-7913 entry point).
     message_bytes = [0, 1, 32, 200][index % 4] if index < 8 else entropy[0] % 160
-    context_bytes = [0, CONTEXT_BYTES_MAX, 1, 32][index % 4] if index < 8 else entropy[1]
+    context_bytes = [0, CONTEXT_BYTES_MAX, 0, 32][index % 4] if index < 8 else entropy[1]
     message = stream(name + "/message", index)[:message_bytes] * (1 + message_bytes // 96)
     message = message[:message_bytes]
     context = (stream(name + "/context", index) * 3)[:context_bytes]

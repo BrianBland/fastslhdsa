@@ -76,7 +76,7 @@ library SLHDSAReference {
         bytes memory message,
         bytes memory context,
         bytes memory signature
-    ) internal view returns (bool) {
+    ) internal pure returns (bool) {
         if (context.length > CONTEXT_BYTES_MAX) return false;
         bytes memory mPrime = abi.encodePacked(DOMAIN_PURE, uint8(context.length), context, message);
         return verifyInternal(set, publicKey, mPrime, signature);
@@ -90,7 +90,7 @@ library SLHDSAReference {
         bytes memory digest,
         bytes memory context,
         bytes memory signature
-    ) internal view returns (bool) {
+    ) internal pure returns (bool) {
         if (context.length > CONTEXT_BYTES_MAX) return false;
         uint256 digestBytes = PreHash.digestBytes(preHash);
         if (digestBytes == 0) return false;
@@ -103,7 +103,7 @@ library SLHDSAReference {
     /// Algorithm 20, slh_verify_internal.
     function verifyInternal(ParameterSet set, bytes memory publicKey, bytes memory mPrime, bytes memory signature)
         internal
-        view
+        pure
         returns (bool)
     {
         Params memory p = parameters(set);
@@ -151,7 +151,7 @@ library SLHDSAReference {
     /// Algorithm 17, fors_pkFromSig.
     function forsPkFromSig(Params memory p, bytes memory sigFors, bytes memory md, bytes memory pkSeed, uint256 adrs)
         internal
-        view
+        pure
         returns (bytes memory)
     {
         uint256[] memory indices = base2b(md, p.a, p.k);
@@ -172,7 +172,7 @@ library SLHDSAReference {
         uint256 index,
         bytes memory pkSeed,
         uint256 adrs
-    ) internal view returns (bytes memory) {
+    ) internal pure returns (bytes memory) {
         adrs = setTreeHeight(adrs, 0);
         adrs = setTreeIndex(adrs, (i << p.a) + index);
         bytes memory sk = slice(sigFors, i * (p.a + 1) * p.n, p.n);
@@ -190,7 +190,7 @@ library SLHDSAReference {
         uint256 height,
         bytes memory pkSeed,
         uint256 adrs
-    ) internal view returns (bytes memory) {
+    ) internal pure returns (bytes memory) {
         for (uint256 j = 0; j < height; j++) {
             bytes memory sibling = slice(auth, j * p.n, p.n);
             adrs = setTreeHeight(adrs, j + 1);
@@ -214,7 +214,7 @@ library SLHDSAReference {
         uint256 idxTree,
         uint256 idxLeaf,
         bytes memory pkRoot
-    ) internal view returns (bool) {
+    ) internal pure returns (bool) {
         uint256 xmssBytes = (p.hPrime + len(p)) * p.n;
         uint256 adrs = setTreeAddress(0, idxTree);
         bytes memory node = xmssPkFromSig(p, idxLeaf, slice(sigHt, 0, xmssBytes), message, pkSeed, adrs);
@@ -236,7 +236,7 @@ library SLHDSAReference {
         bytes memory message,
         bytes memory pkSeed,
         uint256 adrs
-    ) internal view returns (bytes memory node) {
+    ) internal pure returns (bytes memory node) {
         adrs = setTypeAndClear(adrs, WOTS_HASH);
         adrs = setKeyPairAddress(adrs, idx);
         bytes memory sig = slice(sigXmss, 0, len(p) * p.n);
@@ -250,7 +250,7 @@ library SLHDSAReference {
     /// Algorithm 8, wots_pkFromSig.
     function wotsPkFromSig(Params memory p, bytes memory sig, bytes memory message, bytes memory pkSeed, uint256 adrs)
         internal
-        view
+        pure
         returns (bytes memory)
     {
         uint256[] memory digits = wotsDigits(p, message);
@@ -283,7 +283,7 @@ library SLHDSAReference {
     /// Algorithm 5, chain.
     function chain(Params memory p, bytes memory x, uint256 i, uint256 s, bytes memory pkSeed, uint256 adrs)
         internal
-        view
+        pure
         returns (bytes memory tmp)
     {
         tmp = x;
@@ -315,7 +315,7 @@ library SLHDSAReference {
 
     function hashMessage(Params memory p, bytes memory r, bytes memory pkSeed, bytes memory pkRoot, bytes memory m)
         internal
-        view
+        pure
         returns (bytes memory)
     {
         if (p.n == N_SHA256_ONLY) {
@@ -328,7 +328,7 @@ library SLHDSAReference {
 
     function hashF(Params memory p, bytes memory pkSeed, uint256 adrs, bytes memory m1)
         internal
-        view
+        pure
         returns (bytes memory)
     {
         bytes memory input = bytes.concat(pkSeed, new bytes(SHA256_BLOCK_BYTES - p.n), compress(adrs), m1);
@@ -337,7 +337,7 @@ library SLHDSAReference {
 
     function hashH(Params memory p, bytes memory pkSeed, uint256 adrs, bytes memory m2)
         internal
-        view
+        pure
         returns (bytes memory)
     {
         return hashT(p, pkSeed, adrs, m2);
@@ -345,7 +345,7 @@ library SLHDSAReference {
 
     function hashT(Params memory p, bytes memory pkSeed, uint256 adrs, bytes memory ml)
         internal
-        view
+        pure
         returns (bytes memory)
     {
         if (p.n == N_SHA256_ONLY) {
@@ -356,7 +356,7 @@ library SLHDSAReference {
         return slice(Sha512Reference.hash(wideInput), 0, p.n);
     }
 
-    function mgf1Sha256(bytes memory seed, uint256 length) internal view returns (bytes memory out) {
+    function mgf1Sha256(bytes memory seed, uint256 length) internal pure returns (bytes memory out) {
         out = "";
         for (uint32 counter = 0; out.length < length; counter++) {
             out = bytes.concat(out, sha256(bytes.concat(seed, bytes4(counter))));

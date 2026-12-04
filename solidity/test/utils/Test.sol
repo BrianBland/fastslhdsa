@@ -18,6 +18,8 @@ interface Vm {
     function snapshotValue(string calldata group, string calldata name, uint256 value) external;
     function envOr(string calldata name, uint256 defaultValue) external view returns (uint256);
     function expectRevert(bytes4 selector) external;
+    function startBroadcast() external;
+    function stopBroadcast() external;
     function parseJsonBytes(string calldata json, string calldata key) external pure returns (bytes memory);
     function ffi(string[] calldata command) external returns (bytes memory);
     function envOr(string calldata name, bool defaultValue) external view returns (bool);

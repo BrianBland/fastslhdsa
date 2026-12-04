@@ -18,7 +18,7 @@ abstract contract AcvpRunner is Test {
         IHarness harness;
     }
 
-    function runSet(string memory name, IHarness harness) internal {
+    function runSet(string memory name, IHarness harness) internal view {
         Run memory run = Run({
             json: vm.readFile(string.concat("../vectors/acvp/sigVer/SLH-DSA-", name, ".json")),
             digests: vm.readFile("test/fixtures/acvp_prehash_digests.json"),

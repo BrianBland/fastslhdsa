@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Every check of the Solidity verifier, from any directory:
+#   solidity/check          generated files, formatting, solc build and the
+#                           whole test-suite, gas snapshots, Solar build and
+#                           the test-suite under Solar (without the slow
+#                           reference ACVP run, which the solc pass covers)
+#   solidity/check --quick  the same without the reference ACVP run and
+#                           without the Solar test-suite
+# Needs forge (Foundry 1.10.1, which bundles Solar 0.3.1) and python3 on PATH.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+quick=false
+[[ "${1:-}" == "--quick" ]] && quick=true
+
+step() { printf '\n== %s\n' "$*"; }
+
+step "generated files"
+python3 -I script/test_libraries.py --check
+python3 -I script/acvp_digests.py --check
+
+step "forge fmt --check"
+forge fmt --check
+
+step "solc: build"
+forge build --sizes
+
+step "solc: tests"
+if $quick; then
+    forge test --no-match-contract AcvpReferenceTest
+else
+    forge test
+fi
+
+step "gas snapshots"
+forge test --mc GasTest --gas-snapshot-check true > /dev/null
+forge snapshot --check --match-contract 'GasTest|VerifierTest|Sha512Test'
+
+step "solar: build"
+FOUNDRY_OUT=out-solar FOUNDRY_CACHE_PATH=cache-solar forge build --use solar --sizes
+
+if ! $quick; then
+    step "solar: tests"
+    FOUNDRY_OUT=out-solar FOUNDRY_CACHE_PATH=cache-solar FORGE_SNAPSHOT_EMIT=false \
+        forge test --use solar --no-match-contract AcvpReferenceTest
+fi
+
+step "ok"
