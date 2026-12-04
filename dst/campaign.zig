@@ -70,6 +70,28 @@ pub fn runSpecs(sim: *simulation.Simulation, stats: *faults.Stats, subject: anyt
     if (paths.edges) |path| try cwd.writeFile(io, .{ .sub_path = path, .data = known });
 }
 
+/// Parses and validates every spec line without running it; returns how
+/// many were invalid and prints their line numbers.
+pub fn checkSpecs(out: *std.Io.Writer, gpa: std.mem.Allocator, io: std.Io, specs_path: []const u8) !u64 {
+    const specs_text = try std.Io.Dir.cwd().readFileAlloc(io, specs_path, gpa, .limited(specs_bytes_max));
+    defer gpa.free(specs_text);
+    var arena_state = std.heap.ArenaAllocator.init(gpa);
+    defer arena_state.deinit();
+    var lines = std.mem.tokenizeScalar(u8, specs_text, '\n');
+    var index: u64 = 0;
+    var invalid: u64 = 0;
+    while (lines.next()) |line| : (index += 1) {
+        _ = arena_state.reset(.retain_capacity);
+        _ = spec_mod.parse(arena_state.allocator(), line) catch |err| {
+            invalid += 1;
+            try out.print("invalid spec {d}: {s}: {s}\n", .{ index, @errorName(err), line });
+            continue;
+        };
+    }
+    try out.print("checked {d} specs, {d} invalid\n", .{ index, invalid });
+    return invalid;
+}
+
 fn loadKnownEdges(gpa: std.mem.Allocator, io: std.Io, path: ?[]const u8) ![]u8 {
     const count = coverage.counters().len;
     const known = try gpa.alloc(u8, count);

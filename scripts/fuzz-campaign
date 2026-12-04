@@ -290,7 +290,9 @@ def clamp_context(spec):
         spec["context_bytes"] = 0
     spec["context_bytes"] = max(0, min(CONTEXT_MAX + 1, spec["context_bytes"]))
     if spec["context_bytes"] > CONTEXT_MAX:
+        # An oversized context checks only the ContextTooLong paths.
         spec["faults"] = []
+        spec.pop("scheduled", None)
 
 
 def mutate_spec(rng, config, description, base):
@@ -648,7 +650,8 @@ def run_slice(config, config_file, state):
             continue
         if report.get("invalid"):
             stats["invalid"] += 1
-            events.append({"kind": "objective", "detail": "generator produced an invalid spec", "spec": spec})
+            key = objective("invalid_spec", spec, "origin %s" % origin, binary, number)
+            events.append({"kind": "objective", "detail": "generator produced an invalid spec (%s, objective %s)" % (origin, key), "spec": spec})
             continue
         new_features = [label for label in report["features"] if label not in state["features"]]
         for label in report["features"]:
@@ -776,6 +779,28 @@ def upstream_change():
     return changed.splitlines()
 
 
+def check_generator(config, binary, count=2000):
+    """Generates fresh and mutated specs and has dst validate them without
+    running any: a generator change that emits invalid specs is caught
+    before it costs a slice. Returns the dst output when some are invalid."""
+    description = describe(binary)
+    rng = random.Random("check-generator")
+    entries = corpus_entries()
+    specs = []
+    for _ in range(count):
+        if entries and rng.random() < 0.5:
+            specs.append(mutate_spec(rng, config, description, rng.choice(entries)["spec"])[0])
+        else:
+            specs.append(fresh_spec(rng, config, description)[0])
+    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as handle:
+        handle.write("".join(json.dumps(spec, sort_keys=True) + "\n" for spec in specs))
+    try:
+        result = subprocess.run([binary, "--check-specs", handle.name], capture_output=True, text=True, check=False)
+    finally:
+        os.unlink(handle.name)
+    return None if result.returncode == 0 else result.stdout[-4000:]
+
+
 def command_run(arguments):
     config_file = os.path.abspath(arguments.config)
     with open(config_file) as handle:
@@ -789,6 +814,14 @@ def command_run(arguments):
     except FileExistsError:
         raise SystemExit("fuzz-campaign: %s exists; another campaign runs (remove it if not)" % lock)
     try:
+        backend = available_backends(config)[0]
+        _, binary = build(config, backend)
+        if binary is not None:
+            invalid = check_generator(config, binary)
+            if invalid:
+                log("EVENT objective generator emits invalid specs:\n%s" % invalid)
+                return 3
+            log("generator check: 2000 fresh and mutated specs valid")
         for _ in range(arguments.slices):
             state = load_state()
             result = run_slice(config, config_file, state)

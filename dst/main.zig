@@ -35,6 +35,7 @@ const usage =
     \\  --report FILE   one JSON report line per spec: violations, features, edges
     \\  --edges FILE    known code edges (one byte each), updated after the run
     \\       dst --describe   print the simulation's dimensions as JSON
+    \\       dst --check-specs FILE   validate spec lines without running them
     \\
 ;
 
@@ -59,6 +60,7 @@ const Options = struct {
     report: ?[]const u8 = null,
     edges: ?[]const u8 = null,
     describe: bool = false,
+    check_specs: ?[]const u8 = null,
     sets: bool = true,
 };
 
@@ -90,6 +92,8 @@ fn parseOptions(args: *std.process.Args.Iterator) UsageError!Options {
             options.edges = args.next() orelse return error.Usage;
         } else if (std.mem.eql(u8, arg, "--no-sets")) {
             options.sets = false;
+        } else if (std.mem.eql(u8, arg, "--check-specs")) {
+            options.check_specs = args.next() orelse return error.Usage;
         } else if (std.mem.eql(u8, arg, "--describe")) {
             options.describe = true;
         } else if (std.mem.eql(u8, arg, "--verbose")) {
@@ -105,7 +109,7 @@ fn parseOptions(args: *std.process.Args.Iterator) UsageError!Options {
             return error.Usage;
         }
     }
-    if (options.describe) return options;
+    if (options.describe or options.check_specs != null) return options;
     if ((options.specs == null) != (options.report == null)) return error.Usage;
     if (options.edges != null and options.specs == null) return error.Usage;
     if (options.specs != null) {
@@ -139,6 +143,10 @@ pub fn main(init: std.process.Init) !u8 {
     if (options.describe) {
         try campaign.describe(out);
         return 0;
+    }
+    if (options.check_specs) |path| {
+        const invalid = try campaign.checkSpecs(out, gpa, io, path);
+        return if (invalid == 0) 0 else 1;
     }
 
     var reference: ?*reference_mod.Reference = null;
