@@ -57,35 +57,72 @@ pub fn Wots(comptime p: Params, comptime E: type) type {
             remaining: Word = zero,
             value: Value = @splat(zero),
 
-            fn load(state: *Lanes, jobs: *Jobs, lane: usize) void {
-                const job = jobs.take();
-                state.job[lane] = job;
-                var chains: [lanes]u32 = state.chains;
-                var hash_index: [lanes]u32 = state.hash_index;
-                var remaining: [lanes]u32 = state.remaining;
-                if (job == idle) {
-                    remaining[lane] = 0;
-                } else {
-                    chains[lane] = job;
-                    hash_index[lane] = jobs.starts[job];
-                    remaining[lane] = jobs.steps[job];
-                    T.setLaneBytes(&state.value, lane, &jobs.values[job]);
+            /// The lane state as arrays, so a batch of lanes is read and written with one
+            /// vector round trip per word instead of one per lane.
+            const Columns = struct {
+                chains: [lanes]u32,
+                hash_index: [lanes]u32,
+                remaining: [lanes]u32,
+                value: [T.value_words][lanes]u32,
+
+                fn load(columns: *Columns, state: *Lanes, jobs: *Jobs, lane: usize) void {
+                    const job = jobs.take();
+                    state.job[lane] = job;
+                    if (job == idle) {
+                        columns.remaining[lane] = 0;
+                        return;
+                    }
+                    columns.chains[lane] = job;
+                    columns.hash_index[lane] = jobs.starts[job];
+                    columns.remaining[lane] = jobs.steps[job];
+                    inline for (0..T.value_words) |index| {
+                        columns.value[index][lane] = std.mem.readInt(u32, jobs.values[job][index * 4 ..][0..4], .big);
+                    }
                 }
-                state.chains = chains;
-                state.hash_index = hash_index;
-                state.remaining = remaining;
+
+                fn store(columns: *const Columns, lane: usize, out: *[n]u8) void {
+                    inline for (0..T.value_words) |index| {
+                        std.mem.writeInt(u32, out[index * 4 ..][0..4], columns.value[index][lane], .big);
+                    }
+                }
+            };
+
+            fn toColumns(state: *const Lanes) Columns {
+                var out: Columns = .{
+                    .chains = state.chains,
+                    .hash_index = state.hash_index,
+                    .remaining = state.remaining,
+                    .value = undefined,
+                };
+                inline for (0..T.value_words) |index| out.value[index] = state.value[index];
+                return out;
+            }
+
+            fn setColumns(state: *Lanes, from: *const Columns) void {
+                state.chains = from.chains;
+                state.hash_index = from.hash_index;
+                state.remaining = from.remaining;
+                inline for (0..T.value_words) |index| state.value[index] = from.value[index];
+            }
+
+            fn loadAll(state: *Lanes, jobs: *Jobs) void {
+                var all = state.toColumns();
+                for (0..lanes) |lane| all.load(state, jobs, lane);
+                state.setColumns(&all);
             }
 
             /// Stores the chain end of every lane in finished and hands it the next job.
             fn refill(state: *Lanes, jobs: *Jobs, finished: LaneMask) void {
+                var all = state.toColumns();
                 var pending = finished;
                 while (pending != 0) : (pending &= pending - 1) {
                     const lane: usize = @ctz(pending);
                     const job = state.job[lane];
                     assert(job != idle);
-                    T.laneBytes(&state.value, lane, &jobs.values[job]);
-                    state.load(jobs, lane);
+                    all.store(lane, &jobs.values[job]);
+                    all.load(state, jobs, lane);
                 }
+                state.setColumns(&all);
             }
         };
 
@@ -96,7 +133,7 @@ pub fn Wots(comptime p: Params, comptime E: type) type {
             const prefix_words = T.addressWords(uniform, key_pairs, zero, zero);
             const prefix = engine.RoundsPrefix.init(&context.midstate_sha256, &T.uniformWords(rounds, &prefix_words));
             var state: Lanes = .{};
-            for (0..lanes) |lane| state.load(jobs, lane);
+            state.loadAll(jobs);
             const one: Word = @splat(1);
             var iterations: u32 = 0;
             while (@reduce(.Or, state.remaining != zero)) : (iterations += 1) {
