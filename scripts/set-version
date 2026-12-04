@@ -63,6 +63,8 @@ BINDING_FIELDS = [
     ("bindings/rust/Cargo.toml", r'^fastslhdsa = \{ path = "fastslhdsa", version = "=(?P<v>[^"]+)", default-features = false \}$', full),
     ("bindings/node/package.json", r'^  "version": "(?P<v>[^"]+)",$', full),
     ("bindings/dotnet/Directory.Build.props", r"^    <Version>(?P<v>[^<]+)</Version>$", full),
+    ("bindings/java/gradle.properties", r"^version=(?P<v>[0-9A-Za-z.+-]+)$", full),
+    ("bindings/java/src/main/java/io/github/gakonst/fastslhdsa/FastSlhDsa.java", r'^    public static final String BINDING_VERSION = "(?P<v>[^"]+)";$', full),
 ]
 
 # File names that carry a package version. Every such file under bindings/ must be named
@@ -83,6 +85,7 @@ UNVERSIONED = {
     "bindings/dotnet/tests/FastSlhDsa.Tests/FastSlhDsa.Tests.csproj",
     "bindings/dotnet/examples/Quickstart/Quickstart.csproj",
     "bindings/dotnet/bench/FastSlhDsa.Bench/FastSlhDsa.Bench.csproj",
+    "bindings/java/build.gradle",  # reads the version from gradle.properties
 }
 SKIPPED_DIRECTORIES = {
     "node_modules", "target", "build", "dist", ".venv", "venv", "obj", "bin", ".gradle",

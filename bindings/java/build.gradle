@@ -1,0 +1,323 @@
+// fastslhdsa Java binding: one Java 11+ jar with the JNI library of every
+// platform it was built for embedded under io/github/gakonst/fastslhdsa/native/<target>/.
+//
+// Native libraries come from one of (PACKAGING.md has the details):
+//   default                      build for this host from the repository sources with Zig
+//   -Pfastslhdsa.targets=all     build every release target from source with Zig (cross-compiles)
+//   -Pfastslhdsa.targets=a,b     build the named targets ("host" names this host)
+//   -Pfastslhdsa.dist=<dir>      link the JNI glue against prebuilt <dir>/<target>/lib (still uses zig cc)
+//   -Pfastslhdsa.natives=<dir>   take prebuilt JNI libraries <dir>/<target>/<file>; no Zig at all
+// Zig: -Pfastslhdsa.zig=<path>, else the ZIG environment variable, else zig on PATH.
+
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'signing'
+}
+
+description = 'SLH-DSA (FIPS 205) signatures: Java binding of the fastslhdsa library'
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    withSourcesJar()
+    withJavadocJar()
+}
+
+dependencies {
+    compileOnly 'org.jspecify:jspecify:1.0.0'
+    testCompileOnly 'org.jspecify:jspecify:1.0.0'
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 11
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xlint:all,-options,-processing', '-Werror']
+}
+
+javadoc {
+    options.encoding = 'UTF-8'
+    options.addBooleanOption('Xdoclint:all,-missing', true)
+}
+
+// ------------------------------------------------------------ native libraries
+
+def repositoryRoot = file('../..')
+def nativeResources = layout.buildDirectory.dir('native-resources').get().asFile
+def resourcePrefix = 'io/github/gakonst/fastslhdsa/native'
+
+// Directory name (as in zig-out/dist) -> Zig target query.
+def zigTargets = [
+    'x86_64-linux-gnu'   : 'x86_64-linux-gnu.2.17',
+    'x86_64-linux-musl'  : 'x86_64-linux-musl',
+    'aarch64-linux-gnu'  : 'aarch64-linux-gnu.2.17',
+    'aarch64-linux-musl' : 'aarch64-linux-musl',
+    'x86_64-macos'       : 'x86_64-macos',
+    'aarch64-macos'      : 'aarch64-macos',
+    'x86_64-windows-gnu' : 'x86_64-windows-gnu',
+    'aarch64-windows-gnu': 'aarch64-windows-gnu',
+]
+
+def libraryFileName = { String target ->
+    target.endsWith('-macos') ? 'libfastslhdsa_jni.dylib' : (target.endsWith('-windows-gnu') ? 'fastslhdsa_jni.dll' : 'libfastslhdsa_jni.so')
+}
+
+// The host target, detected the same way as Platform.java does at run time.
+def hostTarget = { ->
+    String os = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+    String archName = System.getProperty('os.arch').toLowerCase(Locale.ROOT)
+    String arch = (archName in ['amd64', 'x86_64', 'x64']) ? 'x86_64' : ((archName in ['aarch64', 'arm64']) ? 'aarch64' : null)
+    if (arch == null) throw new GradleException("fastslhdsa: unsupported CPU architecture '${archName}' (supported: x86_64, aarch64)")
+    if (os.startsWith('linux')) {
+        def maps = new File('/proc/self/maps')
+        String mapped = maps.canRead() ? maps.getText('ISO-8859-1') : ''
+        boolean musl = mapped.contains('/ld-musl-') || mapped.contains('libc.musl-') || new File("/lib/ld-musl-${arch}.so.1").exists()
+        return "${arch}-linux-${musl ? 'musl' : 'gnu'}".toString()
+    }
+    if (os.startsWith('mac') || os.startsWith('darwin')) return "${arch}-macos".toString()
+    if (os.startsWith('windows')) return "${arch}-windows-gnu".toString()
+    throw new GradleException("fastslhdsa: unsupported operating system '${os}' (supported: Linux, macOS, Windows)")
+}
+
+def prebuiltNatives = findProperty('fastslhdsa.natives')
+def distDirectory = findProperty('fastslhdsa.dist')
+def requestedTargets = (findProperty('fastslhdsa.targets') ?: 'host').toString()
+def selectedTargets = requestedTargets == 'all' ? zigTargets.keySet().toList()
+    : requestedTargets.split(',').collect { it.trim() == 'host' ? hostTarget() : it.trim() }
+selectedTargets.each { target ->
+    if (!zigTargets.containsKey(target)) throw new GradleException("fastslhdsa: unknown target '${target}'; known: ${zigTargets.keySet().join(', ')}")
+}
+
+// Parallel jobs of zig build: -Pfastslhdsa.zigJobs=<n>, 2 by default.
+def zigJobs = (findProperty('fastslhdsa.zigJobs') ?: '2').toString()
+
+def zigExecutable = { ->
+    String configured = findProperty('fastslhdsa.zig') ?: System.getenv('ZIG')
+    return configured ?: 'zig'
+}
+
+// Fails with a clear message unless this is a checkout and a Zig of at least minimum_zig_version runs.
+def checkZig = { ->
+    if (!new File(repositoryRoot, 'build.zig').exists() || !new File(repositoryRoot, 'include/fastslhdsa.h').exists()) {
+        throw new GradleException("fastslhdsa: ${repositoryRoot} is not a fastslhdsa checkout; build bindings/java from inside the repository or pass -Pfastslhdsa.natives=<dir>")
+    }
+    def zon = new File(repositoryRoot, 'build.zig.zon').text
+    def minimum = (zon =~ /minimum_zig_version\s*=\s*"([^"]+)"/)[0][1]
+    String found
+    try {
+        def process = [zigExecutable(), 'version'].execute()
+        process.waitFor()
+        if (process.exitValue() != 0) throw new IOException("exit status ${process.exitValue()}")
+        found = process.inputStream.text.trim()
+    } catch (Exception error) {
+        throw new GradleException("fastslhdsa: building the native library needs Zig ${minimum} or newer (https://ziglang.org/download/). " +
+            "Put zig on PATH, set ZIG=/path/to/zig, or pass -Pfastslhdsa.zig=/path/to/zig. Running '${zigExecutable()} version' failed: ${error.message}")
+    }
+    def parts = { String version -> version.replaceAll(/[-+].*/, '').tokenize('.').collect { it as int } }
+    def have = parts(found)
+    def need = parts(minimum)
+    for (int index = 0; index < need.size(); index++) {
+        int part = index < have.size() ? have[index] : 0
+        if (part > need[index]) break
+        if (part < need[index]) throw new GradleException("fastslhdsa: Zig ${found} is older than the required ${minimum}")
+    }
+}
+
+def jniInclude = { ->
+    def include = new File(System.getProperty('java.home'), 'include')
+    if (!new File(include, 'jni.h').exists()) throw new GradleException("fastslhdsa: no jni.h under ${include}; run Gradle with a full JDK, not a JRE")
+    return include
+}
+
+// The static library of a target: libfastslhdsa.a, or the .lib Zig writes for Windows.
+def staticLibrary = { File directory, String target ->
+    def names = target.endsWith('-windows-gnu') ? ['fastslhdsa_static.lib', 'libfastslhdsa.a', 'fastslhdsa.lib'] : ['libfastslhdsa.a']
+    def found = names.collect { new File(directory, it) }.find { it.exists() }
+    if (found == null) throw new GradleException("fastslhdsa: no static library (${names.join(' or ')}) for ${target} in ${directory}")
+    return found
+}
+
+def libraryDirectoryOf = { String target ->
+    distDirectory != null ? new File(file(distDirectory), "${target}/lib") : layout.buildDirectory.dir("zig/${target}/lib").get().asFile
+}
+
+def nativeTasks = []
+if (prebuiltNatives != null) {
+    nativeTasks << tasks.register('copyPrebuiltNatives', Copy) {
+        doFirst {
+            if (!file(prebuiltNatives).isDirectory()) throw new GradleException("fastslhdsa: -Pfastslhdsa.natives=${prebuiltNatives} is not a directory")
+        }
+        from(file(prebuiltNatives))
+        include '*/libfastslhdsa_jni.so', '*/libfastslhdsa_jni.dylib', '*/fastslhdsa_jni.dll'
+        into new File(nativeResources, resourcePrefix)
+    }
+} else {
+    selectedTargets.each { String target ->
+        String query = zigTargets[target]
+        def prefix = layout.buildDirectory.dir("zig/${target}").get().asFile
+        def output = new File(nativeResources, "${resourcePrefix}/${target}/${libraryFileName(target)}")
+        def zigLib = tasks.register("zigLib-${target}", Exec) {
+            description = "Builds libfastslhdsa for ${target} from the repository sources"
+            onlyIf { distDirectory == null }
+            workingDir repositoryRoot
+            inputs.dir(new File(repositoryRoot, 'src'))
+            inputs.file(new File(repositoryRoot, 'build.zig'))
+            outputs.dir(prefix)
+            doFirst { checkZig() }
+            commandLine zigExecutable(), 'build', 'lib', "-j${zigJobs}", '-Doptimize=ReleaseFast', "-Dtarget=${query}", '--prefix', prefix.absolutePath
+        }
+        nativeTasks << tasks.register("jni-${target}", Exec) {
+            description = "Compiles the JNI library for ${target}"
+            dependsOn zigLib
+            def source = file('src/main/c/fastslhdsa_jni.c')
+            inputs.file(source)
+            inputs.dir(file('src/main/c/jni_md'))
+            outputs.file(output)
+            executable zigExecutable()
+            doFirst {
+                checkZig()
+                output.parentFile.mkdirs()
+                def arguments = ['cc', '-target', query, '-shared', '-O2', '-fPIC', '-std=c99',
+                    '-Wall', '-Wextra', '-Werror', '-fvisibility=hidden',
+                    '-I', file('src/main/c/jni_md').absolutePath, '-I', jniInclude().absolutePath,
+                    '-I', new File(repositoryRoot, 'include').absolutePath,
+                    source.absolutePath, staticLibrary(libraryDirectoryOf(target), target).absolutePath, '-o', output.absolutePath]
+                if (target.contains('-linux-')) arguments += ['-s', '-Wl,--gc-sections', '-lpthread']
+                if (target.endsWith('-windows-gnu')) arguments += ['-DFASTSLHDSA_STATIC']
+                args arguments
+            }
+        }
+    }
+}
+
+tasks.register('nativeLibraries') {
+    description = 'Builds or copies the JNI libraries embedded in the jar'
+    dependsOn nativeTasks
+}
+
+sourceSets.main.resources.srcDir(nativeResources)
+processResources.dependsOn 'nativeLibraries'
+sourcesJar.dependsOn 'nativeLibraries'
+
+// A C program linked against the library directly, for the cross-check tests.
+def crossCheck = layout.buildDirectory.file('crosscheck/crosscheck').get().asFile
+def crossCheckAvailable = prebuiltNatives == null && selectedTargets.contains(hostTarget()) && !hostTarget().contains('windows')
+if (crossCheckAvailable) {
+    tasks.register('crossCheckTool', Exec) {
+        description = 'Builds the C cross-check program for this host'
+        def host = hostTarget()
+        def source = file('src/test/c/crosscheck.c')
+        inputs.file(source)
+        outputs.file(crossCheck)
+        dependsOn "zigLib-${host}"
+        executable zigExecutable()
+        doFirst {
+            checkZig()
+            crossCheck.parentFile.mkdirs()
+            args 'cc', '-target', zigTargets[host], '-O2', '-std=c99', '-Wall', '-Wextra', '-Werror',
+                '-I', new File(repositoryRoot, 'include').absolutePath, source.absolutePath,
+                staticLibrary(libraryDirectoryOf(host), host).absolutePath, '-lpthread', '-o', crossCheck.absolutePath
+        }
+    }
+}
+
+test {
+    useJUnitPlatform()
+    maxHeapSize = '1g'
+    if (crossCheckAvailable) dependsOn 'crossCheckTool'
+    systemProperty 'fastslhdsa.vectors.dir', (findProperty('fastslhdsa.vectors') ?: new File(repositoryRoot, 'vectors').absolutePath)
+    systemProperty 'fastslhdsa.crosscheck', crossCheck.absolutePath
+    systemProperty 'fastslhdsa.kat', (findProperty('fastslhdsa.kat') ?: 'default')
+    testLogging {
+        events = ['started', 'passed', 'failed', 'skipped']
+        exceptionFormat = 'full'
+        showStandardStreams = true
+    }
+}
+
+tasks.register('runExample', JavaExec) {
+    description = 'Runs the example program'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'io.github.gakonst.fastslhdsa.example.Example'
+}
+
+tasks.register('bench', JavaExec) {
+    description = 'Benchmarks sign and verify of SLH-DSA-SHA2-128s through the binding'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'io.github.gakonst.fastslhdsa.bench.Bench'
+    args((findProperty('bench.args') ?: '').toString().tokenize(' '))
+}
+
+// ------------------------------------------------------------ publication (secondary path)
+
+def pomLicenseName = findProperty('pomLicenseName')
+def pomLicenseUrl = findProperty('pomLicenseUrl')
+
+publishing {
+    publications {
+        maven(MavenPublication) {
+            artifactId = 'fastslhdsa'
+            from components.java
+            pom {
+                name = 'fastslhdsa'
+                description = project.description
+                url = 'https://github.com/gakonst/fastslhdsa'
+                if (pomLicenseName != null) {
+                    licenses {
+                        license {
+                            name = pomLicenseName
+                            url = pomLicenseUrl
+                        }
+                    }
+                }
+                developers {
+                    developer {
+                        id = 'gakonst'
+                        name = 'Georgios Konstantopoulos'
+                        url = 'https://github.com/gakonst'
+                    }
+                }
+                scm {
+                    connection = 'scm:git:https://github.com/gakonst/fastslhdsa.git'
+                    developerConnection = 'scm:git:ssh://git@github.com/gakonst/fastslhdsa.git'
+                    url = 'https://github.com/gakonst/fastslhdsa'
+                }
+            }
+        }
+    }
+    repositories {
+        maven {
+            name = 'release'
+            url = uri(System.getenv('FASTSLHDSA_MAVEN_URL') ?: layout.buildDirectory.dir('release-repository').get().asFile.toURI())
+            if (System.getenv('FASTSLHDSA_MAVEN_USERNAME') != null) {
+                credentials {
+                    username = System.getenv('FASTSLHDSA_MAVEN_USERNAME')
+                    password = System.getenv('FASTSLHDSA_MAVEN_PASSWORD')
+                }
+            }
+        }
+    }
+}
+
+// A signed (release) publication must name the license; the repository has none to read it from yet.
+tasks.withType(PublishToMavenRepository).configureEach {
+    doFirst {
+        if (System.getenv('FASTSLHDSA_SIGNING_KEY') != null && pomLicenseName == null) {
+            throw new GradleException('fastslhdsa: set pomLicenseName and pomLicenseUrl (gradle.properties or -P) before a release')
+        }
+    }
+}
+
+signing {
+    def signingKey = System.getenv('FASTSLHDSA_SIGNING_KEY')
+    required = { signingKey != null }
+    if (signingKey != null) {
+        useInMemoryPgpKeys(signingKey, System.getenv('FASTSLHDSA_SIGNING_PASSWORD'))
+        sign publishing.publications.maven
+    }
+}

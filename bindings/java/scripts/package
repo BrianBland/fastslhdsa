@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Builds the publishable Maven artifacts (jar with every platform's JNI
+# library, sources jar, javadoc jar, POM, Gradle module metadata) from
+# prebuilt JNI libraries, without Zig:
+#   package <natives-dir> <out-dir>
+# <natives-dir>/<target>/<file> as written by scripts/build-natives.
+# <out-dir> receives a Maven repository layout (io/github/gakonst/fastslhdsa/<version>/...).
+# Set FASTSLHDSA_SIGNING_KEY / FASTSLHDSA_SIGNING_PASSWORD to also write .asc signatures.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+natives="$(cd "${1:?usage: package <natives-dir> <out-dir>}" && pwd)"
+mkdir -p "${2:?usage: package <natives-dir> <out-dir>}"
+out="$(cd "$2" && pwd)"
+for target in x86_64-linux-gnu x86_64-linux-musl aarch64-linux-gnu aarch64-linux-musl x86_64-macos aarch64-macos x86_64-windows-gnu aarch64-windows-gnu; do
+    if [ -z "$(ls "$natives/$target" 2>/dev/null)" ]; then
+        echo "package: no JNI library for $target in $natives" >&2
+        exit 1
+    fi
+done
+FASTSLHDSA_MAVEN_URL="$(cd "$out" && pwd)" "$here/gradlew" --no-daemon --max-workers=2 -p "$here" \
+    "-Pfastslhdsa.natives=$natives" clean publishMavenPublicationToReleaseRepository
+echo "package: wrote $(find "$out" -name '*.jar' | wc -l) jars to $out"

@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Runs the binding's JUnit suite (ACVP vectors included) in a fresh Gradle
+# project that consumes the binding the way a user does, not the source tree:
+#   consumer-test git <repository-url> [branch]   Gradle source dependency on bindings/java of that
+#                                                  repository (the documented install path; builds the
+#                                                  native library with Zig)
+#   consumer-test maven <maven-repository-dir>     the jar from a Maven repository directory, as
+#                                                  written by scripts/package
+# Needs a JDK 11+; the git mode also needs Zig on PATH (or ZIG=...).
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+mode="${1:?usage: consumer-test git <url> [branch] | maven <dir>}"
+source_repo="${2:?repository url or directory}"
+branch="${3:-master}"
+version="$(sed -n 's/^version=//p' "$here/gradle.properties")"
+vectors="$(cd "${FASTSLHDSA_VECTORS:-$here/../../vectors}" && pwd)"
+project="$(mktemp -d "${TMPDIR:-/tmp}/fastslhdsa-consumer.XXXXXX")"
+trap 'rm -rf "$project"' EXIT
+
+mkdir -p "$project/src/test"
+cp -R "$here/src/test/java" "$project/src/test/java"
+
+if [ "$mode" = git ]; then
+    cat > "$project/settings.gradle" <<EOF
+rootProject.name = 'fastslhdsa-consumer'
+sourceControl {
+    gitRepository(uri('$source_repo')) {
+        producesModule('io.github.gakonst:fastslhdsa')
+        rootDir = 'bindings/java'
+    }
+}
+EOF
+    dependency="implementation('io.github.gakonst:fastslhdsa') { version { branch = '$branch' } }"
+    repository=""
+elif [ "$mode" = maven ]; then
+    echo "rootProject.name = 'fastslhdsa-consumer'" > "$project/settings.gradle"
+    dependency="implementation 'io.github.gakonst:fastslhdsa:$version'"
+    repository="maven { url = uri('$(cd "$source_repo" && pwd)') }"
+else
+    echo "unknown mode '$mode'" >&2
+    exit 2
+fi
+
+cat > "$project/build.gradle" <<EOF
+plugins { id 'java' }
+repositories {
+    $repository
+    mavenCentral()
+}
+dependencies {
+    $dependency
+    testCompileOnly 'org.jspecify:jspecify:1.0.0'
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+// The tests share the binding's package (classpath, not modules), so package-private
+// helpers resolve against the installed jar.
+tasks.withType(JavaCompile).configureEach { options.release = 11 }
+test {
+    useJUnitPlatform()
+    systemProperty 'fastslhdsa.vectors.dir', '$vectors'
+    testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat 'full' }
+}
+tasks.register('runExample', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'io.github.gakonst.fastslhdsa.example.Example'
+}
+EOF
+
+"$here/gradlew" --no-daemon --max-workers=2 -p "$project" test runExample

@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Cross-compiles the JNI library of every target, linked against the static
+# libraries of a zig build dist tree (needs Zig and a JDK, for jni.h):
+#   build-natives <dist-dir> <natives-out-dir>
+# Writes <natives-out-dir>/<target>/{libfastslhdsa_jni.so,libfastslhdsa_jni.dylib,fastslhdsa_jni.dll}.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+dist="$(cd "${1:?usage: build-natives <dist-dir> <natives-out-dir>}" && pwd)"
+mkdir -p "${2:?usage: build-natives <dist-dir> <natives-out-dir>}"
+out="$(cd "$2" && pwd)"
+"$here/gradlew" --no-daemon --max-workers=2 -p "$here" "-Pfastslhdsa.dist=$dist" -Pfastslhdsa.targets=all clean nativeLibraries
+cp -R "$here/build/native-resources/io/github/gakonst/fastslhdsa/native/." "$out/"
+find "$out" -type f | sort
