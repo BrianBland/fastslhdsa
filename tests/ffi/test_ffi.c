@@ -67,6 +67,8 @@ static void random_bytes(uint8_t *out, size_t len) {
     for (index = 0; index < len; index++) out[index] = (uint8_t)(next_random() >> 56);
 }
 
+static int is_fast_set(int32_t param) { return param % 2 == 0; }
+
 /* ------------------------------------------------------------ KAT file */
 
 static int hex_value(char c) {
@@ -196,9 +198,13 @@ static void *kat_signer_for(int32_t param, char **fields) {
     return kat_signer_memory;
 }
 
-static void run_kat(const char *path) {
+/* quick: SHA2-128s sigGen only for its first cases, no signer pass (emulation). */
+enum { QUICK_SLOW_SIGGEN_CASES = 3 };
+
+static void run_kat(const char *path, int quick) {
     FILE *file = fopen(path, "rb");
     int counts[3] = {0, 0, 0};
+    int slow_siggen = 0;
     CHECK(file != NULL);
     if (file == NULL) return;
     while (fgets(kat_line, sizeof(kat_line), file) != NULL) {
@@ -223,7 +229,8 @@ static void run_kat(const char *path) {
             kat_keygen(param, fields);
             counts[0]++;
         } else if (strcmp(fields[0], "siggen") == 0 && count == 7) {
-            kat_siggen(param, fields, kat_signer_for(param, fields));
+            if (quick && !is_fast_set(param) && slow_siggen++ >= QUICK_SLOW_SIGGEN_CASES) continue;
+            kat_siggen(param, fields, quick ? NULL : kat_signer_for(param, fields));
             counts[1]++;
         } else if (strcmp(fields[0], "sigver") == 0 && count == 8) {
             kat_sigver(param, fields);
@@ -317,7 +324,6 @@ static uint8_t sig_a[FASTSLHDSA_SIGNATURE_BYTES_MAX + 64];
 static uint8_t sig_b[FASTSLHDSA_SIGNATURE_BYTES_MAX];
 static uint8_t sig_c[FASTSLHDSA_SIGNATURE_BYTES_MAX];
 
-static int is_fast_set(int32_t param) { return param % 2 == 0; }
 
 static void round_trip(int32_t param) {
     uint8_t pk[FASTSLHDSA_PUBLIC_KEY_BYTES_MAX], sk[FASTSLHDSA_SECRET_KEY_BYTES_MAX], derived[FASTSLHDSA_PUBLIC_KEY_BYTES_MAX];
@@ -907,7 +913,7 @@ int main(int argc, char **argv) {
     PHASE(test_verify_errors());
     PHASE(test_signer_errors());
     PHASE(test_randomized_boundary(quick ? 200 : 2000));
-    PHASE(run_kat(argv[1]));
+    PHASE(run_kat(argv[1], quick));
     PHASE(test_round_trips(quick));
     PHASE(test_signers(quick));
 #if HAVE_THREADS
