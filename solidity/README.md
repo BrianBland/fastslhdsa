@@ -237,9 +237,10 @@ Toolchain (pinned in `.tool-versions` and `foundry.toml`):
 Inputs outside `solidity/`: the tests read `vectors/acvp/sigVer/*.json`. Only fixture
 regeneration needs the C library (`zig-out/lib/libfastslhdsa.so`); CI does not.
 
-Runtime and memory: see SOLAR_NOTES.md for compile times; the full check is
-dominated by the reference verifier's ACVP run (about 9 minutes single-threaded
-with solc, the slowest test) and needs about 1 GB of memory per forge process.
+Runtime and memory: see SOLAR_NOTES.md for compile times; the full check took 42 s
+wall time on 4 vCPUs with FORGE_THREADS=2 on an idle machine (the reference ACVP
+run, the slowest suite, took 23 s there and about 9 minutes under heavy load),
+with a peak resident size of 186 MB per process.
 
 Solar: see [SOLAR_NOTES.md](SOLAR_NOTES.md).
 
