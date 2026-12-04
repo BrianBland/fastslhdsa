@@ -1,9 +1,14 @@
-//! zig build bench-parallel -Doptimize=ReleaseFast [-- --runs N --threads-max T --cache-layers-3]:
+//! zig build bench-parallel -Doptimize=ReleaseFast [-- --runs N --threads-max T --cache-layers-3
+//! --scaling --trace N --trace-idle-ms M]:
 //! SLH-DSA-SHA2-128s signing on 1..T threads with and without the key cache,
 //! the redundant-root and verify-after-sign countermeasures, cache build time
 //! and verify. Configurations are interleaved run by run; medians in ms and
 //! TSC cycles. Every signature is checked byte for byte against sequential
-//! signing.
+//! signing. T independent sequential signatures at once give this machine's
+//! floor for T-thread signing (shared cores, frequency). --scaling keeps the
+//! thread-count rows only. --trace N instead times N signatures per
+//! configuration phase by phase, from TSC stamps on every job, and the CPU
+//! idle workers burn in the M ms (default 20) after each.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -91,7 +96,7 @@ fn milliseconds(nanoseconds: u64) f64 {
     return @as(f64, @floatFromInt(nanoseconds)) / std.time.ns_per_ms;
 }
 
-const Mode = enum { sequential, sequential_verify_after_sign, uncached, cached, cached_unchecked, cached_full, coarse };
+const Mode = enum { sequential, sequential_verify_after_sign, uncached, cached, cached_unchecked, cached_full, coarse, independent };
 
 const Config = struct {
     name: []const u8,
@@ -122,6 +127,12 @@ const Bench = struct {
             .cached => try Cached.sign(pool, &self.cached_state, self.cache, secret_key, message, "", null, config.options, signature),
             .coarse => try Coarse.sign(pool, &self.coarse_state, {}, secret_key, message, "", null, config.options, signature),
             .cached_full => try CachedFull.sign(pool, &self.cached_full_state, self.cache_full, secret_key, message, "", null, config.options, signature),
+            .independent => {
+                var batch: Independent = .{ .secret_key = secret_key };
+                pool.run(&batch, Independent.sign, config.threads);
+                if (batch.failed.load(.acquire)) return error.SignFailed;
+                signature.* = batch.signatures[0];
+            },
             .cached_unchecked => {
                 var options = config.options;
                 options.check_cache = false;
@@ -131,10 +142,23 @@ const Bench = struct {
     }
 };
 
-const Arguments = struct { runs: u32, threads_max: u32, cache_layers_3: bool };
+/// One sequential signature per thread at once: wall time of the slowest,
+/// the floor for one scheduled signature times the thread count on this
+/// machine (shared cores, frequency and memory bandwidth included).
+const Independent = struct {
+    secret_key: *const Scheme.SecretKey,
+    signatures: [BenchPool.threads_max]Scheme.Signature = undefined,
+    failed: std.atomic.Value(bool) = .init(false),
+
+    fn sign(self: *Independent, job_index: u32) void {
+        Scheme.sign(self.secret_key, message, "", null, .{}, &self.signatures[job_index]) catch self.failed.store(true, .release);
+    }
+};
+
+const Arguments = struct { runs: u32, threads_max: u32, cache_layers_3: bool, trace_runs: u32, trace_idle_ms: u32, scaling_only: bool };
 
 fn parseArguments(args: std.process.Args) !Arguments {
-    var arguments: Arguments = .{ .runs = runs_default, .threads_max = threads_default, .cache_layers_3 = false };
+    var arguments: Arguments = .{ .runs = runs_default, .threads_max = threads_default, .cache_layers_3 = false, .trace_runs = 0, .trace_idle_ms = trace_idle_ms_default, .scaling_only = false };
     var iterator = args.iterate();
     _ = iterator.skip();
     while (iterator.next()) |argument| {
@@ -142,18 +166,27 @@ fn parseArguments(args: std.process.Args) !Arguments {
             arguments.runs = try std.fmt.parseInt(u32, iterator.next() orelse return error.MissingValue, 10);
         } else if (std.mem.eql(u8, argument, "--threads-max")) {
             arguments.threads_max = try std.fmt.parseInt(u32, iterator.next() orelse return error.MissingValue, 10);
+        } else if (std.mem.eql(u8, argument, "--trace")) {
+            arguments.trace_runs = try std.fmt.parseInt(u32, iterator.next() orelse return error.MissingValue, 10);
+        } else if (std.mem.eql(u8, argument, "--trace-idle-ms")) {
+            arguments.trace_idle_ms = try std.fmt.parseInt(u32, iterator.next() orelse return error.MissingValue, 10);
+        } else if (std.mem.eql(u8, argument, "--scaling")) {
+            arguments.scaling_only = true;
         } else if (std.mem.eql(u8, argument, "--cache-layers-3")) {
             arguments.cache_layers_3 = true;
         } else return error.UnknownArgument;
     }
     if (arguments.runs == 0 or arguments.runs > runs_max) return error.RunsOutOfRange;
+    if (arguments.trace_runs > runs_max) return error.RunsOutOfRange;
     if (arguments.threads_max == 0 or arguments.threads_max > BenchPool.threads_max) return error.ThreadsOutOfRange;
     return arguments;
 }
 
-fn buildConfigs(configs: []Config, threads_max: u32) []Config {
+fn buildConfigs(configs: []Config, threads_max: u32, scaling_only: bool) []Config {
     var count: usize = 0;
     configs[count] = .{ .name = "sequential (core sign)", .mode = .sequential, .threads = 1 };
+    count += 1;
+    configs[count] = .{ .name = "independent sequential, wall", .mode = .independent, .threads = threads_max };
     count += 1;
     configs[count] = .{ .name = "sequential verify_after_sign", .mode = .sequential_verify_after_sign, .threads = 1 };
     count += 1;
@@ -165,6 +198,7 @@ fn buildConfigs(configs: []Config, threads_max: u32) []Config {
         configs[count] = .{ .name = "cached 2 layers (checked)", .mode = .cached, .threads = @intCast(threads) };
         count += 1;
     }
+    if (scaling_only) return configs[0..count];
     for ([_]u32{ 1, threads_max }) |threads| {
         configs[count] = .{ .name = "scheduled, whole trees as jobs", .mode = .coarse, .threads = threads };
         count += 1;
@@ -262,8 +296,14 @@ pub fn main(init: std.process.Init) !void {
     try timeCacheBuild(io, writer, &pools[arguments.threads_max - 1], cache_full, &key_pair.secret_key, false);
 
     var config_storage: [32]Config = undefined;
-    const configs = buildConfigs(&config_storage, arguments.threads_max);
+    const configs = buildConfigs(&config_storage, arguments.threads_max, arguments.scaling_only);
     var bench: Bench = .{ .io = io, .pools = pools[0..arguments.threads_max], .key_pair = &key_pair, .cache = cache, .cache_full = cache_full };
+    if (arguments.trace_runs > 0) {
+        for ([_]Mode{ .uncached, .cached }) |mode| {
+            for ([_]u32{ 1, arguments.threads_max }) |threads| try traceSignatures(io, writer, &bench, mode, threads, &arguments, &expected);
+        }
+        return;
+    }
     var signature: Scheme.Signature = undefined;
     for (0..arguments.runs) |run| {
         for (configs) |*config| {
@@ -297,4 +337,134 @@ pub fn main(init: std.process.Init) !void {
     try writer.flush();
 
     if (arguments.cache_layers_3) try benchLargeCache(io, writer, pools[0..arguments.threads_max], &key_pair, &expected, arguments.runs);
+}
+
+/// --trace: one timeline per signature through a runner that wraps the
+/// pool and stamps every job with the TSC and the thread that ran it.
+const trace_jobs_max = 512;
+/// Tree jobs, then WOTS+ jobs: the batches of one checked signature.
+const trace_batches_max = 2;
+/// Distinct threads a process may stamp: every worker of every bench pool and the caller.
+const trace_thread_slots_max = 64;
+
+const JobRecord = struct { thread: u32, start: u64, end: u64 };
+const BatchRecord = struct { start: u64, end: u64, job_count: u32, jobs: [trace_jobs_max]JobRecord };
+
+var trace_thread_next: std.atomic.Value(u32) = .init(0);
+threadlocal var trace_thread_slot: ?u32 = null;
+
+fn traceThreadSlot() u32 {
+    if (trace_thread_slot) |slot| return slot;
+    const slot = trace_thread_next.fetchAdd(1, .monotonic);
+    std.debug.assert(slot < trace_thread_slots_max);
+    trace_thread_slot = slot;
+    return slot;
+}
+
+const TracingRunner = struct {
+    pool: *BenchPool,
+    batch_count: u32 = 0,
+    batches: [trace_batches_max]BatchRecord = undefined,
+
+    pub fn threadCount(self: *const TracingRunner) u32 {
+        return self.pool.threadCount();
+    }
+
+    pub fn run(self: *TracingRunner, context: anytype, comptime function: fn (@TypeOf(context), u32) void, job_count: u32) void {
+        std.debug.assert(self.batch_count < trace_batches_max);
+        std.debug.assert(job_count <= trace_jobs_max);
+        const Wrapped = struct {
+            inner: @TypeOf(context),
+            batch: *BatchRecord,
+            fn call(wrapped: *const @This(), job_index: u32) void {
+                const start = rdtsc();
+                function(wrapped.inner, job_index);
+                wrapped.batch.jobs[job_index] = .{ .thread = traceThreadSlot(), .start = start, .end = rdtsc() };
+            }
+        };
+        const batch = &self.batches[self.batch_count];
+        self.batch_count += 1;
+        batch.job_count = job_count;
+        const wrapped: Wrapped = .{ .inner = context, .batch = batch };
+        batch.start = rdtsc();
+        self.pool.run(&wrapped, Wrapped.call, job_count);
+        batch.end = rdtsc();
+    }
+};
+
+/// Per batch, in TSC cycles: wall, the summed job time, the latest first
+/// job start (worker wake-up), the spread of the threads' last job ends
+/// (imbalance), and the time from the last job end to the batch's return.
+const BatchStats = struct { wall: u64, busy: u64, wake_max: u64, imbalance: u64, tail: u64, threads: u64 };
+
+fn batchStats(batch: *const BatchRecord) BatchStats {
+    var first_start: [trace_thread_slots_max]u64 = @splat(std.math.maxInt(u64));
+    var last_end: [trace_thread_slots_max]u64 = @splat(0);
+    var busy: u64 = 0;
+    var threads_seen: u64 = 0;
+    for (batch.jobs[0..batch.job_count]) |job| {
+        busy += job.end - job.start;
+        if (last_end[job.thread] == 0) threads_seen += 1;
+        first_start[job.thread] = @min(first_start[job.thread], job.start);
+        last_end[job.thread] = @max(last_end[job.thread], job.end);
+    }
+    var wake_max: u64 = 0;
+    var end_min: u64 = std.math.maxInt(u64);
+    var end_max: u64 = 0;
+    for (first_start, last_end) |start, end| {
+        if (end == 0) continue;
+        wake_max = @max(wake_max, start - batch.start);
+        end_min = @min(end_min, end);
+        end_max = @max(end_max, end);
+    }
+    return .{ .wall = batch.end - batch.start, .busy = busy, .wake_max = wake_max, .imbalance = end_max - end_min, .tail = batch.end - end_max, .threads = threads_seen };
+}
+
+const trace_fields = [_][]const u8{ "total", "before trees", "trees wall", "trees busy/threads", "trees wake max", "trees imbalance", "trees tail", "combine", "wots wall", "wots busy", "after wots", "cpu ns", "idle cpu ns" };
+/// Pause after each traced signature: idle workers' CPU in it is spin waste,
+/// and the next signature starts with workers as a sporadic caller finds them.
+const trace_idle_ms_default = 20;
+
+/// Process CPU time while the caller sleeps idle_ms: what idle workers burn.
+fn idleCpuNanoseconds(io: Io, idle_ms: u32) !u64 {
+    if (idle_ms == 0) return 0;
+    const cpu_start = Io.Clock.cpu_process.now(io);
+    try io.sleep(.fromMilliseconds(idle_ms), .awake);
+    return @intCast(cpu_start.durationTo(Io.Clock.cpu_process.now(io)).nanoseconds);
+}
+
+fn traceSignatures(io: Io, writer: *Io.Writer, bench: *Bench, mode: Mode, threads: u32, arguments: *const Arguments, expected: *const Scheme.Signature) !void {
+    const runs = arguments.trace_runs;
+    var values: [trace_fields.len][runs_max]u64 = undefined;
+    var signature: Scheme.Signature = undefined;
+    for (0..runs) |run| {
+        var runner: TracingRunner = .{ .pool = &bench.pools[threads - 1] };
+        const timer = Timer.begin(io);
+        switch (mode) {
+            .uncached => try Uncached.sign(&runner, &bench.uncached_state, {}, &bench.key_pair.secret_key, message, "", null, .{}, &signature),
+            .cached => try Cached.sign(&runner, &bench.cached_state, bench.cache, &bench.key_pair.secret_key, message, "", null, .{}, &signature),
+            else => unreachable,
+        }
+        const sample = timer.end();
+        if (!std.mem.eql(u8, &signature, expected)) return error.SignatureMismatch;
+        std.debug.assert(runner.batch_count == trace_batches_max);
+        const trees = batchStats(&runner.batches[0]);
+        const wots = batchStats(&runner.batches[1]);
+        const fields = [trace_fields.len]u64{
+            sample.cycles,                                                  runner.batches[0].start -% timer.start_cycles,
+            trees.wall,                                                     trees.busy / threads,
+            trees.wake_max,                                                 trees.imbalance,
+            trees.tail,                                                     runner.batches[1].start - runner.batches[0].end,
+            wots.wall,                                                      wots.busy,
+            (timer.start_cycles +% sample.cycles) -% runner.batches[1].end, sample.cpu_nanoseconds,
+            try idleCpuNanoseconds(io, arguments.trace_idle_ms),
+        };
+        for (&values, fields) |*column, value| column[run] = value;
+    }
+    try writer.print("trace {s}, {d} threads, {d} runs, {d} ms idle after each (TSC cycles): median / min / max\n", .{ @tagName(mode), threads, runs, arguments.trace_idle_ms });
+    for (trace_fields, &values) |name, *column| {
+        std.mem.sort(u64, column[0..runs], {}, std.sort.asc(u64));
+        try writer.print("  {s:<20} {d:>10} {d:>10} {d:>10}\n", .{ name, column[runs / 2], column[0], column[runs - 1] });
+    }
+    try writer.flush();
 }
