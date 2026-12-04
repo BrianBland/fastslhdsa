@@ -9,6 +9,8 @@ pub const chain = @import("chain.zig");
 pub const tree = @import("tree.zig");
 pub const wots = @import("wots.zig");
 pub const fors = @import("fors.zig");
+/// The SHAKE sets' kernels, on multi-state Keccak.
+pub const shake = @import("shake/root.zig");
 
 /// The engine of a backend; portable has none (the scalar path of hash.zig).
 pub fn EngineOf(comptime selected: backend.Backend) type {
@@ -21,24 +23,30 @@ pub fn EngineOf(comptime selected: backend.Backend) type {
     };
 }
 
-/// Whether p's trees run on the kernels of the selected backend: SHA2 sets only, as the
-/// SHAKE sets hash with Keccak.
+/// Whether p's trees run on the kernels of the selected backend: SHA2 sets on the SHA-256
+/// backend, SHAKE sets on the multi-state Keccak backend.
 pub fn enabled(comptime p: Params) bool {
-    return p.family == .sha2 and backend.selected != .portable;
+    return switch (p.family) {
+        .sha2 => backend.selected != .portable,
+        .shake => shake.enabled,
+    };
 }
 
 /// The tree kernels of p on the selected backend.
 pub fn TreesOf(comptime p: Params) type {
+    if (p.family == .shake) return shake.TreesOf(p);
     return tree.Trees(p, EngineOf(backend.selected));
 }
 
 /// The WOTS+ kernels of p on the selected backend.
 pub fn WotsOf(comptime p: Params) type {
+    if (p.family == .shake) return shake.WotsOf(p);
     return wots.Wots(p, EngineOf(backend.selected));
 }
 
-/// The FORS root recovery kernel of p (category 1) on the selected backend.
+/// The FORS root recovery kernel of p (SHA2 category 1, every SHAKE set) on the selected backend.
 pub fn ForsOf(comptime p: Params) type {
+    if (p.family == .shake) return shake.ForsOf(p);
     return fors.Fors(p, EngineOf(backend.selected));
 }
 
@@ -50,5 +58,6 @@ test {
     _ = tree;
     _ = wots;
     _ = fors;
+    _ = shake;
     _ = @import("tests.zig");
 }

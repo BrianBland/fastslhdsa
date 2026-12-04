@@ -37,6 +37,41 @@ pub fn build(b: *std.Build) void {
     addSimulation(b, target, test_step, test_options, sha256_options);
     addSha256Bench(b, target, optimize, module);
     addFfi(b, target);
+    addShakeBench(b, bench_library, target, optimize);
+    addKeccakBench(b, target, optimize, module);
+}
+
+/// zig build bench-keccak -Doptimize=ReleaseFast: cycles per Keccak-f[1600] permutation per state.
+fn addKeccakBench(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, module: *std.Build.Module) void {
+    const executable = b.addExecutable(.{
+        .name = "bench-keccak",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/keccak/bench.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "fastslhdsa", .module = module }},
+        }),
+    });
+    const run = b.addRunArtifact(executable);
+    const step = b.step("bench-keccak", "Benchmark Keccak-f[1600] permutations (use -Doptimize=ReleaseFast)");
+    step.dependOn(&run.step);
+}
+
+/// zig build bench-shake -Doptimize=ReleaseFast [-- --set S --op O --runs N --threads T]:
+/// SLH-DSA-SHAKE timings of every set; installed as zig-out/bin/bench-shake.
+fn addShakeBench(b: *std.Build, library: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) void {
+    const module = b.createModule(.{
+        .root_source_file = b.path("bench/shake.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "fastslhdsa", .module = library }},
+    });
+    const executable = b.addExecutable(.{ .name = "bench-shake", .root_module = module });
+    b.getInstallStep().dependOn(&b.addInstallArtifact(executable, .{}).step);
+    const run = b.addRunArtifact(executable);
+    run.addPassthruArgs();
+    const step = b.step("bench-shake", "Benchmark every SLH-DSA-SHAKE set (use -Doptimize=ReleaseFast)");
+    step.dependOn(&run.step);
 }
 
 /// Whether the library instance carries signing without its self-checks

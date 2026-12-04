@@ -20,12 +20,12 @@ pub fn Fors(comptime p: Params) type {
         pub const signature_bytes = p.forsSignatureBytes();
         pub const Tree = merkle.TreeHash(p, a, .fors_node);
         const Hash = hash.Hash(p);
-        /// SHA2 sets build trees on the multi-buffer kernels of the selected backend.
+        /// Trees run on the multi-buffer kernels of the selected backend.
         pub const uses_kernels = kernels.enabled(p);
         const Kernels = if (uses_kernels) kernels.TreesOf(p) else void;
-        /// Category 1 also recovers the k roots across the lanes; H of categories 3 and 5 is
-        /// SHA-512, so their roots climb one tree at a time.
-        const uses_root_kernel = uses_kernels and p.category == 1;
+        /// SHAKE sets and SHA2 category 1 also recover the k roots across the lanes; H of SHA2
+        /// categories 3 and 5 is SHA-512, so their roots climb one tree at a time.
+        const uses_root_kernel = uses_kernels and (p.category == 1 or p.family == .shake);
         const RootKernel = if (uses_root_kernel) kernels.ForsOf(p) else void;
 
         pub const TreeSignature = extern struct {

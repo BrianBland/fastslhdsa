@@ -1,0 +1,301 @@
+//! XMSS and FORS (sub)trees on lane_count Keccak states: leaves lanes at a time (WOTS+ chains
+//! of lanes key pairs in lockstep, or FORS PRF then F), then each Merkle level lanes parents at
+//! a time from transposed children, with the authentication path read out of the levels.
+//!
+//! A subtree of height up to subtree_height_max keeps its leaves as one transposed level; a
+//! taller one is built from subtrees of that height whose roots form the lower level of the rest.
+
+const std = @import("std");
+const assert = std.debug.assert;
+const fault = @import("../../../fault.zig");
+const Params = @import("../../params.zig").Params;
+const address_mod = @import("../../address.zig");
+const Address = address_mod.Address;
+const hash_mod = @import("../../hash.zig");
+const tweak = @import("tweak.zig");
+const chain_mod = @import("chain.zig");
+
+pub const subtree_height_max = 9;
+
+pub const Kind = enum { xmss, fors };
+
+pub fn Trees(comptime p: Params, comptime lane_count: usize) type {
+    comptime assert(p.family == .shake);
+    return struct {
+        pub const n = p.n;
+        pub const lanes = lane_count;
+        const T = tweak.Tweak(lane_count, n);
+        const Chains = chain_mod.Chains(lane_count, n);
+        const Index = T.Index;
+        const Value = T.Value;
+        const Hash = hash_mod.Hash(p);
+        const len = p.len();
+        const w = p.w();
+        const zero_index: Index = @splat(0);
+
+        pub const Context = struct {
+            seed: T.Seed,
+            sk_seed: Value,
+
+            pub fn init(hash: *const Hash, sk_seed: *const [n]u8) Context {
+                return .{ .seed = T.seedOf(&hash.pk_seed), .sk_seed = T.splatBytes(sk_seed) };
+            }
+        };
+
+        /// The WOTS+ signature of the signed leaf, read from its chains as they pass lengths.
+        pub const Capture = struct {
+            lengths: *const [len]u32,
+            signature: *[len][n]u8,
+        };
+
+        fn chunksFor(comptime count: u32) u32 {
+            return @max(1, count / lanes);
+        }
+
+        inline fn injectLanes(comptime point: fault.Point, value: *Value, valid: usize) void {
+            if (comptime !fault.enabled) return;
+            for (0..valid) |lane| {
+                var bytes: [n]u8 = undefined;
+                T.laneBytes(value, lane, &bytes);
+                fault.inject(point, &bytes);
+                T.setLaneBytes(value, lane, &bytes);
+            }
+        }
+
+        /// Steps before the captured value of chain: its signature length when capturing.
+        fn splitSteps(capture: ?Capture, chain: usize) u32 {
+            const target = capture orelse return 0;
+            assert(target.lengths[chain] < w);
+            return target.lengths[chain];
+        }
+
+        fn captureLane(capture: ?Capture, lane: usize, chain: usize, steps: u32, value: *const Value) void {
+            const target = capture orelse return;
+            if (target.lengths[chain] != steps) return;
+            T.laneBytes(value, lane, &target.signature[chain]);
+        }
+
+        /// WOTS+ public keys of key pairs first .. first + lanes of the tree at tree_address.
+        fn wotsLeaves(context: *const Context, tree_address: *const Address, first: u32, valid: usize, capture: ?Capture, capture_lane: usize) Value {
+            var prf_uniform = T.uniformOf(tree_address);
+            prf_uniform.type = .wots_prf;
+            var hash_uniform = prf_uniform;
+            hash_uniform.type = .wots_hash;
+            const key_pairs = T.iota(first);
+            var ends: [len]Value = undefined;
+            for (&ends, 0..) |*end, chain| {
+                const chains: Index = @splat(@intCast(chain));
+                const prf_address = T.addressWords(prf_uniform, key_pairs, chains, zero_index);
+                var value = T.single(T.value_words, &context.seed, &prf_address, &context.sk_seed);
+                const address = T.addressWords(hash_uniform, key_pairs, chains, zero_index);
+                const split = splitSteps(capture, chain);
+                Chains.chain(&context.seed, &address, 0, split, &value, valid, true);
+                captureLane(capture, capture_lane, chain, split, &value);
+                Chains.chain(&context.seed, &address, split, w - 1 - split, &value, valid, true);
+                end.* = value;
+            }
+            var uniform = T.uniformOf(tree_address);
+            uniform.type = .wots_pk;
+            const pk_address = T.addressWords(uniform, key_pairs, zero_index, zero_index);
+            var leaf = T.multiBlock(len * T.value_words, &context.seed, &pk_address, @ptrCast(&ends));
+            injectLanes(.wots_public_key, &leaf, valid);
+            return leaf;
+        }
+
+        /// FORS leaves F(PRF(index)) of global indices first .. first + lanes.
+        fn forsLeaves(context: *const Context, fors_address: *const Address, first: u32, valid: usize) Value {
+            const key_pairs: Index = @splat(fors_address.key_pair);
+            const indices = T.iota(first);
+            var prf_uniform = T.uniformOf(fors_address);
+            prf_uniform.type = .fors_prf;
+            const prf_address = T.addressWords(prf_uniform, key_pairs, zero_index, indices);
+            var secret = T.single(T.value_words, &context.seed, &prf_address, &context.sk_seed);
+            injectLanes(.fors_secret, &secret, valid);
+            var leaf_uniform = prf_uniform;
+            leaf_uniform.type = .fors_tree;
+            const leaf_address = T.addressWords(leaf_uniform, key_pairs, zero_index, indices);
+            var leaf = T.single(T.value_words, &context.seed, &leaf_address, &secret);
+            injectLanes(.fors_node, &leaf, valid);
+            return leaf;
+        }
+
+        fn deinterleave(comptime odd: bool) [lanes]i32 {
+            var mask: [lanes]i32 = undefined;
+            for (&mask, 0..) |*index, lane| {
+                const source = 2 * lane + @intFromBool(odd);
+                index.* = if (source < lanes) @intCast(source) else ~@as(i32, @intCast(source - lanes));
+            }
+            return mask;
+        }
+
+        const even_mask = deinterleave(false);
+        const odd_mask = deinterleave(true);
+
+        /// The parents of children pairs (2j, 2j + 1) of left_chunk then right_chunk.
+        fn parents(context: *const Context, node_address: *const Address, height: u32, first_index: u32, left_chunk: *const Value, right_chunk: *const Value) Value {
+            var input: [2 * T.value_words]T.Word = undefined;
+            inline for (0..T.value_words) |index| {
+                input[index] = @shuffle(u64, left_chunk[index], right_chunk[index], even_mask);
+                input[T.value_words + index] = @shuffle(u64, left_chunk[index], right_chunk[index], odd_mask);
+            }
+            const address = T.addressWords(T.uniformOf(node_address), @splat(node_address.key_pair), @splat(height), T.iota(first_index));
+            return T.single(2 * T.value_words, &context.seed, &address, &input);
+        }
+
+        /// Reduces count nodes at base_height of the subtree of height top_height and index
+        /// tree_offset (among subtrees of that height) to its root, filling auth from
+        /// base_height up when target (the leaf's ancestor at base_height) is given.
+        fn reduce(
+            comptime point: fault.Point,
+            context: *const Context,
+            node_address: *const Address,
+            nodes: []Value,
+            count: u32,
+            base_height: u32,
+            top_height: u32,
+            tree_offset: u32,
+            target: ?u32,
+            auth: [][n]u8,
+            nodes_out: ?[][n]u8,
+            root: *[n]u8,
+        ) void {
+            assert(std.math.isPowerOfTwo(count));
+            if (nodes_out) |out| assert(out.len == 2 * count - 1);
+            var out_offset: usize = 0;
+            assert(base_height + std.math.log2_int(u32, count) == top_height);
+            assert(nodes.len == @max(1, count / lanes));
+            var level_count = count;
+            var height = base_height;
+            while (level_count > 1) : ({
+                level_count /= 2;
+                height += 1;
+            }) {
+                if (target) |leaf| {
+                    const sibling = (leaf >> @intCast(height - base_height)) ^ 1;
+                    T.laneBytes(&nodes[sibling / lanes], sibling % lanes, &auth[height - base_height]);
+                }
+                if (nodes_out) |out| {
+                    storeLevel(nodes, level_count, out[out_offset..][0..level_count]);
+                    out_offset += level_count;
+                }
+                const parent_count = level_count / 2;
+                const valid = @min(lanes, parent_count);
+                const first_index = tree_offset << @intCast(top_height - height - 1);
+                for (0..@max(1, parent_count / lanes)) |chunk| {
+                    const paired = level_count >= 2 * lanes;
+                    const left = if (paired) 2 * chunk else 0;
+                    const right = if (paired) 2 * chunk + 1 else 0;
+                    var parent = parents(context, node_address, height + 1, first_index + @as(u32, @intCast(chunk * lanes)), &nodes[left], &nodes[right]);
+                    injectLanes(point, &parent, valid);
+                    nodes[chunk] = parent;
+                }
+            }
+            assert(height == top_height);
+            T.laneBytes(&nodes[0], 0, root);
+            if (nodes_out) |out| {
+                assert(out_offset == out.len - 1);
+                out[out_offset] = root.*;
+            }
+        }
+
+        fn storeLevel(nodes: []const Value, count: u32, out: [][n]u8) void {
+            assert(out.len == count);
+            for (out, 0..) |*node, index| T.laneBytes(&nodes[index / lanes], index % lanes, node);
+        }
+
+        fn leafChunk(comptime kind: Kind, context: *const Context, address: *const Address, first: u32, valid: usize, capture: ?Capture, capture_lane: usize) Value {
+            return switch (kind) {
+                .xmss => wotsLeaves(context, address, first, valid, capture, capture_lane),
+                .fors => forsLeaves(context, address, first, valid),
+            };
+        }
+
+        /// Root of the subtree of height (index tree_offset among subtrees of that height) and,
+        /// when target (leaf within the subtree) is given, its authentication path and the
+        /// capture of its WOTS+ signature. Leaf and node indices are global as in FIPS 205.
+        pub fn subtree(
+            comptime kind: Kind,
+            comptime height: u32,
+            context: *const Context,
+            address: *const Address,
+            tree_offset: u32,
+            target: ?u32,
+            auth: *[height][n]u8,
+            capture: ?Capture,
+            root: *[n]u8,
+        ) void {
+            if (target) |leaf| assert(leaf < @as(u32, 1) << height);
+            if (height > subtree_height_max) return subtreeSplit(kind, height, context, address, tree_offset, target, auth, capture, root);
+            subtreeLevels(kind, height, context, address, tree_offset, target, auth, capture, null, root);
+        }
+
+        /// Every node of the XMSS tree at tree_address, level-major: the leaves, then each
+        /// height in turn, the root last.
+        pub fn treeNodes(comptime height: u32, context: *const Context, tree_address: *const Address, nodes: *[2 * (1 << height) - 1][n]u8) void {
+            comptime assert(height <= subtree_height_max);
+            var auth: [height][n]u8 = undefined;
+            var root: [n]u8 = undefined;
+            subtreeLevels(.xmss, height, context, tree_address, 0, null, &auth, null, nodes, &root);
+            assert(std.mem.eql(u8, &root, &nodes[nodes.len - 1]));
+        }
+
+        fn subtreeLevels(
+            comptime kind: Kind,
+            comptime height: u32,
+            context: *const Context,
+            address: *const Address,
+            tree_offset: u32,
+            target: ?u32,
+            auth: *[height][n]u8,
+            capture: ?Capture,
+            nodes_out: ?[][n]u8,
+            root: *[n]u8,
+        ) void {
+            comptime assert(height <= subtree_height_max);
+            const leaf_count: u32 = 1 << height;
+            var nodes: [chunksFor(leaf_count)]Value = undefined;
+            const valid = @min(lanes, leaf_count);
+            for (&nodes, 0..) |*chunk, index| {
+                const first_local: u32 = @intCast(index * lanes);
+                const in_chunk = if (target) |leaf| leaf / lanes == index else false;
+                const chunk_capture = if (in_chunk) capture else null;
+                const capture_lane = if (target) |leaf| leaf % lanes else 0;
+                chunk.* = leafChunk(kind, context, address, (tree_offset << height) + first_local, valid, chunk_capture, capture_lane);
+            }
+            var node_address = address.*;
+            if (kind == .xmss) node_address.setTypeAndClear(.tree);
+            const point: fault.Point = if (kind == .xmss) .xmss_node else .fors_node;
+            reduce(point, context, &node_address, &nodes, leaf_count, 0, height, tree_offset, target, auth, nodes_out, root);
+        }
+
+        fn subtreeSplit(
+            comptime kind: Kind,
+            comptime height: u32,
+            context: *const Context,
+            address: *const Address,
+            tree_offset: u32,
+            target: ?u32,
+            auth: *[height][n]u8,
+            capture: ?Capture,
+            root: *[n]u8,
+        ) void {
+            comptime assert(height > subtree_height_max);
+            const low = subtree_height_max;
+            const part_count: u32 = 1 << (height - low);
+            var roots: [chunksFor(part_count)]Value = @splat(@splat(T.zero));
+            for (0..part_count) |part| {
+                const part_index: u32 = @intCast(part);
+                const in_part = if (target) |leaf| leaf >> low == part_index else false;
+                const part_target: ?u32 = if (in_part) target.? & ((1 << low) - 1) else null;
+                var part_root: [n]u8 = undefined;
+                subtree(kind, low, context, address, (tree_offset << (height - low)) + part_index, part_target, auth[0..low], capture, &part_root);
+                T.setLaneBytes(&roots[part / lanes], part % lanes, &part_root);
+            }
+            var node_address = address.*;
+            if (kind == .xmss) node_address.setTypeAndClear(.tree);
+            const point: fault.Point = if (kind == .xmss) .xmss_node else .fors_node;
+            const upper_target: ?u32 = if (target) |leaf| leaf >> low else null;
+            reduce(point, context, &node_address, &roots, part_count, low, height, tree_offset, upper_target, auth[low..], null, root);
+        }
+    };
+}

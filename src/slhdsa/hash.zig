@@ -2,7 +2,8 @@
 //!
 //! SHA2 sets absorb PK.seed padded to one SHA-256 block (and, for categories
 //! 3 and 5, one SHA-512 block) once per key; F, H and PRF then cost a single
-//! SHA-256 compression from that midstate.
+//! SHA-256 compression from that midstate. SHAKE sets hash with the Keccak
+//! sponge of keccak.zig; F, H and PRF fit one block, so one permutation each.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -13,7 +14,8 @@ const Address = address_mod.Address;
 
 const Sha512 = std.crypto.hash.sha2.Sha512;
 const HmacSha512 = std.crypto.auth.hmac.Hmac(Sha512);
-const Shake256 = std.crypto.hash.sha3.Shake256;
+const keccak = @import("../keccak.zig");
+const Shake256 = keccak.Shake256;
 
 const sha512_block_bytes = 128;
 const sha512_digest_bytes = 64;
@@ -123,7 +125,7 @@ pub fn Hash(comptime p: Params) type {
                     out.* = digest[0..n].*;
                 },
                 .shake => {
-                    var hasher = Shake256.init(.{});
+                    var hasher = Shake256.init();
                     var full: [address_mod.bytes_full]u8 = undefined;
                     address.toBytes(&full);
                     hasher.update(&self.pk_seed);
@@ -173,7 +175,7 @@ pub fn Hash(comptime p: Params) type {
         }
 
         fn shake(self: *const Self, address: *const Address, inputs: []const *const [n]u8, out: *[n]u8) void {
-            var hasher = Shake256.init(.{});
+            var hasher = Shake256.init();
             var full: [address_mod.bytes_full]u8 = undefined;
             address.toBytes(&full);
             hasher.update(&self.pk_seed);
@@ -198,7 +200,7 @@ pub fn Hash(comptime p: Params) type {
                     out.* = digest[0..n].*;
                 },
                 .shake => {
-                    var hasher = Shake256.init(.{});
+                    var hasher = Shake256.init();
                     hasher.update(sk_prf);
                     hasher.update(opt_rand);
                     for (message.slices()) |part| hasher.update(part);
@@ -230,7 +232,7 @@ pub fn Hash(comptime p: Params) type {
                     mgf1Sha256(randomizer, pk_seed, &inner, out);
                 },
                 .shake => {
-                    var hasher = Shake256.init(.{});
+                    var hasher = Shake256.init();
                     hasher.update(randomizer);
                     hasher.update(pk_seed);
                     hasher.update(pk_root);
@@ -398,4 +400,41 @@ test "PK.seed midstate is the zero-padded seed block and is reused unchanged" {
     context.f(&address, &pk_seed, &second);
     try testing.expectEqualSlices(u8, &first, &second);
     try testing.expectEqualSlices(u32, &expected, &context.midstate_sha256);
+}
+
+test "SHAKE F, H, T and PRF equal std's SHAKE256 over PK.seed || ADRS || M for every n" {
+    const StdShake256 = std.crypto.hash.sha3.Shake256;
+    inline for (.{ params.shake_128s, params.shake_192s, params.shake_256s }) |p| {
+        const n = p.n;
+        var pk_seed: [n]u8 = undefined;
+        for (&pk_seed, 0..) |*byte, index| byte.* = @truncate(index * 13 + 5);
+        const context = Hash(p).init(&pk_seed);
+        const address = testAddress();
+        var full: [address_mod.bytes_full]u8 = undefined;
+        address.toBytes(&full);
+        var input: [40 * n]u8 = undefined;
+        for (&input, 0..) |*byte, index| byte.* = @truncate(index * 7 + 1);
+        for ([_]usize{ 1, 2, 3, 35, 40 }) |blocks| {
+            var expected: [n]u8 = undefined;
+            var std_hasher = StdShake256.init(.{});
+            std_hasher.update(&pk_seed);
+            std_hasher.update(&full);
+            std_hasher.update(input[0 .. blocks * n]);
+            std_hasher.final(&expected);
+            var actual: [n]u8 = undefined;
+            switch (blocks) {
+                1 => context.f(&address, input[0..n], &actual),
+                2 => context.h(&address, input[0..n], input[n .. 2 * n], &actual),
+                else => context.t(&address, input[0 .. blocks * n], &actual),
+            }
+            try testing.expectEqualSlices(u8, &expected, &actual);
+            context.t(&address, input[0 .. blocks * n], &actual);
+            try testing.expectEqualSlices(u8, &expected, &actual);
+        }
+        var prf_out: [n]u8 = undefined;
+        context.prf(&address, input[0..n], &prf_out);
+        var f_out: [n]u8 = undefined;
+        context.f(&address, input[0..n], &f_out);
+        try testing.expectEqualSlices(u8, &f_out, &prf_out);
+    }
 }
