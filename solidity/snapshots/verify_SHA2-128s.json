@@ -1,0 +1,21 @@
+{
+  "calldata_eip2028": "127144",
+  "calldata_eip7623_floor": "338860",
+  "optimised_max": "827586",
+  "optimised_median": "791126",
+  "optimised_min": "768426",
+  "phase_compare": "336",
+  "phase_fors": "108231",
+  "phase_h_msg": "880",
+  "phase_hypertree": "698546",
+  "phase_layer_0": "116609",
+  "phase_layer_1": "89458",
+  "phase_layer_2": "98518",
+  "phase_layer_3": "89403",
+  "phase_layer_4": "98462",
+  "phase_layer_5": "112052",
+  "phase_layer_6": "94044",
+  "phase_setup": "1155",
+  "reference": "24366653",
+  "samples": "16"
+}

@@ -1,0 +1,350 @@
+{
+ "SHA2_128f": {
+  "t15": {
+   "digest": "8409009f2aeb27e48dd0469466e4537fdd228f1344159654c97328bc79f24095",
+   "preHash": 11
+  },
+  "t16": {
+   "digest": "0887ec5d867a52cd600729f30cb7a003498024d62b3a12076fac5124",
+   "preHash": 5
+  },
+  "t17": {
+   "digest": "6280285b381e37a22a631d7f69799a9faea33a6b4e65f9487f7dfe737d3b68100f863186f1464345a9872e96d07d4281fa610dfcd81f69f8d7a99ef0db5fcbf5",
+   "preHash": 3
+  },
+  "t18": {
+   "digest": "a8b346ceadf40a28835f2c04ff304c95db39eff1c63faa9df00c87ac89fbedb5df6b7863e8f31978105729acfae26d8aa336d1716dc35b35fbaaa8ff391270b9",
+   "preHash": 10
+  },
+  "t19": {
+   "digest": "afdb7714b1029102fcd13c7054880e52e07326b6ddb3fabe3e8964c9f8e68143",
+   "preHash": 6
+  },
+  "t20": {
+   "digest": "35e0a16a4a92f63cab78df6587ec8f227d995516c893d7a966db62a4",
+   "preHash": 7
+  },
+  "t21": {
+   "digest": "28dca08eb46d719af84dd6e1db71b25efc36385f342dcfa35c970495fd2410f73ef7941dc1770057715685a6f9d160a2",
+   "preHash": 9
+  },
+  "t22": {
+   "digest": "de9110a72d2beb39f6fe5673e790a13c429efafd41ad2dfd951ee0834eaa34c8",
+   "preHash": 1
+  },
+  "t23": {
+   "digest": "9b10ab821738e428eef675d6b943d438e6e0646c7396bd018df7e2d457267232b671e3edaf4599c4eb74c5ef2a00e550",
+   "preHash": 2
+  },
+  "t24": {
+   "digest": "ba575ef0fe99b095500236de2f4b12ed8c714a72b997d70c393fc55f92b18b1644906caa5b8d5649607db31c4b2ac8b47116a360f6eab1c4979f6ecaeace3ef0",
+   "preHash": 12
+  },
+  "t25": {
+   "digest": "80a54413f9675fdad2ea2c3b9ee3988e44085620d7b3b37a1af58e7d",
+   "preHash": 4
+  },
+  "t26": {
+   "digest": "76a6e3be683eaf7a1b60a7f0550847c59ad3f3e1a8399e6475a8aa90b319de3f",
+   "preHash": 8
+  },
+  "t27": {
+   "digest": "01233cf853c5b298813710f9d4a13509a3b7baae1e3885135680a72aaf0340ca",
+   "preHash": 6
+  },
+  "t28": {
+   "digest": "e5bb2614e0a3d746915e80ddb84e0abd7b638188236a6f1cf9a4c7f5323eae35b4efa3546e2ec1aa94fc667f0ed2018822d4f02bf20102d710d37c5f8d8ea16d",
+   "preHash": 10
+  }
+ },
+ "SHA2_128s": {
+  "t267": {
+   "digest": "62dbf169968d784efce035b90ea27ef87e67eddda3c415fa7c5e22f9d6b2a326134220a13c841a55435a53fbc222e8ac",
+   "preHash": 2
+  },
+  "t268": {
+   "digest": "b6fc1e5ab4c4edd4478d1809637db95d6318d027a1420ce4f8b87e87a3b99d37c6370d9c19e1fef20c43812b364351848f8e87cf974a5ce5d456613668a3a34f",
+   "preHash": 10
+  },
+  "t269": {
+   "digest": "86a8a264c57733ad9ac1186f8a900c81de6bed6d8da69293f7d18e83910753c71bb03a0560f732c5bbe29d2dc76e4d6b",
+   "preHash": 9
+  },
+  "t270": {
+   "digest": "74264fc606fbdad5d1dc46ef4ba1ee08fd0ad02ef960c5c1f7f076cfe3995ae1",
+   "preHash": 11
+  },
+  "t271": {
+   "digest": "c4711c406b114f3a433001f4cb114c05e591829e912a5eb1f82da7790d016f71",
+   "preHash": 8
+  },
+  "t272": {
+   "digest": "155582a6a3fdd8e5a82102d7331adbc2d26b3249176b0ca420a275c5",
+   "preHash": 4
+  },
+  "t273": {
+   "digest": "027d9e59108262ee4864affb177526f63baae1099b3825d0e7c43065863706ac",
+   "preHash": 1
+  },
+  "t274": {
+   "digest": "b959eba74fb6b6a4aafa128390ae8ec608751bb662de39be788a3498",
+   "preHash": 5
+  },
+  "t275": {
+   "digest": "448b61888036af417db639b64aabc2c4411a59b8b0a6de332311e1f86a96bf07",
+   "preHash": 6
+  },
+  "t276": {
+   "digest": "37a0854e525af911ee3a8292d92734654d835444ba7183fd56ce133368df24bdbd0e355ebf9a456e474998c73c9d917c4ffb861a2d60b2296801bfb79d16e1e6",
+   "preHash": 12
+  },
+  "t277": {
+   "digest": "7d151fb2028d9813697a28f07d50529061f3b7aeb0225b0c1fbfc4c09e549723cdaa8fd42e53bf9e6967feda74fbbf8b85331f515b3c826c2ac6438bf6d2c946",
+   "preHash": 3
+  },
+  "t278": {
+   "digest": "4630c9f82cc02a66e4921a76a3a7f2267f50fcb2a5e5eb108e74787f",
+   "preHash": 7
+  },
+  "t279": {
+   "digest": "0cb97652fb60fc455772210d259d3b8d7c6517967af47b83d03177d2c01342d7a095bae320ef939845846c37b0f82459c97b8796b3c4c38666337fabb1f689bb",
+   "preHash": 12
+  },
+  "t280": {
+   "digest": "6f821995457174c2a8ebdc7750b42a533f9e16205386d01d5ac7fbccfc5da0564a18c57c99018f2e77328010a4151c1a",
+   "preHash": 2
+  }
+ },
+ "SHA2_192f": {
+  "t43": {
+   "digest": "34b8741f6d83bb6e8555aa95595cc41e906081f5077daf5b3488f88fd3353fb7a5779075eb51986542327c8cd722a8949b82befb3b4803a78d2e49517fa22da5",
+   "preHash": 3
+  },
+  "t44": {
+   "digest": "2bd289cdeeb66a425b7b1f7e5a922cc6b244bb5bc9615c58db05d73fc231231c",
+   "preHash": 11
+  },
+  "t45": {
+   "digest": "eddc5efcd7bc05c51a7f9f9a252f26883bc219efe8d9b80fc0a02389",
+   "preHash": 5
+  },
+  "t46": {
+   "digest": "747982b0cc0917f0af925e76625e926586d0cc670812bbea906cb8d4b7f8046ed77b028c124bea47a785285c861c6ee8",
+   "preHash": 2
+  },
+  "t47": {
+   "digest": "fb9ca5477e26310107e9b48fec679fb7024c8ec0e3f97ae7fb778dac5ab9a43d",
+   "preHash": 8
+  },
+  "t48": {
+   "digest": "8bc8c7c54d610ccd5596b90310d22136f52a8ae620f0ba7ef73300cf",
+   "preHash": 4
+  },
+  "t49": {
+   "digest": "861487fabd51a63fc9d343351defca79f61e98f3d1f991ae239cecd8d84e1766",
+   "preHash": 6
+  },
+  "t50": {
+   "digest": "faaee04862937bb3e051120f595fb2ad1f978f017dbfc859b2bde64cbf32148bf84dcb30e720f56571bdfeb4fb514c2790dd5a93810a973bedcb48ac6533a56a",
+   "preHash": 10
+  },
+  "t51": {
+   "digest": "dc2de545fe141249592b143bfb6952f49560f0c162ba120517cef6e50665d63d995ba954538a295d886f6da33b737253",
+   "preHash": 9
+  },
+  "t52": {
+   "digest": "c8ca90480837bccacb880be02ad2620703cd6382e53ddb113ff0207821ebaacde6bad89b58b1323f587d6e099d2b5cda1899b417f95bc89e8eb3c974d5cb9fc4",
+   "preHash": 12
+  },
+  "t53": {
+   "digest": "85f074bb119b7b63ef4a057621c8702447d04d9d17349812c76635a0",
+   "preHash": 7
+  },
+  "t54": {
+   "digest": "19d7e61ccc06cb46b1497f50a14af000873b16f8cab758df623b6fdb9110d28a",
+   "preHash": 1
+  },
+  "t55": {
+   "digest": "fd992530479c11a452a7838d126f19fe41f333334961334410a0d5be4065d5154ad2411f2b83cb92b6b3fc1a172f154440845d54f8a987266a62be6213d09331",
+   "preHash": 3
+  },
+  "t56": {
+   "digest": "5defd4aa6ca5a9994edd1527289dcb6b76b93431d6e2ff247ca8f6ed",
+   "preHash": 7
+  }
+ },
+ "SHA2_192s": {
+  "t295": {
+   "digest": "7b88f77015e13897f416506d6744f86d6270558be9082df561dcde30cd735b41",
+   "preHash": 6
+  },
+  "t296": {
+   "digest": "043380e65d6bd05a8d0332fb034bf21f8c91c1ade5f6686a19e8b2eba3ca2b073cb0b9f14e7842361ae9e61fde2da368",
+   "preHash": 9
+  },
+  "t297": {
+   "digest": "564351cf493029e894474a601e9031c2e099c8e597b71b9b522d7b334a7b87731449d4570e1d43780b4cd432a193cfdd5f1a45b36903dcfd10e7ee23cd2db9fd",
+   "preHash": 3
+  },
+  "t298": {
+   "digest": "e47ce3c4d666a21be541fa17f011addd6e5f76f2b794d0481e31be657f6a48b9",
+   "preHash": 8
+  },
+  "t299": {
+   "digest": "b2113a9a616ee2d9ff5b3f5576916d8635564fb7606df0b042a39f293e76c9fc",
+   "preHash": 1
+  },
+  "t300": {
+   "digest": "2b243615a8efaf6a7d3e86f30105d336122d819017232585cf4d17c9",
+   "preHash": 4
+  },
+  "t301": {
+   "digest": "6d3408264e10e2e1efd22cb4ff259704fc076579a0dba6e2894bc440",
+   "preHash": 7
+  },
+  "t302": {
+   "digest": "6beb56e417d1876c46d654df694cd25a9419d67d7fc1c95aa421d4713d8ae2c5c3416aed7076b4f9da48d91320a468f1a1fe28f00c0bd088f3a9634fa9fd70d5",
+   "preHash": 12
+  },
+  "t303": {
+   "digest": "ffe2a956b30f026ae6dbf50a69320c6e67db7db15905acbd4b2d6c4e38e7de859c7b5fc8e59621c1abb9c153f5f72afe",
+   "preHash": 2
+  },
+  "t304": {
+   "digest": "b8281b041b7ec17776e6ec18e47dfa697c62a6617b47949cff7129593abc4ca722049d8a2b8565067f7f3a8dcc5094da09bf8e7218aded7559236b5e9d7c21f1",
+   "preHash": 10
+  },
+  "t305": {
+   "digest": "0b2374293cfa416e073805fb3428a0ea6b4b4bd54c781f349f00845910140cef",
+   "preHash": 11
+  },
+  "t306": {
+   "digest": "536c237d46b22e8569099ff1e801cc04f371915e576ac722d64f927d",
+   "preHash": 5
+  },
+  "t307": {
+   "digest": "d3d474c007cd82c21b77e157101ef234731af9ad9d8cda7329515b1b",
+   "preHash": 5
+  },
+  "t308": {
+   "digest": "8466b4f0f02699e4a7f16c17b3b2dcaca8aa61faed35f47c1423d08e73b7b74d",
+   "preHash": 8
+  }
+ },
+ "SHA2_256f": {
+  "t71": {
+   "digest": "a2b15dfff54505f840162ca6019d59e2a7a9d15e801205314faa64af7353617bba7e6fec033bc375271da73b94fd9092",
+   "preHash": 9
+  },
+  "t72": {
+   "digest": "ac787e632ac06d52e4aa6565b1931481704227ae8eaf13150143aaab52f8d843",
+   "preHash": 1
+  },
+  "t73": {
+   "digest": "27ad3fccfbfef4816875d7a7088ebd5944f20bf0e1e3a7117f307d78",
+   "preHash": 7
+  },
+  "t74": {
+   "digest": "e48ef0eb9578e6c58280c87b40e9f800671f3ba4dab59310b223c4f70f5b3567",
+   "preHash": 6
+  },
+  "t75": {
+   "digest": "29dc9f07177c7f1a8f55be4090cf788fd93b1d945633a5d2d57ba0369b21a91300432053ed74a4f21a1138311fe9c8ea5fe870fe5f60ab2804a0c7689e631732",
+   "preHash": 10
+  },
+  "t76": {
+   "digest": "ab451ec39f8ad04c931fc8f40b0fcdc4a59f98cc22913a32a9d12f4c7abbc93f35287d9b754a1d1e9cea218c78166a5e",
+   "preHash": 2
+  },
+  "t77": {
+   "digest": "78581e0b1aa737c8bf793c30b6bbeb0fd0342cae16a952d19349b51f7e161871af23e2653028df71f08d439c00907a296e048a08dbd639c7a3fe8bfb16e1432a",
+   "preHash": 12
+  },
+  "t78": {
+   "digest": "25988ad2c3f4a84f4daf069c9986b266fe96c2e5c236f579fb1e6313",
+   "preHash": 4
+  },
+  "t79": {
+   "digest": "6e12eef1d72e25f099960e225134695b23c5eed0284ab14a9cc1f2f9acb559b9",
+   "preHash": 8
+  },
+  "t80": {
+   "digest": "917a4a5303e3d8611cef01019e3159b13d30522f7f1d3284f99927a3147279d17d8b6a55b0ef084892b30c1cefbb9dce36668c9ec65259d79ed8d6e6e1a834aa",
+   "preHash": 3
+  },
+  "t81": {
+   "digest": "21371c287520644985fac6e11a0606cbbcfbdbbf578b3cf633ef5a25",
+   "preHash": 5
+  },
+  "t82": {
+   "digest": "40cf8da3991952e6b8d7ad5dbcc164d62fb998e529453511d160aecdaf74a7dd",
+   "preHash": 11
+  },
+  "t83": {
+   "digest": "ee9ccd88fc94af7af217b84b8dfc0f69de860b832ea1d1c1eca4e2f25bbbf7a2ad6d97765b18de52bedfc752b5dbee339b9eb8956c6ed6b6a1f68a1f72ebf8f2",
+   "preHash": 3
+  },
+  "t84": {
+   "digest": "5be1f0647b172f5dfbce73f8704613107cd0e1ebf83e198374766a44cb13f708",
+   "preHash": 8
+  }
+ },
+ "SHA2_256s": {
+  "t323": {
+   "digest": "0c3158e1a4a213829d017c14df65d528f6ce317241fcc7c817ec980e",
+   "preHash": 5
+  },
+  "t324": {
+   "digest": "aae6cfa94ea7fe1cd297efe901d58f754ae71c05360d7ff3c6f8e6f3",
+   "preHash": 4
+  },
+  "t325": {
+   "digest": "c031d801ea48f3024110a22b1de12aa7294aea2b27043d17c7ede01be313d163",
+   "preHash": 1
+  },
+  "t326": {
+   "digest": "421da0f1eb5ee8d765f9fd1ababd6244490dc6a390eb0a956a67a7ac0b68736583bff17d5c460251b7953bdd476e3898",
+   "preHash": 2
+  },
+  "t327": {
+   "digest": "b0f8415e50401ce3b1894758423a397d56746ff563692fb56f1a06f3f846601a",
+   "preHash": 6
+  },
+  "t328": {
+   "digest": "c3eeca8191c81f2f1d6a6ecc4601be8d060a40ee313d6d8b21407dbe96f6ee4dbc9cc412c80474e5c5d73bd8f7d30d0e2c6bbcb457a9f6e2f4abcad93c21bb55",
+   "preHash": 3
+  },
+  "t329": {
+   "digest": "1c05ba77ff3d527bcb9e2395450abaf9fffbea5c4294f9be06cb6401e4113702f98345e6d3f6f3b573050d09efd9d654",
+   "preHash": 9
+  },
+  "t330": {
+   "digest": "01181b4ada7b21439a1cce180eb92377f66e8b322e6a543557b0be0e3a625f97",
+   "preHash": 11
+  },
+  "t331": {
+   "digest": "4a660664399a62e9ff9f22bf762e33afe0718e9c34b888e31d960a9d4cf0bc36fddde8ced186fde3e83b5e36d4d404714fc704a9b6cb531a1f0f3e98c2eb76ea",
+   "preHash": 12
+  },
+  "t332": {
+   "digest": "b767d264df0393695f0c46294f5381043fa594e6d96a131f4fe9faa88978c39bd9723723adb584cada77d5eb30ca389f03ca676427096041b391cbabcc67fbc5",
+   "preHash": 10
+  },
+  "t333": {
+   "digest": "ccc1f8400418e19ef269809fc6ebf3d655b09f872697e88913ab7b80fefb531a",
+   "preHash": 8
+  },
+  "t334": {
+   "digest": "f34dd7b1fc32df2df1240897b2a1b031a352c766b2d7bbcfef53732c",
+   "preHash": 7
+  },
+  "t335": {
+   "digest": "cc6bc8d00e827ad2007f2fdbaf80e7a18054c5bf37c7bc7d7973ac9daaeff80b",
+   "preHash": 6
+  },
+  "t336": {
+   "digest": "ac278f3f8074f743c23e967ec968bd52a41f44345018c52a1e32fc3894b5ee36",
+   "preHash": 11
+  }
+ }
+}

@@ -1,0 +1,31 @@
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out"
+libs = []
+solc_version = "0.8.38"
+evm_version = "osaka"
+optimizer = true
+optimizer_runs = 200
+via_ir = false
+# The ACVP vectors and the fixtures are read by the tests.
+fs_permissions = [
+    { access = "read", path = "../vectors/acvp/sigVer" },
+    { access = "read", path = "./test/fixtures" },
+]
+gas_limit = "18446744073709551615"
+memory_limit = 1073741824
+
+[fuzz]
+runs = 64
+
+[profile.ci.fuzz]
+runs = 512
+
+[fmt]
+line_length = 120
+ignore = ["test/generated/**"]
+
+[lint]
+lint_on_build = false
