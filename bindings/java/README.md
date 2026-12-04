@@ -122,6 +122,15 @@ libc this JVM has mapped, and extracts it to a private temporary directory.
 `-Dfastslhdsa.library.path=/abs/path/libfastslhdsa_jni.so` loads a JNI library
 you built instead (`./gradlew nativeLibraries`, see `build/native-resources`).
 
+## Performance
+
+The binding adds one copy of each input into C memory and nothing else.
+SLH-DSA-SHA2-128s on an AMD EPYC 9255 (Zen 5), minimum over 9 interleaved
+runs on a shared machine, C ABI vs Java (`./gradlew bench`, src/test/c/cbench.c):
+verify 37.8 vs 37.7 us, one-shot hedged sign 33.6 vs 34.4 ms, Signer 1 thread
+25.4 vs 25.2 ms, Signer 4 threads 9.1 vs 8.2 ms (noise; medians were dominated
+by load from other jobs).
+
 ## Development
 
 ~~~sh

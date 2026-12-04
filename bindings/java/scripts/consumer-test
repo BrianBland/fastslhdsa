@@ -61,7 +61,7 @@ tasks.withType(JavaCompile).configureEach { options.release = 11 }
 test {
     useJUnitPlatform()
     systemProperty 'fastslhdsa.vectors.dir', '$vectors'
-    testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat 'full' }
+    testLogging { events = ['passed', 'failed', 'skipped']; exceptionFormat = 'full' }
 }
 tasks.register('runExample', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
