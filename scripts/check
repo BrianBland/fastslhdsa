@@ -61,6 +61,7 @@ wait_background_steps() {
         rm -f "$log" "$log.status"
     done
 }
+step "versions agree (scripts/set-version --check)" scripts/set-version --check
 background_step "test x86_64_v4 (avx-512, no sha-ni) ReleaseSafe" "$ZIG" build test -Doptimize=ReleaseSafe -Dtarget=x86_64-linux -Dcpu=x86_64_v4
 background_step "test aarch64 sha2 (qemu) ReleaseSafe" "$ZIG" build test -fqemu -Doptimize=ReleaseSafe -Dtarget=aarch64-linux -Dcpu=generic+sha2
 background_step "test aarch64 no-sha2 (qemu) ReleaseSafe" "$ZIG" build test -fqemu -Doptimize=ReleaseSafe -Dtarget=aarch64-linux -Dcpu=generic-sha2

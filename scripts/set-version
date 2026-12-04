@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""One version for every manifest, taken from build.zig.zon.
+
+scripts/set-version X.Y.Z   rewrite every manifest to X.Y.Z
+scripts/set-version --check fail unless every manifest says the build.zig.zon version
+scripts/set-version --print print the build.zig.zon version
+
+Each manifest field is one regular expression that must match exactly once; a
+manifest file under bindings/ that no entry names is an error, so a new
+binding cannot ship with a version this script does not keep in step.
+"""
+
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+VERSION_PATTERN = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
+ZON = "build.zig.zon"
+
+
+def full(major, minor, patch):
+    return f"{major}.{minor}.{patch}"
+
+
+def major_only(major, minor, patch):
+    return str(major)
+
+
+def minor_only(major, minor, patch):
+    return str(minor)
+
+
+def patch_only(major, minor, patch):
+    return str(patch)
+
+
+# (path, pattern, render). The pattern has exactly one group "v" around the value and must
+# match exactly once; render maps (major, minor, patch) to the text that replaces the group.
+CORE_FIELDS = [
+    (ZON, r'^    \.version = "(?P<v>[^"]+)",$', full),
+    ("include/fastslhdsa.h", r"^#define FASTSLHDSA_VERSION_MAJOR (?P<v>[0-9]+)$", major_only),
+    ("include/fastslhdsa.h", r"^#define FASTSLHDSA_VERSION_MINOR (?P<v>[0-9]+)$", minor_only),
+    ("include/fastslhdsa.h", r"^#define FASTSLHDSA_VERSION_PATCH (?P<v>[0-9]+)$", patch_only),
+    ("include/fastslhdsa.h", r'^#define FASTSLHDSA_VERSION_STRING "(?P<v>[^"]+)"$', full),
+    ("src/ffi/interface.zig", r"^pub const version_major = (?P<v>[0-9]+);$", major_only),
+    ("src/ffi/interface.zig", r"^pub const version_minor = (?P<v>[0-9]+);$", minor_only),
+    ("src/ffi/interface.zig", r"^pub const version_patch = (?P<v>[0-9]+);$", patch_only),
+]
+
+# Bindings join as they land.
+BINDING_FIELDS = []
+
+# File names that carry a package version. Every such file under bindings/ must be named
+# by a field above or listed in UNVERSIONED; a new manifest cannot drift unnoticed.
+MANIFEST_NAMES = re.compile(
+    r"^(pyproject\.toml|setup\.py|setup\.cfg|package\.json|package-lock\.json|Cargo\.toml|Cargo\.lock|"
+    r".*\.gemspec|version\.rb|Gemfile\.lock|.*\.csproj|Directory\.Build\.props|.*\.nuspec|pom\.xml|"
+    r"build\.gradle(\.kts)?|gradle\.properties|Package\.swift)$"
+)
+UNVERSIONED = set()
+SKIPPED_DIRECTORIES = {
+    "node_modules", "target", "build", "dist", ".venv", "venv", "obj", "bin", ".gradle",
+    "vendor", "zig-out", ".zig-cache", ".build", "out", "pkg",
+}
+
+
+def fail(message):
+    print(f"set-version: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def parse(version):
+    match = VERSION_PATTERN.match(version)
+    if match is None:
+        fail(f"{version!r} is not MAJOR.MINOR.PATCH")
+    parts = tuple(int(group) for group in match.groups())
+    assert full(*parts) == version
+    return parts
+
+
+def fields():
+    return CORE_FIELDS + BINDING_FIELDS
+
+
+def read(path):
+    file = ROOT / path
+    if not file.is_file():
+        fail(f"{path}: missing (listed in scripts/set-version)")
+    return file.read_text(encoding="utf-8")
+
+
+def single_match(path, text, pattern):
+    matches = list(re.finditer(pattern, text, flags=re.MULTILINE))
+    if len(matches) != 1:
+        fail(f"{path}: {pattern!r} matches {len(matches)} times, expected exactly 1")
+    return matches[0]
+
+
+def zon_version():
+    version = single_match(ZON, read(ZON), CORE_FIELDS[0][1]).group("v")
+    parse(version)
+    return version
+
+
+def unlisted_manifests():
+    listed = {path for path, _, _ in fields()} | UNVERSIONED
+    bindings = ROOT / "bindings"
+    if not bindings.is_dir():
+        return []
+    unlisted = []
+    for file in sorted(bindings.rglob("*")):
+        relative = file.relative_to(ROOT)
+        if any(part in SKIPPED_DIRECTORIES for part in relative.parts[:-1]):
+            continue
+        if file.is_file() and MANIFEST_NAMES.match(file.name) and relative.as_posix() not in listed:
+            unlisted.append(relative.as_posix())
+    return unlisted
+
+
+def check():
+    expected = parse(zon_version())
+    problems = []
+    for path, pattern, render in fields():
+        actual = single_match(path, read(path), pattern).group("v")
+        if actual != render(*expected):
+            problems.append(f"{path}: {actual!r}, expected {render(*expected)!r} ({pattern})")
+    for path in unlisted_manifests():
+        problems.append(f"{path}: manifest not listed in scripts/set-version")
+    if problems:
+        fail(f"versions disagree with {ZON} {full(*expected)}:\n  " + "\n  ".join(problems))
+    print(f"set-version: {len(fields())} fields agree on {full(*expected)}")
+
+
+def rewrite(version):
+    parts = parse(version)
+    unlisted = unlisted_manifests()
+    if unlisted:
+        fail("manifests not listed in scripts/set-version:\n  " + "\n  ".join(unlisted))
+    texts = {}
+    for path, pattern, render in fields():
+        text = texts.get(path) or read(path)
+        match = single_match(path, text, pattern)
+        texts[path] = text[: match.start("v")] + render(*parts) + text[match.end("v") :]
+    for path, text in texts.items():
+        (ROOT / path).write_text(text, encoding="utf-8")
+    check()
+
+
+def main(arguments):
+    if arguments == ["--check"]:
+        check()
+    elif arguments == ["--print"]:
+        print(zon_version())
+    elif len(arguments) == 1 and VERSION_PATTERN.match(arguments[0]):
+        rewrite(arguments[0])
+    else:
+        fail("usage: scripts/set-version MAJOR.MINOR.PATCH | --check | --print")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
