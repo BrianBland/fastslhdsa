@@ -14,6 +14,10 @@ const Scheme = slhdsa.SlhDsaSha2_128s;
 const Uncached = Scheme.Scheduled(0);
 const Cached = Scheme.Scheduled(2);
 const CachedLarge = Scheme.Scheduled(3);
+/// Every node of every cached tree stored (h' + 1 levels instead of h' - 4).
+/// Whole XMSS and FORS trees as jobs: the cost of splitting on one thread.
+const Coarse = Scheme.ScheduledShaped(0, .{ .xmss_subtree_height_max = Scheme.params.hp, .fors_subtree_height_max = Scheme.params.a });
+const CachedFull = Scheme.ScheduledShaped(2, .{ .cache_lowest_height = 0 });
 const Io = std.Io;
 
 const workers_max = 7;
@@ -24,7 +28,9 @@ const runs_max = 201;
 const threads_default = 5;
 const message = "bench-parallel message";
 
-const Sample = struct { nanoseconds: u64, cycles: u64 };
+/// Wall time, TSC cycles and CPU time of all threads of the process: on a
+/// machine shared with other work the CPU time moves least.
+const Sample = struct { nanoseconds: u64, cycles: u64, cpu_nanoseconds: u64 = 0 };
 
 fn rdtsc() u64 {
     if (builtin.cpu.arch != .x86_64) return 0;
@@ -41,35 +47,51 @@ const Timer = struct {
     io: Io,
     start: Io.Timestamp,
     start_cycles: u64,
+    start_cpu: Io.Timestamp,
 
     fn begin(io: Io) Timer {
-        return .{ .io = io, .start = Io.Clock.awake.now(io), .start_cycles = rdtsc() };
+        return .{ .io = io, .start = Io.Clock.awake.now(io), .start_cycles = rdtsc(), .start_cpu = Io.Clock.cpu_process.now(io) };
     }
 
     fn end(timer: Timer) Sample {
         const cycles = rdtsc() -% timer.start_cycles;
         const elapsed = timer.start.durationTo(Io.Clock.awake.now(timer.io));
-        return .{ .nanoseconds = @intCast(elapsed.nanoseconds), .cycles = cycles };
+        const cpu = timer.start_cpu.durationTo(Io.Clock.cpu_process.now(timer.io));
+        return .{ .nanoseconds = @intCast(elapsed.nanoseconds), .cycles = cycles, .cpu_nanoseconds = @intCast(cpu.nanoseconds) };
     }
 };
+
+/// The fastest run: the least disturbed by other load on a shared machine.
+fn minimumOf(samples: []const Sample) Sample {
+    var minimum = samples[0];
+    for (samples[1..]) |sample| {
+        minimum.nanoseconds = @min(minimum.nanoseconds, sample.nanoseconds);
+        minimum.cycles = @min(minimum.cycles, sample.cycles);
+    }
+    return minimum;
+}
 
 fn medianOf(samples: []const Sample) Sample {
     var nanoseconds: [runs_max]u64 = undefined;
     var cycles: [runs_max]u64 = undefined;
+    var cpu_nanoseconds: [runs_max]u64 = undefined;
     for (samples, 0..) |sample, index| {
         nanoseconds[index] = sample.nanoseconds;
         cycles[index] = sample.cycles;
+        cpu_nanoseconds[index] = sample.cpu_nanoseconds;
     }
     std.mem.sort(u64, nanoseconds[0..samples.len], {}, std.sort.asc(u64));
     std.mem.sort(u64, cycles[0..samples.len], {}, std.sort.asc(u64));
-    return .{ .nanoseconds = nanoseconds[samples.len / 2], .cycles = cycles[samples.len / 2] };
+    std.mem.sort(u64, cpu_nanoseconds[0..samples.len], {}, std.sort.asc(u64));
+    const middle = samples.len / 2;
+    return .{ .nanoseconds = nanoseconds[middle], .cycles = cycles[middle], .cpu_nanoseconds = cpu_nanoseconds[middle] };
 }
 
 fn milliseconds(nanoseconds: u64) f64 {
     return @as(f64, @floatFromInt(nanoseconds)) / std.time.ns_per_ms;
 }
 
-const Mode = enum { sequential, sequential_verify_after_sign, uncached, cached, cached_unchecked };
+const Mode = enum { sequential, sequential_verify_after_sign, uncached, cached, cached_unchecked, cached_full, coarse };
 
 const Config = struct {
     name: []const u8,
@@ -84,8 +106,11 @@ const Bench = struct {
     pools: []BenchPool,
     key_pair: *const Scheme.KeyPair,
     cache: *const Cached.Cache,
+    cache_full: *const CachedFull.Cache,
     uncached_state: Uncached.State = .init,
     cached_state: Cached.State = .init,
+    cached_full_state: CachedFull.State = .init,
+    coarse_state: Coarse.State = .init,
 
     fn sign(self: *Bench, config: *const Config, signature: *Scheme.Signature) !void {
         const secret_key = &self.key_pair.secret_key;
@@ -95,6 +120,8 @@ const Bench = struct {
             .sequential_verify_after_sign => try Scheme.sign(secret_key, message, "", null, .{ .verify_after_sign = true }, signature),
             .uncached => try Uncached.sign(pool, &self.uncached_state, {}, secret_key, message, "", null, config.options, signature),
             .cached => try Cached.sign(pool, &self.cached_state, self.cache, secret_key, message, "", null, config.options, signature),
+            .coarse => try Coarse.sign(pool, &self.coarse_state, {}, secret_key, message, "", null, config.options, signature),
+            .cached_full => try CachedFull.sign(pool, &self.cached_full_state, self.cache_full, secret_key, message, "", null, config.options, signature),
             .cached_unchecked => {
                 var options = config.options;
                 options.check_cache = false;
@@ -139,6 +166,10 @@ fn buildConfigs(configs: []Config, threads_max: u32) []Config {
         count += 1;
     }
     for ([_]u32{ 1, threads_max }) |threads| {
+        configs[count] = .{ .name = "scheduled, whole trees as jobs", .mode = .coarse, .threads = threads };
+        count += 1;
+        configs[count] = .{ .name = "cached 2 layers, all nodes", .mode = .cached_full, .threads = threads };
+        count += 1;
         configs[count] = .{ .name = "cached 2 layers unchecked", .mode = .cached_unchecked, .threads = threads };
         count += 1;
         configs[count] = .{ .name = "scheduled redundant_roots", .mode = .uncached, .threads = threads, .options = .{ .redundant_roots = true } };
@@ -151,30 +182,30 @@ fn buildConfigs(configs: []Config, threads_max: u32) []Config {
     return configs[0..count];
 }
 
-fn timeCacheBuild(io: Io, writer: *Io.Writer, pool: *BenchPool, cache: *Cached.Cache, secret_key: *const Scheme.SecretKey, redundant: bool) !void {
+fn timeCacheBuild(io: Io, writer: *Io.Writer, pool: *BenchPool, cache: anytype, secret_key: *const Scheme.SecretKey, redundant: bool) !void {
     const timer = Timer.begin(io);
     try cache.build(pool, secret_key, .{ .redundant = redundant });
     const sample = timer.end();
-    try writer.print("cache build 2 layers ({d} B), {d} threads, redundant {}: {d:.1} ms, {d} cycles\n", .{
-        @sizeOf(Cached.Cache), pool.threadCount(), redundant, milliseconds(sample.nanoseconds), sample.cycles,
+    const Cache = @typeInfo(@TypeOf(cache)).pointer.child;
+    try writer.print("cache build 2 layers, nodes from height {d} ({d} B), {d} threads, redundant {}: {d:.1} ms, {d} cycles\n", .{
+        Cache.lowest_stored_height, @sizeOf(Cache), pool.threadCount(), redundant, milliseconds(sample.nanoseconds), sample.cycles,
     });
     try writer.flush();
 }
 
-/// The third cache tier (all 2^18 layer-4 trees, about 4.3 GB): build time
+/// The third cache tier (all 2^18 layer-4 trees, nodes from height 5: about
+/// 280 MB with the cached WOTS+ signatures): build time
 /// with every thread and signing time on 1 and threads_max threads.
 fn benchLargeCache(io: Io, writer: *Io.Writer, pools: []BenchPool, key_pair: *const Scheme.KeyPair, expected: *const Scheme.Signature, runs: u32) !void {
     const memory = try std.heap.page_allocator.create(CachedLarge.Cache);
     defer std.heap.page_allocator.destroy(memory);
-    comptime std.debug.assert(!CachedLarge.Cache.trees_inline);
-    memory.trees = try std.heap.page_allocator.alloc(CachedLarge.Cache.Tree, CachedLarge.Cache.tree_count);
-    defer std.heap.page_allocator.free(memory.trees);
+    comptime std.debug.assert(CachedLarge.Cache.trees_inline);
     const pool = &pools[pools.len - 1];
     const timer = Timer.begin(io);
     try memory.build(pool, &key_pair.secret_key, .{ .redundant = false });
     const sample = timer.end();
     try writer.print("cache build 3 layers ({d} B), {d} threads, redundant false: {d:.1} s\n", .{
-        @sizeOf(CachedLarge.Cache) + CachedLarge.Cache.trees_bytes, pool.threadCount(), milliseconds(sample.nanoseconds) / std.time.ms_per_s,
+        @sizeOf(CachedLarge.Cache), pool.threadCount(), milliseconds(sample.nanoseconds) / std.time.ms_per_s,
     });
     try writer.flush();
     var state: CachedLarge.State = .init;
@@ -188,7 +219,9 @@ fn benchLargeCache(io: Io, writer: *Io.Writer, pools: []BenchPool, key_pair: *co
             if (!std.mem.eql(u8, &signature, expected)) return error.SignatureMismatch;
         }
         const median = medianOf(samples[0..runs]);
-        try writer.print("{s:<34} {d:>2} threads  {d:>9.3} ms  {d:>12} cycles\n", .{ "cached 3 layers (checked)", pools[pool_index].threadCount(), milliseconds(median.nanoseconds), median.cycles });
+        try writer.print("{s:<34} {d:>8} {d:>10.3} {d:>14} {d:>10.3}\n", .{
+            "cached 3 layers (checked)", pools[pool_index].threadCount(), milliseconds(median.nanoseconds), median.cycles, milliseconds(minimumOf(samples[0..runs]).nanoseconds),
+        });
     }
     memory.zeroize();
     try writer.flush();
@@ -223,10 +256,14 @@ pub fn main(init: std.process.Init) !void {
     try timeCacheBuild(io, writer, &pools[0], cache, &key_pair.secret_key, false);
     try timeCacheBuild(io, writer, &pools[arguments.threads_max - 1], cache, &key_pair.secret_key, false);
     try timeCacheBuild(io, writer, &pools[arguments.threads_max - 1], cache, &key_pair.secret_key, true);
+    const cache_full = try std.heap.page_allocator.create(CachedFull.Cache);
+    defer std.heap.page_allocator.destroy(cache_full);
+    defer cache_full.zeroize();
+    try timeCacheBuild(io, writer, &pools[arguments.threads_max - 1], cache_full, &key_pair.secret_key, false);
 
     var config_storage: [32]Config = undefined;
     const configs = buildConfigs(&config_storage, arguments.threads_max);
-    var bench: Bench = .{ .io = io, .pools = pools[0..arguments.threads_max], .key_pair = &key_pair, .cache = cache };
+    var bench: Bench = .{ .io = io, .pools = pools[0..arguments.threads_max], .key_pair = &key_pair, .cache = cache, .cache_full = cache_full };
     var signature: Scheme.Signature = undefined;
     for (0..arguments.runs) |run| {
         for (configs) |*config| {
@@ -236,10 +273,13 @@ pub fn main(init: std.process.Init) !void {
             if (!std.mem.eql(u8, &signature, &expected)) return error.SignatureMismatch;
         }
     }
-    try writer.print("{s:<34} {s:>10} {s:>12} {s:>16}\n", .{ "sign", "threads", "median ms", "median cycles" });
+    try writer.print("{s:<34} {s:>8} {s:>10} {s:>14} {s:>10} {s:>14}\n", .{ "sign", "threads", "median ms", "median cycles", "min ms", "median cpu ms" });
     for (configs) |*config| {
         const median = medianOf(config.samples[0..arguments.runs]);
-        try writer.print("{s:<34} {d:>10} {d:>12.3} {d:>16}\n", .{ config.name, config.threads, milliseconds(median.nanoseconds), median.cycles });
+        const minimum = minimumOf(config.samples[0..arguments.runs]);
+        try writer.print("{s:<34} {d:>8} {d:>10.3} {d:>14} {d:>10.3} {d:>14.3}\n", .{
+            config.name, config.threads, milliseconds(median.nanoseconds), median.cycles, milliseconds(minimum.nanoseconds), milliseconds(median.cpu_nanoseconds),
+        });
     }
     try writer.flush();
 
@@ -251,7 +291,9 @@ pub fn main(init: std.process.Init) !void {
         if (!valid) return error.VerifyFailed;
     }
     const verify_median = medianOf(&verify_samples);
-    try writer.print("{s:<34} {d:>10} {d:>12.3} {d:>16}\n", .{ "verify", 1, milliseconds(verify_median.nanoseconds), verify_median.cycles });
+    try writer.print("{s:<34} {d:>8} {d:>10.3} {d:>14} {d:>10.3}\n", .{
+        "verify", 1, milliseconds(verify_median.nanoseconds), verify_median.cycles, milliseconds(minimumOf(&verify_samples).nanoseconds),
+    });
     try writer.flush();
 
     if (arguments.cache_layers_3) try benchLargeCache(io, writer, pools[0..arguments.threads_max], &key_pair, &expected, arguments.runs);

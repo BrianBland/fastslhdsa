@@ -235,11 +235,52 @@ test "pre-hash and internal scheduled signing equal their sequential forms" {
 }
 
 test "cache layout: offsets, sizes and node positions" {
-    const Cache128s = cache_mod.KeyCache(params.sha2_128s, 2);
+    const p = params.sha2_128s;
+    const Cache128s = cache_mod.KeyCache(p, 2, cache_mod.lowestHeightDefault(p));
+    try testing.expectEqual(5, Cache128s.lowest_stored_height);
     try testing.expectEqual(1 + 512, Cache128s.tree_count);
     try testing.expectEqual(512, Cache128s.signature_count);
-    try testing.expectEqual(1023, Cache128s.tree_node_count);
-    const Cache128sLarge = cache_mod.KeyCache(params.sha2_128s, 3);
+    try testing.expectEqual(31, Cache128s.tree_node_count);
+    try testing.expectEqual(16, Cache128s.levelOffset(6));
+    try testing.expectEqual(30, Cache128s.levelOffset(9));
+    const Full128s = cache_mod.KeyCache(p, 2, 0);
+    try testing.expectEqual(1023, Full128s.tree_node_count);
+    try testing.expectEqual(1022, Full128s.levelOffset(9));
+    const Cache128sLarge = cache_mod.KeyCache(p, 3, cache_mod.lowestHeightDefault(p));
     try testing.expectEqual(1 + 512 + 512 * 512, Cache128sLarge.tree_count);
     try testing.expectEqual(512 + 512 * 512, Cache128sLarge.signature_count);
+    try testing.expect(Cache128sLarge.trees_inline);
+    try testing.expect(!cache_mod.KeyCache(p, 3, 0).trees_inline);
+}
+
+test "caches storing nodes from height 1 or 2 up equal sequential signing and detect corruption" {
+    const key_pair = testKeyPair(Fast, 9);
+    var expected: Fast.Signature = undefined;
+    try Fast.sign(&key_pair.secret_key, message, context_string, null, .{}, &expected);
+    const path = usedPath(&key_pair);
+    var pool: TestPool = undefined;
+    try pool.init(testing.io, 3);
+    defer pool.deinit();
+    inline for (.{ 1, 2 }) |lowest_height| {
+        const Scheduled = Fast.ScheduledShaped(2, .{ .cache_lowest_height = lowest_height });
+        const cache = try testing.allocator.create(Scheduled.Cache);
+        defer testing.allocator.destroy(cache);
+        try cache.build(&pool, &key_pair.secret_key, .{});
+        defer cache.zeroize();
+        var state: Scheduled.State = .init;
+        var signature: Fast.Signature = undefined;
+        for (0..4) |seed| {
+            try Scheduled.sign(&pool, &state, cache, &key_pair.secret_key, message, context_string, null, .{ .order_seed = seed, .redundant_roots = seed == 3 }, &signature);
+            try testing.expectEqualSlices(u8, &expected, &signature);
+        }
+        const lowest = Scheduled.Cache.lowest_layer;
+        const leaf = path.layer_leaf[lowest];
+        const stored = @constCast(cache.node(lowest, path.layer_tree[lowest], lowest_height, leaf >> lowest_height));
+        stored[3] ^= 0x10;
+        try testing.expectError(error.CacheMismatch, Scheduled.sign(&pool, &state, cache, &key_pair.secret_key, message, context_string, null, .{}, &signature));
+        try testing.expect(std.mem.allEqual(u8, &signature, 0));
+        stored[3] ^= 0x10;
+        try Scheduled.sign(&pool, &state, cache, &key_pair.secret_key, message, context_string, null, .{}, &signature);
+        try testing.expectEqualSlices(u8, &expected, &signature);
+    }
 }

@@ -20,7 +20,6 @@ const fault = @import("../fault.zig");
 const Params = @import("params.zig").Params;
 const Address = @import("address.zig").Address;
 const hash = @import("hash.zig");
-const merkle = @import("merkle.zig");
 const xmss_mod = @import("xmss.zig");
 const fors_mod = @import("fors.zig");
 const hypertree_mod = @import("hypertree.zig");
@@ -34,6 +33,9 @@ pub const Shape = struct {
     xmss_subtree_height_max: u32 = 5,
     /// FORS subtree jobs are at most 2^10 leaves (two PRF/F calls per leaf).
     fors_subtree_height_max: u32 = 10,
+    /// Lowest node height a KeyCache stores; null picks
+    /// cache.lowestHeightDefault.
+    cache_lowest_height: ?u32 = null,
 };
 
 pub const Error = error{ FaultDetected, CacheMismatch };
@@ -53,17 +55,6 @@ pub const Options = struct {
 
 const Copy = enum(u1) { primary, twin };
 const copies = 2;
-
-fn OffsetLeafSource(comptime Inner: type, comptime n: u32) type {
-    return struct {
-        inner: Inner,
-        first_leaf: u32,
-
-        pub fn leaves(self: *const @This(), first: u32, out: [][n]u8) void {
-            self.inner.leaves(self.first_leaf + first, out);
-        }
-    };
-}
 
 /// Root of the height-h subtree whose nodes are tree_number' = tree_number
 /// * 2^(H-h) + subtree at its top, as a node of the full height-H tree; auth
@@ -116,7 +107,8 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
         pub const Wots = Xmss.Wots;
         pub const Fors = fors_mod.Fors(p);
         pub const Hypertree = hypertree_mod.Hypertree(p);
-        pub const Cache = if (cached_layers > 0) cache_mod.KeyCache(p, cached_layers) else void;
+        pub const cache_lowest_height = shape.cache_lowest_height orelse cache_mod.lowestHeightDefault(p);
+        pub const Cache = if (cached_layers > 0) cache_mod.KeyCache(p, cached_layers, cache_lowest_height) else void;
         pub const CachePointer = if (cached_layers > 0) *const Cache else void;
 
         /// R || SIG_FORS || SIG_HT.
@@ -136,16 +128,13 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
         pub const fors_subtree_count: u32 = 1 << (p.a - fors_subtree_height);
         pub const xmss_job_count = fresh_layers * xmss_subtree_count;
         pub const fors_job_count = p.k * fors_subtree_count;
-        pub const tree_job_count_max = copies * (xmss_job_count + fors_job_count);
+        /// One job per cached layer recomputes the signing leaf's subtree
+        /// below the lowest stored height.
+        pub const cached_subtree_job_count = if (cached_layers > 0 and cache_lowest_height > 0) cached_layers else 0;
+        pub const tree_job_count_max = copies * (xmss_job_count + fors_job_count) + cached_subtree_job_count;
         /// Fresh WOTS signatures: every layer, or the fresh layers plus the
         /// lowest cached layer, which signs the top fresh root.
         pub const wots_job_count = if (cached_layers == 0) p.d else fresh_layers + 1;
-        const XmssSubtree = merkle.TreeHash(p, xmss_subtree_height, .xmss_node);
-        const ForsSubtree = merkle.TreeHash(p, fors_subtree_height, .fors_node);
-        const XmssSource = OffsetLeafSource(Xmss.LeafSource, n);
-        const ForsSource = OffsetLeafSource(Fors.LeafSource, n);
-        const xmss_local_mask = (@as(u32, 1) << xmss_subtree_height) - 1;
-        const fors_local_mask = (@as(u32, 1) << fors_subtree_height) - 1;
         const leaf_mask: u64 = Xmss.leaf_count - 1;
 
         /// What the caller derived from M' in the prepare step.
@@ -174,6 +163,7 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
         xmss_subtree_roots: [copies][fresh_layers][xmss_subtree_count][n]u8,
         fors_subtree_roots: [copies][p.k][fors_subtree_count][n]u8,
         layer_roots: [p.d][n]u8,
+        cached_subtree_roots: [cached_subtree_job_count][n]u8,
         fors_public_key: [n]u8,
         tree_job_count: u32,
         tree_order: [tree_job_count_max]u32,
@@ -195,6 +185,7 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
             .xmss_subtree_roots = undefined,
             .fors_subtree_roots = undefined,
             .layer_roots = undefined,
+            .cached_subtree_roots = undefined,
             .fors_public_key = undefined,
             .tree_job_count = 0,
             .tree_order = undefined,
@@ -232,7 +223,7 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
             Fors.indices(request.md, &self.fors_leaf_indices);
             self.splitLayers(request.tree_index, request.leaf_index);
             const copies_used: u32 = if (options.redundant_roots) copies else 1;
-            self.tree_job_count = copies_used * (xmss_job_count + fors_job_count);
+            self.tree_job_count = copies_used * (xmss_job_count + fors_job_count) + cached_subtree_job_count;
             assert(self.tree_job_count <= tree_job_count_max);
             for (self.tree_order[0..self.tree_job_count], 0..) |*slot, job| slot.* = @intCast(job);
             for (&self.wots_order, 0..) |*slot, job| slot.* = @intCast(job);
@@ -283,15 +274,19 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
         }
 
         /// Jobs in index order: XMSS subtrees (primary, then twin when
-        /// redundant), then FORS subtrees likewise, largest first.
+        /// redundant), the cached layers' signing subtrees, then FORS
+        /// subtrees like the XMSS ones, largest first.
         fn runTreeJob(self: *Self, job: u32) void {
             const copies_used: u32 = if (self.options.redundant_roots) copies else 1;
-            if (job < copies_used * xmss_job_count) {
+            const xmss_end = copies_used * xmss_job_count;
+            if (job < xmss_end) {
                 const copy: Copy = @fromBackingInt(@intCast(job / xmss_job_count));
                 const index = job % xmss_job_count;
                 self.xmssSubtree(copy, index / xmss_subtree_count, index % xmss_subtree_count);
+            } else if (job < xmss_end + cached_subtree_job_count) {
+                self.cachedSubtree(job - xmss_end);
             } else {
-                const fors_job = job - copies_used * xmss_job_count;
+                const fors_job = job - xmss_end - cached_subtree_job_count;
                 assert(fors_job < copies_used * fors_job_count);
                 const copy: Copy = @fromBackingInt(@intCast(fors_job / fors_job_count));
                 const index = fors_job % fors_job_count;
@@ -311,39 +306,39 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
             assert(subtree < xmss_subtree_count);
             const tree_address = self.layerAddress(layer);
             const leaf = self.layer_leaf[layer];
-            const holds_leaf = leaf >> @intCast(xmss_subtree_height) == subtree;
-            const source: XmssSource = .{
-                .inner = .{ .context = &self.context, .sk_seed = &self.sk_seed, .tree_address = tree_address },
-                .first_leaf = subtree << @intCast(xmss_subtree_height),
-            };
-            var node_address = tree_address;
-            node_address.setTypeAndClear(.tree);
-            var scratch: XmssSubtree.AuthPath = undefined;
-            const auth = if (copy == .primary and holds_leaf) self.layout.hypertree[layer].auth[0..xmss_subtree_height] else &scratch;
-            const local_leaf = if (holds_leaf) leaf & xmss_local_mask else 0;
+            const signs_leaf = copy == .primary and leaf >> @intCast(xmss_subtree_height) == subtree;
+            var scratch: [xmss_subtree_height][n]u8 = undefined;
+            const auth = if (signs_leaf) self.layout.hypertree[layer].auth[0..xmss_subtree_height] else &scratch;
             const root = &self.xmss_subtree_roots[@backingInt(copy)][layer][subtree];
-            XmssSubtree.compute(&self.context, &source, subtree, local_leaf, &node_address, auth, root);
+            Xmss.subtreeRootAndAuth(xmss_subtree_height, &self.context, &self.sk_seed, &tree_address, subtree, if (signs_leaf) leaf else null, auth, root);
+        }
+
+        /// The low authentication path of the signing leaf in cached layer
+        /// fresh_layers + index, from its subtree below the stored nodes.
+        fn cachedSubtree(self: *Self, index: u32) void {
+            if (comptime cached_subtree_job_count == 0) unreachable;
+            assert(index < cached_subtree_job_count);
+            const layer = fresh_layers + index;
+            const tree_address = self.layerAddress(layer);
+            const leaf = self.layer_leaf[layer];
+            const auth = self.layout.hypertree[layer].auth[0..cache_lowest_height];
+            const subtree = leaf >> @intCast(cache_lowest_height);
+            Xmss.subtreeRootAndAuth(cache_lowest_height, &self.context, &self.sk_seed, &tree_address, subtree, leaf, auth, &self.cached_subtree_roots[index]);
         }
 
         fn forsSubtree(self: *Self, copy: Copy, tree: u32, subtree: u32) void {
             assert(tree < p.k);
             assert(subtree < fors_subtree_count);
             const leaf = self.fors_leaf_indices[tree];
-            const holds_leaf = leaf >> @intCast(fors_subtree_height) == subtree;
+            const signs_leaf = copy == .primary and leaf >> @intCast(fors_subtree_height) == subtree;
             const tree_signature = &self.layout.fors[tree];
-            if (copy == .primary and holds_leaf) {
+            if (signs_leaf) {
                 Fors.secret(&self.context, &self.sk_seed, &self.fors_address, tree * Fors.leaf_count + leaf, &tree_signature.secret);
             }
-            const source: ForsSource = .{
-                .inner = .{ .context = &self.context, .sk_seed = &self.sk_seed, .address = self.fors_address, .tree_number = tree },
-                .first_leaf = subtree << @intCast(fors_subtree_height),
-            };
-            var node_address = self.fors_address;
-            var scratch: ForsSubtree.AuthPath = undefined;
-            const auth = if (copy == .primary and holds_leaf) tree_signature.auth[0..fors_subtree_height] else &scratch;
-            const local_leaf = if (holds_leaf) leaf & fors_local_mask else 0;
+            var scratch: [fors_subtree_height][n]u8 = undefined;
+            const auth = if (signs_leaf) tree_signature.auth[0..fors_subtree_height] else &scratch;
             const root = &self.fors_subtree_roots[@backingInt(copy)][tree][subtree];
-            ForsSubtree.compute(&self.context, &source, tree * fors_subtree_count + subtree, local_leaf, &node_address, auth, root);
+            Fors.subtreeRootAndAuth(fors_subtree_height, &self.context, &self.sk_seed, &self.fors_address, tree, subtree, if (signs_leaf) leaf else null, auth, root);
         }
 
         /// After every tree job: FORS public key and the root of every layer.
@@ -367,7 +362,7 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
             if (cached_layers == 0) {
                 if (!std.crypto.timing_safe.eql([n]u8, self.layer_roots[p.d - 1], self.pk_root)) return error.FaultDetected;
             } else {
-                self.copyCachedLayers();
+                try self.copyCachedLayers();
             }
             self.phase = .wots;
         }
@@ -398,15 +393,21 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
 
         /// Authentication paths, roots and the WOTS signatures of the cached
         /// layers above the lowest cached one.
-        fn copyCachedLayers(self: *Self) void {
+        fn copyCachedLayers(self: *Self) Error!void {
             comptime assert(cached_layers > 0);
             for (fresh_layers..p.d) |layer_index| {
                 const layer: u32 = @intCast(layer_index);
                 const tree = self.layer_tree[layer];
                 const leaf = self.layer_leaf[layer];
                 const layer_signature = &self.layout.hypertree[layer];
-                self.cache.authPath(layer, tree, leaf, &layer_signature.auth);
-                fault.inject(.cache_entry, std.mem.asBytes(&layer_signature.auth));
+                const stored_auth = layer_signature.auth[cache_lowest_height..];
+                self.cache.authPath(layer, tree, leaf, stored_auth);
+                fault.inject(.cache_entry, std.mem.sliceAsBytes(stored_auth));
+                if (cache_lowest_height > 0) {
+                    const stored = self.cache.node(layer, tree, cache_lowest_height, leaf >> @intCast(cache_lowest_height));
+                    const computed = &self.cached_subtree_roots[layer - fresh_layers];
+                    if (!std.crypto.timing_safe.eql([n]u8, stored.*, computed.*)) return error.CacheMismatch;
+                }
                 self.layer_roots[layer] = self.cache.root(layer, tree).*;
                 fault.inject(.cache_entry, &self.layer_roots[layer]);
                 if (layer > fresh_layers) {
