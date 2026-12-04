@@ -160,7 +160,8 @@ table-2 sets at about 320 gas per hash.
 SHA-512 (`Sha512Reference`). It is the oracle.
 
 `SLHDSACore` is the optimised verifier, one inline-assembly block (`memory-safe`,
-legacy pipeline and via-IR both compile) shared by the six set libraries, which
+legacy pipeline and via-IR both compile; via-IR measures 704,226 gas for
+SHA2-128s and 18,658,486 for SHA2-192s) shared by the six set libraries, which
 pass their parameters as one packed constant:
 
 - Every tweakable hash input lives in one buffer, PK.seed || zeros || ADRSc ||
