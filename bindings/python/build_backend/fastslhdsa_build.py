@@ -244,6 +244,11 @@ def compile_library(target: str, work: Path) -> Path:
         "--cache-dir",
         os.environ.get("FASTSLHDSA_ZIG_CACHE_DIR") or str(work / "zig-cache"),
     ]
+    jobs = os.environ.get("FASTSLHDSA_ZIG_JOBS")
+    if jobs:
+        if not jobs.isdigit() or int(jobs) < 1:
+            raise BuildError(f"fastslhdsa: FASTSLHDSA_ZIG_JOBS must be a positive integer, not {jobs!r}")
+        command.append(f"-j{jobs}")
     print(f"fastslhdsa: compiling the native library for {target}: {' '.join(command)}", file=sys.stderr)
     completed = subprocess.run(command, cwd=source, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if completed.returncode != 0:

@@ -23,6 +23,7 @@ dependency by pip.
 - `FASTSLHDSA_ZIG=/path/to/zig`: use that Zig 0.17.1; `ziglang` is then not requested.
 - `FASTSLHDSA_ZIG_CACHE_DIR=<dir>`: keep Zig's build cache there instead of a
   temporary directory (repeated builds reuse it).
+- `FASTSLHDSA_ZIG_JOBS=<n>`: limit Zig to n parallel jobs (`zig build -j<n>`).
 - `FASTSLHDSA_DIST=<dir>`: package `<dir>/<target>/lib/<library>` from a prebuilt
   `zig build dist` tree, no compiler at all.
 - An sdist made by this backend carries the Zig sources under `zig-src/` and
