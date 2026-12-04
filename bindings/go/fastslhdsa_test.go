@@ -76,6 +76,9 @@ func TestParameterSets(t *testing.T) {
 func TestRoundTripAllSets(t *testing.T) {
 	for _, set := range ParameterSets() {
 		t.Run(set.String(), func(t *testing.T) {
+			if testing.Short() && set != Default && strings.HasSuffix(set.String(), "s") {
+				t.Skip("-short: the small-signature sets other than the default are slow to sign")
+			}
 			pk, sk := mustKey(t, set)
 			context := WithContext([]byte("ctx"))
 			signature, err := Sign(sk, message, context)

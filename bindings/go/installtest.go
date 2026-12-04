@@ -33,6 +33,7 @@ func main() {
 	dist := flag.String("dist", "", "zig build dist output (zig-out/dist)")
 	allowMissing := flag.Bool("allow-missing", false, "allow a dist with only some platforms (local testing)")
 	race := flag.Bool("race", false, "run the tests with -race")
+	short := flag.Bool("short", false, "run the tests with -short (skips the slow small-signature sets' round trips)")
 	keep := flag.Bool("keep", false, "keep the temporary directory")
 	flag.Parse()
 	if *dist == "" {
@@ -69,6 +70,9 @@ func main() {
 	testArgs := []string{"test", "-count=1", "-v"}
 	if *race {
 		testArgs = append(testArgs, "-race")
+	}
+	if *short {
+		testArgs = append(testArgs, "-short")
 	}
 	run(consumer, environment, "go", append(testArgs, modulePath)...)
 	run(consumer, environment, "go", "vet", modulePath)
