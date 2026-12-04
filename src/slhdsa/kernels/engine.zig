@@ -200,6 +200,7 @@ test "stream engines match portable compression" {
     var prng = std.Random.DefaultPrng.init(test_seed + 1);
     if (sha256.x86.compiles and sha256.x86.detect()) {
         for (0..16) |_| try expectEngineMatchesPortable(Streams(sha256.x86, 8), prng.random());
+        for (0..16) |_| try expectEngineMatchesPortable(Streams(sha256.x86, 4), prng.random());
     }
     if (sha256.aarch64.compiles and sha256.aarch64.detect()) {
         for (0..16) |_| try expectEngineMatchesPortable(Streams(sha256.aarch64, 8), prng.random());

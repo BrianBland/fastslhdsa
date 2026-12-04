@@ -14,24 +14,31 @@ const aarch64 = @import("../../sha256/aarch64.zig");
 pub const Backend = enum {
     /// The scalar reference path of hash.zig, one compression at a time.
     portable,
-    /// x86 SHA extensions, streams_sha interleaved independent streams.
+    /// x86 SHA extensions, streams_sha_x86 interleaved independent streams.
     sha_ni,
     /// Transposed multi-buffer over lanes_avx2 lanes of 256-bit vectors.
     avx2,
     /// Transposed multi-buffer over lanes_avx512 lanes of 512-bit vectors.
     avx512,
-    /// Armv8 SHA2 instructions, streams_sha interleaved independent streams.
+    /// Armv8 SHA2 instructions, streams_sha_aarch64 interleaved independent streams.
     aarch64,
 };
 
 pub const lanes_avx2 = 8;
 pub const lanes_avx512 = 32;
-pub const streams_sha = 8;
+/// Interleaved SHA streams: each holds two state and four schedule vectors, so 8 streams
+/// fit the 32 vector registers of AVX-512 and Armv8 and 4 fit the 16 of SSE/AVX2.
+pub const streams_sha_wide = 8;
+pub const streams_sha_narrow = 4;
 
 const has_avx512 = builtin.cpu.arch == .x86_64 and
     builtin.cpu.has(.x86, .avx512f) and
     builtin.cpu.has(.x86, .avx512vl);
 const has_avx2 = builtin.cpu.arch == .x86_64 and builtin.cpu.has(.x86, .avx2);
+
+/// Streams of the x86 SHA-NI engine: wide when AVX-512 gives 32 vector registers.
+pub const streams_sha_x86 = if (has_avx512) streams_sha_wide else streams_sha_narrow;
+pub const streams_sha_aarch64 = streams_sha_wide;
 
 /// Whether the target's comptime CPU features run backend.
 pub fn supported(backend: Backend) bool {

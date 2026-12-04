@@ -191,6 +191,12 @@ test "tree kernels on SHA-NI streams equal the scalar trees" {
     try expectEngine(engine.Streams(sha256.x86, 8), prng.random());
 }
 
+test "tree kernels on 4 SHA-NI streams equal the scalar trees" {
+    if (!(sha256.x86.compiles and sha256.x86.detect())) return error.SkipZigTest;
+    var prng = std.Random.DefaultPrng.init(test_seed + 4);
+    try expectEngine(engine.Streams(sha256.x86, 4), prng.random());
+}
+
 test "tree kernels on Armv8 SHA2 streams equal the scalar trees" {
     if (!(sha256.aarch64.compiles and sha256.aarch64.detect())) return error.SkipZigTest;
     var prng = std.Random.DefaultPrng.init(test_seed + 3);

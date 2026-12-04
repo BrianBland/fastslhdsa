@@ -16,8 +16,8 @@ pub fn EngineOf(comptime selected: backend.Backend) type {
         .portable => @compileError("the portable backend runs the scalar path"),
         .avx512 => engine.Transposed(backend.lanes_avx512),
         .avx2 => engine.Transposed(backend.lanes_avx2),
-        .sha_ni => engine.Streams(sha256.x86, backend.streams_sha),
-        .aarch64 => engine.Streams(sha256.aarch64, backend.streams_sha),
+        .sha_ni => engine.Streams(sha256.x86, backend.streams_sha_x86),
+        .aarch64 => engine.Streams(sha256.aarch64, backend.streams_sha_aarch64),
     };
 }
 

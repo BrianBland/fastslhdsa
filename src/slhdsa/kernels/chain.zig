@@ -224,6 +224,7 @@ test "chains of every lane equal the scalar WOTS+ chain" {
             try expectChainsMatchScalar(engine.Transposed(8), p, prng.random());
             try expectChainsMatchScalar(engine.Transposed(32), p, prng.random());
             if (sha256.x86.compiles and sha256.x86.detect()) try expectChainsMatchScalar(engine.Streams(sha256.x86, 8), p, prng.random());
+            if (sha256.x86.compiles and sha256.x86.detect()) try expectChainsMatchScalar(engine.Streams(sha256.x86, 4), p, prng.random());
             if (sha256.aarch64.compiles and sha256.aarch64.detect()) try expectChainsMatchScalar(engine.Streams(sha256.aarch64, 8), p, prng.random());
         }
     }
