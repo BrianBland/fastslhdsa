@@ -56,9 +56,50 @@ jobs:
     permissions:
       contents: read
 
+  solidity:
+    needs: verify
+    uses: ./.github/workflows/solidity.yml # zizmor: ignore[self-repository] actionlint 1.7.12 rejects the $/ form
+    permissions:
+      contents: read
+
+  formal:
+    needs: verify
+    uses: ./.github/workflows/formal.yml # zizmor: ignore[self-repository] actionlint 1.7.12 rejects the $/ form
+    permissions:
+      contents: read
+
+  # One job per binding: its release packages, built from the tested dist and tested once
+  # more as installed packages on Linux. Each uploads a package-<language> artifact.
+  package-python:
+    name: package python
+    needs: [verify, build-and-test]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Wheels and sdist, twine check, installed wheel tested
+        run: .github/scripts/bindings/python.sh package dist package
+        env:
+          PYTHON: python
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-python
+          path: package
+          if-no-files-found: error
+
   assets:
     name: release assets
-    needs: [verify, build-and-test]
+    needs: [verify, build-and-test, solidity, formal, package-python]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -70,6 +111,12 @@ jobs:
         with:
           name: dist
           path: dist
+      - name: Every binding's packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: assets
       - name: Per-target archives and the wasm module
         run: .github/scripts/archive-dist.sh dist "$VERSION" assets
         env:
@@ -124,3 +171,24 @@ jobs:
           TAG: ${{ needs.verify.outputs.tag }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+
+  # Package registries: NOT SET UP. No trusted publisher exists on any registry; these jobs
+  # run only from a manual run on a tag with dry_run off and publish_registries on, and
+  # never from a tag push. docs/RELEASING.md (appendix) lists the setup each one needs.
+  publish-pypi:
+    name: publish to PyPI (not set up)
+    needs: [verify, github-release]
+    if: needs.verify.outputs.publish == 'true' && inputs.publish_registries
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      id-token: write # PyPI trusted publishing and PEP 740 attestations
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package-python
+          path: python
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: python
+          skip-existing: true

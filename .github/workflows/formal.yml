@@ -1,0 +1,46 @@
+# The Lean 4 project in formal/: formal/check builds every proof, rejects sorry and
+# unexpected axioms, checks the vendored specification against its upstream digests and
+# runs the executable specification on the NIST ACVP vectors. Runs on pushes that touch
+# it and from release.yml.
+name: formal
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - "formal/**"
+      - "vectors/acvp/**"
+      - ".github/workflows/formal.yml"
+      - ".github/scripts/install-tool.sh"
+
+permissions: {}
+
+concurrency:
+  group: formal-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lean:
+    name: lake build and formal/check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install elan v4.5.0 (pinned sha256)
+        run: >-
+          .github/scripts/install-tool.sh
+          https://github.com/leanprover/elan/releases/download/v4.5.0/elan-x86_64-unknown-linux-gnu.tar.gz
+          797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4
+          "$RUNNER_TEMP/elan-init"
+      - name: Lean toolchain of formal/lean-toolchain
+        run: |
+          elan-init -y --no-modify-path --default-toolchain none
+          echo "$HOME/.elan/bin" >>"$GITHUB_PATH"
+      - name: formal/check
+        run: formal/check

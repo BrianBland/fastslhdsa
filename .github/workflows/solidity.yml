@@ -1,0 +1,44 @@
+# The on-chain verifier in solidity/: solidity/check runs the generated-file checks,
+# formatting, the solc build and every Foundry test (NIST ACVP vectors, fixtures signed by
+# the Zig library, properties, gas snapshots), then the Solar build and tests.
+# Runs on pushes that touch it and from release.yml.
+name: solidity
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - "solidity/**"
+      - "vectors/acvp/**"
+      - ".github/workflows/solidity.yml"
+      - ".github/scripts/install-tool.sh"
+
+permissions: {}
+
+concurrency:
+  group: solidity-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  foundry:
+    name: solidity/check (solc and Solar)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Foundry v1.10.1 with Solar 0.3.1 (pinned sha256)
+        run: >-
+          .github/scripts/install-tool.sh
+          https://github.com/foundry-rs/foundry/releases/download/v1.10.1/foundry_v1.10.1_linux_amd64.tar.gz
+          577ba5548f74748c7e75bd324a98084b8812b1a34001b5c9527c832975ad06bc
+          "$RUNNER_TEMP/foundry"
+      - name: Versions
+        run: forge --version && solar --version
+      - name: solidity/check
+        run: solidity/check
