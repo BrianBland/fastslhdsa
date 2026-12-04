@@ -17,6 +17,14 @@ const Params = fastslhdsa.slhdsa.Params;
 const Status = interface.Status;
 const Param = interface.Param;
 
+/// A library inside someone else's process: no per-thread signal stack (a
+/// 256 KiB thread-local buffer every host thread would carry) and no
+/// segfault handler of its own.
+pub const std_options: std.Options = .{
+    .signal_stack_size = null,
+    .enable_segfault_handler = false,
+};
+
 pub const Error = error{
     InvalidSignature,
     BadParam,

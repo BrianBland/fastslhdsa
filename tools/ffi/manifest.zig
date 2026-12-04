@@ -1,6 +1,6 @@
 //! zig build dist: writes SHA256SUMS for the files of zig-out/dist.
-//! Arguments: output path, then pairs of (directory under dist, file path).
-//! Each line is "<sha256 hex>  <directory>/<basename>", sorted by name.
+//! Arguments: output path, then pairs of (installed path, file path).
+//! Each line is "<sha256 hex>  <installed path below dist/>", sorted by name.
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -23,11 +23,10 @@ pub fn main(init: std.process.Init) !void {
     const count = (args.len - 2) / 2;
     if (count > entries_max) return error.TooManyFiles;
     for (entries[0..count], 0..) |*entry, index| {
-        const directory = args[2 + 2 * index];
+        const installed = args[2 + 2 * index];
         const path = args[3 + 2 * index];
         const prefix = "dist/";
-        const relative = if (std.mem.startsWith(u8, directory, prefix)) directory[prefix.len..] else directory;
-        entry.name = try std.fmt.allocPrint(arena, "{s}/{s}", .{ relative, std.fs.path.basename(path) });
+        entry.name = if (std.mem.startsWith(u8, installed, prefix)) installed[prefix.len..] else installed;
         const bytes = try std.Io.Dir.cwd().readFileAlloc(io, path, arena, .limited(file_bytes_max));
         std.crypto.hash.sha2.Sha256.hash(bytes, &entry.digest, .{});
     }

@@ -765,6 +765,41 @@ static void test_concurrent_use(void) {
 }
 #endif
 
+#if HAVE_THREADS
+enum { SMALL_STACK_BYTES = 256 * 1024 };
+
+/* docs/ABI.md: every call fits in 256 KiB of the caller's stack. */
+static void *sign_on_small_stack(void *argument) {
+    int32_t param = *(const int32_t *)argument;
+    uint8_t pk[FASTSLHDSA_PUBLIC_KEY_BYTES_MAX], sk[FASTSLHDSA_SECRET_KEY_BYTES_MAX];
+    size_t pk_len = fastslhdsa_public_key_bytes(param), sk_len = fastslhdsa_secret_key_bytes(param), len = 0;
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_keygen(param, pk, pk_len, sk, sk_len));
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_sign(param, sk, sk_len, (const uint8_t *)"s", 1, NULL, 0, sig_c, sizeof(sig_c), &len));
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_sign_prehash(param, FASTSLHDSA_PREHASH_SHA2_512, sk, sk_len, (const uint8_t *)"s", 1, NULL,
+                                                        0, sig_c, sizeof(sig_c), &len));
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_verify_prehash(param, FASTSLHDSA_PREHASH_SHA2_512, pk, pk_len, (const uint8_t *)"s", 1,
+                                                          NULL, 0, sig_c, len));
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_signer_init(signer_memory, fastslhdsa_signer_size(param, 1), param, sk, sk_len, 2, 1));
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_signer_sign(signer_memory, (const uint8_t *)"s", 1, NULL, 0, sig_c, sizeof(sig_c), &len));
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_signer_destroy(signer_memory));
+    return NULL;
+}
+
+static void test_small_stack(int quick) {
+    int32_t param;
+    for (param = 1; param <= PARAM_COUNT; param++) {
+        pthread_attr_t attributes;
+        pthread_t thread;
+        if (quick && !is_fast_set(param)) continue;
+        CHECK(pthread_attr_init(&attributes) == 0);
+        CHECK(pthread_attr_setstacksize(&attributes, SMALL_STACK_BYTES) == 0);
+        CHECK(pthread_create(&thread, &attributes, sign_on_small_stack, &param) == 0);
+        CHECK(pthread_join(thread, NULL) == 0);
+        pthread_attr_destroy(&attributes);
+    }
+}
+#endif
+
 /* ------------------------------------------------------------ randomized boundary */
 
 static size_t random_length(size_t exact) {
@@ -877,6 +912,7 @@ int main(int argc, char **argv) {
     PHASE(test_signers(quick));
 #if HAVE_THREADS
     PHASE(test_concurrent_use());
+    PHASE(test_small_stack(quick));
 #endif
     printf("%d checks, %d failed\n", checks, failures);
     return failures == 0 ? 0 : 1;

@@ -10,8 +10,13 @@ The contract every language binding follows. Read it with
   `zig-out/include/fastslhdsa.h`. `-Dtarget=<triple>` cross-builds;
   `zig build dist` builds every release target into `zig-out/dist/<target>/`
   with `zig-out/dist/SHA256SUMS`. wasm32 builds `fastslhdsa.wasm` (see below).
-- On Windows define `FASTSLHDSA_STATIC` before including the header when
-  linking the static library.
+- On Windows the static library is `fastslhdsa_static.lib` (`fastslhdsa.lib`
+  is the DLL's import library); define `FASTSLHDSA_STATIC` before including
+  the header when linking the static one.
+- Every call needs at most 256 KiB of the calling thread's stack (measured:
+  at most 128 KiB for every parameter set, one-shot and signer calls; the
+  C tests sign on a 256 KiB thread). The library's thread-local storage is
+  under 128 bytes per thread, and it installs no signal handlers.
 - One x86_64 or aarch64 binary runs on every CPU of its architecture: the
   library picks its SHA-256 code path (AVX-512, SHA-NI, AVX2, Armv8 SHA2,
   portable) from the running CPU at the first call.

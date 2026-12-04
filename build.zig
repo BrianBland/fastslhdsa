@@ -446,19 +446,24 @@ fn installFfi(b: *std.Build, step: *std.Build.Step, artifacts: FfiArtifacts, dir
     const dest_dir: std.Build.Step.InstallArtifact.Options.Dir = .{ .override = .{ .custom = lib_dir } };
     for ([_]?*std.Build.Step.Compile{ artifacts.static, artifacts.shared, artifacts.wasm }) |maybe| {
         const artifact = maybe orelse continue;
-        const is_windows_dll = artifact.rootModuleTarget().os.tag == .windows and artifact.isDynamicLibrary();
+        const windows = artifact.rootModuleTarget().os.tag == .windows;
+        const is_windows_dll = windows and artifact.isDynamicLibrary();
+        // On Windows the static library and the DLL's import library would both be
+        // fastslhdsa.lib: the static one is fastslhdsa_static.lib.
+        const file_name = if (windows and !artifact.isDynamicLibrary() and artifact.kind == .lib) "fastslhdsa_static.lib" else artifact.out_filename;
         const install = b.addInstallArtifact(artifact, .{
             .dest_dir = dest_dir,
+            .dest_sub_path = file_name,
             .implib_dir = if (is_windows_dll) dest_dir else .disabled,
             .pdb_dir = .disabled,
             .h_dir = .disabled,
         });
         step.dependOn(&install.step);
         if (manifest) |run| {
-            run.addArg(lib_dir);
+            run.addArg(b.fmt("{s}/{s}", .{ lib_dir, file_name }));
             run.addFileArg(artifact.getEmittedBin());
             if (is_windows_dll) {
-                run.addArg(lib_dir);
+                run.addArg(b.fmt("{s}/fastslhdsa.lib", .{lib_dir}));
                 run.addFileArg(artifact.getEmittedImplib());
             }
         }
@@ -466,7 +471,7 @@ fn installFfi(b: *std.Build, step: *std.Build.Step, artifacts: FfiArtifacts, dir
     const header = b.addInstallFileWithDir(b.path("include/fastslhdsa.h"), .{ .custom = header_dir }, "fastslhdsa.h");
     step.dependOn(&header.step);
     if (manifest) |run| {
-        run.addArg(header_dir);
+        run.addArg(b.fmt("{s}/fastslhdsa.h", .{header_dir}));
         run.addFileArg(b.path("include/fastslhdsa.h"));
     }
 }
