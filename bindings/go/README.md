@@ -121,3 +121,22 @@ all of it against the installed copy. `bench/ab.sh` compares the binding with
 the C API.
 
 The example: `go run ./example`.
+
+## Performance
+
+The binding adds one cgo call per operation and copies nothing but the
+signature it returns. `bench/ab.sh` runs the C API (`testdata/bench.c`) and
+the binding on the same static library, rounds interleaved. SHA2-128s on an
+AMD EPYC 9255 (Zen 5) shared with other jobs (load average 4 to 10, niced),
+pinned to two CPUs except the 4-thread Signer, minimum of 15 rounds (9 for
+the 4-thread Signer):
+
+| Operation | C API | Go binding | Overhead |
+| --- | --- | --- | --- |
+| Sign, one-shot | 33.57 ms | 34.13 ms | +1.7% |
+| Signer.SignMessage, 1 thread | 26.48 ms | 26.44 ms | -0.2% |
+| Signer.SignMessage, 4 threads | 13.42 ms | 13.14 ms | -2.1% |
+| Verify | 41.7 us | 42.4 us | +1.7% |
+
+Medians on the loaded machine scatter by more than these differences; the
+absolute times are slower than on an idle machine.

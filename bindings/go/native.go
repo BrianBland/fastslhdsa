@@ -154,6 +154,8 @@ func build(args []string) error {
 	if target.key != hostKey() {
 		command.Args = append(command.Args, "-Dtarget="+target.zigTarget)
 	}
+	// FASTSLHDSA_ZIG_FLAGS adds zig build flags, such as -j2.
+	command.Args = append(command.Args, strings.Fields(os.Getenv("FASTSLHDSA_ZIG_FLAGS"))...)
 	command.Dir, command.Stdout, command.Stderr = repository, os.Stdout, os.Stderr
 	fmt.Fprintln(os.Stderr, "fastslhdsa native:", strings.Join(command.Args, " "))
 	if err := command.Run(); err != nil {

@@ -15,7 +15,7 @@ cpu_single="${FASTSLHDSA_BENCH_CPU:-2}"
 declare -A iterations=([sign]=40 [signer1]=40 [signer4]=100 [verify]=2000)
 declare -A gobench=([sign]=BenchmarkSign$ [signer1]=BenchmarkSignerSign/threads=1$ [signer4]=BenchmarkSignerSign/threads=4$ [verify]=BenchmarkVerify$)
 echo "load: $(cut -d' ' -f1-3 /proc/loadavg)  cpu: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
-for op in sign signer1 signer4 verify; do
+for op in ${FASTSLHDSA_BENCH_OPS:-sign signer1 signer4 verify}; do
   pin=(taskset -c "$cpu_single")
   [[ $op == signer4 ]] && pin=()
   : > "$work/c.$op"; : > "$work/go.$op"
