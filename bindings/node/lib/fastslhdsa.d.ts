@@ -111,7 +111,8 @@ export interface ContextOptions {
 export interface SignerOptions {
   /** 0 (default): min(logical CPUs, 8); 1: no extra thread; at most 16. WebAssembly: 0 or 1. */
   readonly threads?: number;
-  /** Top hypertree layers to cache: 0, 1 or 2 (default, fastest). */
+  /** Top hypertree layers to cache: 0, 1 or 2 (fastest signing). Default 2 for the
+   * native addon, 1 for WebAssembly, where building 2 layers takes minutes. */
   readonly cacheLayers?: 0 | 1 | 2;
 }
 

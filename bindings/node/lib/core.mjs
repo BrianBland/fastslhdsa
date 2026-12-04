@@ -10,7 +10,11 @@ const ABI_VERSION = 1;
 const CONTEXT_BYTES_MAX = 255;
 const THREADS_MAX = 16;
 const CACHE_LAYERS_MAX = 2;
-const CACHE_LAYERS_DEFAULT = 2;
+/** Default cache layers: 2 is fastest per signature; building it takes a
+ * second natively but minutes in single-threaded portable WebAssembly, where
+ * the default is 1. */
+const CACHE_LAYERS_DEFAULT_NATIVE = 2;
+const CACHE_LAYERS_DEFAULT_WASM = 1;
 const MODE_HEDGED = 0;
 const MODE_DETERMINISTIC = 1;
 const PREHASH_PURE = 0;
@@ -225,8 +229,8 @@ function contextOf(options) {
   return requireBytes(options.context, 'context');
 }
 
-function signerOptions(options) {
-  if (options === undefined) return { threads: 0, cacheLayers: CACHE_LAYERS_DEFAULT };
+function signerOptions(options, cacheLayersDefault) {
+  if (options === undefined) return { threads: 0, cacheLayers: cacheLayersDefault };
   if (typeof options !== 'object' || options === null) throw new TypeError('options must be an object like { threads, cacheLayers }');
   for (const key of Object.keys(options)) {
     if (key !== 'threads' && key !== 'cacheLayers') {
@@ -234,7 +238,7 @@ function signerOptions(options) {
     }
   }
   const threads = options.threads ?? 0;
-  const cacheLayers = options.cacheLayers ?? CACHE_LAYERS_DEFAULT;
+  const cacheLayers = options.cacheLayers ?? cacheLayersDefault;
   if (!Number.isInteger(threads) || threads < 0 || threads > THREADS_MAX) {
     throw new RangeError('threads must be an integer from 0 (automatic) to ' + THREADS_MAX);
   }
@@ -262,6 +266,7 @@ function hex(bytes) {
  * of its own; every key and signer holds its own. */
 function createApi(backend, backendName) {
   checkBackend(backend);
+  const cacheLayersDefault = backendName === 'wasm' ? CACHE_LAYERS_DEFAULT_WASM : CACHE_LAYERS_DEFAULT_NATIVE;
 
   function fail(status) {
     const message = backend.statusString(status);
@@ -539,7 +544,7 @@ function createApi(backend, backendName) {
 
     constructor(secretKey, options, token, handle) {
       requireSecretKey(secretKey);
-      const { threads, cacheLayers } = signerOptions(options);
+      const { threads, cacheLayers } = signerOptions(options, cacheLayersDefault);
       this.#set = secretKey.parameterSet;
       const id = ParameterSet.idOf(this.#set);
       if (token === internal) {
@@ -553,7 +558,7 @@ function createApi(backend, backendName) {
     /** As new Signer(...), with the slow init (cache build) on the thread pool. */
     static async create(secretKey, options) {
       requireSecretKey(secretKey);
-      const { threads, cacheLayers } = signerOptions(options);
+      const { threads, cacheLayers } = signerOptions(options, cacheLayersDefault);
       const id = ParameterSet.idOf(secretKey.parameterSet);
       const handle = Signer.#allocate(id, cacheLayers);
       const signer = new Signer(secretKey, options, internal, handle);

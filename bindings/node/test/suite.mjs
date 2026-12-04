@@ -14,7 +14,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const vectorsDir = process.env.FASTSLHDSA_VECTORS ?? path.join(here, '..', '..', '..', 'vectors');
 /** Every case of every set with FASTSLHDSA_KAT=full; else all of SHA2-128s and a few of the others. */
 const fullKat = process.env.FASTSLHDSA_KAT === 'full';
-const SAMPLE_CASES = 2;
+/** Cases per group of the sampled sets: portable wasm signs about 30x slower. */
+const sampleCases = (backend) => (backend === 'wasm' ? 1 : 2);
 
 export const fromHex = (text) => Uint8Array.from(text.match(/../g) ?? [], (byte) => parseInt(byte, 16));
 export const toHex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
@@ -26,8 +27,8 @@ function acvp(mode, setName) {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
-function casesOf(setName, tests) {
-  return fullKat || setName === 'SLH-DSA-SHA2-128s' ? tests : tests.slice(0, SAMPLE_CASES);
+function casesOf(backend, setName, tests) {
+  return fullKat || setName === 'SLH-DSA-SHA2-128s' ? tests : tests.slice(0, sampleCases(backend));
 }
 
 export function runSuite(api, label) {
@@ -58,7 +59,7 @@ export function runSuite(api, label) {
     const cases = [];
     for (const group of acvp('sigGen', parameterSet.name).testGroups) {
       if (!group.deterministic || group.signatureInterface !== 'external') continue;
-      for (const vector of casesOf(parameterSet.name, group.tests)) cases.push({ group, vector });
+      for (const vector of casesOf(api.info.backend, parameterSet.name, group.tests)) cases.push({ group, vector });
     }
     return cases;
   }
@@ -87,10 +88,13 @@ export function runSuite(api, label) {
     }
   });
 
+  // The 2-layer cache takes minutes to build in portable wasm; 1 there.
+  const cacheLayersMax = api.info.backend === 'wasm' ? 1 : 2;
+
   test(label + ': ACVP sigGen deterministic through a cached Signer (SHA2-128s)', () => {
     for (const { group, vector } of sigGenCases(set)) {
       const secretKey = SecretKey.fromBytes(set, fromHex(vector.sk));
-      const signer = new Signer(secretKey, { threads, cacheLayers: 2 });
+      const signer = new Signer(secretKey, { threads, cacheLayers: cacheLayersMax });
       secretKey.close();
       assert.equal(toHex(signVector(signer, null, group, vector).toBytes()), vector.signature, 'tc ' + vector.tcId);
       signer.close();
@@ -102,7 +106,7 @@ export function runSuite(api, label) {
       let checked = 0;
       for (const group of acvp('sigVer', parameterSet.name).testGroups) {
         if (group.signatureInterface !== 'external') continue;
-        for (const vector of casesOf(parameterSet.name, group.tests)) {
+        for (const vector of casesOf(api.info.backend, parameterSet.name, group.tests)) {
           const publicKey = PublicKey.fromBytes(parameterSet, fromHex(vector.pk));
           const msg = fromHex(vector.message);
           const signature = fromHex(vector.signature);

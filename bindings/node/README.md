@@ -50,6 +50,10 @@ verify(signer.publicKey, message, signature, { context: new TextEncoder().encode
 ```
 
 Without `using` (Node < 24), call `signer.close()` (or `await signer.closeAsync()`) in a `finally`.
+`cacheLayers` defaults to 2 in Node.js and to 1 with WebAssembly, where the
+single-threaded portable code takes minutes to build two layers.
+TypeScript: the types use `Symbol.dispose`; compile with `lib` including
+`esnext.disposable` (or `esnext`), or `skipLibCheck`.
 
 Everything else: `signDeterministic`, `signPrehash(secretKey, message, PreHash.SHA2_256)`,
 `signPrehashDeterministic`, `verifyPrehash`, `keygenFromSeed(set, seed)`,
