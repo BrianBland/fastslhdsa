@@ -38,6 +38,9 @@ pub const FaultSpec = struct {
     point: fault.Point,
     position_permille: u32 = 0,
     bit: u32 = 0,
+    /// Counts the hit from the last one instead (0 is the last hit): the
+    /// per-layer WOTS+ signatures make up far less than 0.1% of chain hits.
+    from_end: ?u32 = null,
 };
 
 pub const Spec = struct {
@@ -243,8 +246,10 @@ fn locate(comptime layers: u32, corruption: Corruption, trees: []u8, signatures:
             return trees[tree_start + tree_bytes - params.n ..][0..params.n];
         },
         .wots_signature => {
-            if (signatures.len == 0 or cached_layer == fresh_layers) return null;
-            const wots = layer_signature[0 .. params.wots_chains * params.n];
+            // Cached WOTS+ signatures exist only above the lowest cached layer.
+            if (layers < 2 or signatures.len == 0) return null;
+            const wots_layer = fresh_layers + 1 + corruption.position_permille * (layers - 1) / permille;
+            const wots = clean[layer_start + wots_layer * params.layer_signature_bytes ..][0 .. params.wots_chains * params.n];
             const start = std.mem.indexOf(u8, signatures, wots) orelse return null;
             const chain = corruption.position_permille % params.wots_chains;
             return signatures[start + chain * params.n ..][0..params.n];
@@ -288,7 +293,8 @@ fn checkFault(
     }
     const hits = census.hits[@backingInt(point)];
     assert(hits > 0);
-    const plan: fault.Plan = .{ .point = point, .occurrence = hits * fault_spec.position_permille / permille, .bit = fault_spec.bit };
+    const occurrence = if (fault_spec.from_end) |back| hits - 1 - @min(back, hits - 1) else hits * fault_spec.position_permille / permille;
+    const plan: fault.Plan = .{ .point = point, .occurrence = occurrence, .bit = fault_spec.bit };
     @memset(&signature, 0xa5);
     fault.begin(plan);
     const result = sign(Scheduled, runner, state, cache, request, options, &signature);
@@ -314,12 +320,15 @@ fn checkFault(
 }
 
 const seed_stream_base: u64 = 3 << 32;
+/// Fewer than the chain hits of one per-layer WOTS+ signature.
+const seed_fault_from_end_max = 200;
 
 /// The seed mode's scheduled case: a short message signed with a seed-drawn
 /// thread count and job order, then with a cached top layer whose
 /// authentication path gets one flipped bit, then serially with
-/// redundant_roots and a fault in the last 0.1% of WOTS+ chain hits (the
-/// per-layer WOTS+ signatures, after the root comparison).
+/// redundant_roots and a fault in one of the last WOTS+ chain hits (the
+/// final verification, or the per-layer WOTS+ signatures after the root
+/// comparison when there is none).
 pub fn runSeed(sim: *simulation.Simulation, seed: u64) !void {
     var prng = std.Random.DefaultPrng.init(seed +% seed_stream_base);
     const random = prng.random();
@@ -343,7 +352,7 @@ pub fn runSeed(sim: *simulation.Simulation, seed: u64) !void {
     const specs = [_]Spec{
         .{ .threads = 1 + random.uintLessThan(u32, threads_max), .order_seed = random.int(u64) },
         .{ .threads = 2, .cache_layers = 1, .key = key, .corrupt = .{ .target = .auth_path, .position_permille = random.uintLessThan(u32, permille), .bit = random.int(u32) } },
-        .{ .threads = 1, .redundant_roots = true, .fault = .{ .point = .wots_chain, .position_permille = permille - 1, .bit = random.int(u32) } },
+        .{ .threads = 1, .redundant_roots = true, .fault = .{ .point = .wots_chain, .from_end = random.uintLessThan(u32, seed_fault_from_end_max), .bit = random.int(u32) } },
     };
     for (&specs) |*spec| try run(sim, spec, &request, &key_pair.public_key, &clean);
 }

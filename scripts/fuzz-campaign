@@ -254,7 +254,10 @@ def scheduled_spec(rng, weights, description):
         scheduled["key"] = rng.randrange(2)
         scheduled["check_cache"] = pick(rng, weights["check_cache"]) == "true"
         if rng.random() < weights["corrupt"]:
-            scheduled["corrupt"] = {"target": pick(rng, weights["corrupt_target"]), "position_permille": rng.randint(0, 999), "bit": rng.getrandbits(32)}
+            targets = dict(weights["corrupt_target"])
+            if scheduled["cache_layers"] < 2:
+                targets.pop("wots_signature", None)
+            scheduled["corrupt"] = {"target": pick(rng, targets), "position_permille": rng.randint(0, 999), "bit": rng.getrandbits(32)}
     scheduled["redundant_roots"] = rng.random() < weights["redundant_roots"]
     scheduled["verify_after_sign"] = rng.random() < weights["verify_after_sign"]
     if rng.random() < weights["fault"]:

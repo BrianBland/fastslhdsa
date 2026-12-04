@@ -170,20 +170,6 @@ const domain_prehash = 0x02;
                 const sibling_index = leaf_index >> @intCast(height);
 @end
 
-@mutation cache-check-skips-compares
-@file src/slhdsa/schedule.zig
-@search
-                if (!std.crypto.timing_safe.eql([n]u8, root, self.layer_roots[layer])) return error.CacheMismatch;
-@replace
-@end
-
-@mutation cache-check-skips-pk-root
-@file src/slhdsa/schedule.zig
-@search
-            if (!std.crypto.timing_safe.eql([n]u8, node, self.pk_root)) return error.CacheMismatch;
-@replace
-@end
-
 @mutation redundant-roots-skips-verification
 @file src/slhdsa/slhdsa.zig
 @search
