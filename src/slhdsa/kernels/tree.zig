@@ -127,6 +127,69 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
             T.laneBytes(value, lane, &target.signature[chain]);
         }
 
+        /// WOTS+ public keys of the valid key pairs first .. first + valid when they are fewer
+        /// than the lanes: their valid * len chains run as flat jobs (key pair major) across
+        /// the lanes, and the chain ends are regrouped one key pair per lane for T_len.
+        fn wotsLeavesFlat(context: *const Context, tree_address: *const Address, first: u32, valid: usize, capture: ?Capture, capture_lane: usize) Value {
+            assert(valid >= 1);
+            assert(valid < lanes);
+            assert(capture_lane < valid);
+            var prf_uniform = T.uniformOf(tree_address);
+            prf_uniform.type = .wots_prf;
+            var hash_uniform = prf_uniform;
+            hash_uniform.type = .wots_hash;
+            const first_words = T.addressWords(prf_uniform, @splat(first), zero, zero);
+            const prf_prefix = engine.RoundsPrefix.init(midstateOf(context), &T.uniformWords(rounds_uniform_wots, &first_words));
+            const hash_first_words = T.addressWords(hash_uniform, @splat(first), zero, zero);
+            const hash_prefix = engine.RoundsPrefix.init(midstateOf(context), &T.uniformWords(rounds_uniform_wots, &hash_first_words));
+            const jobs_count: u32 = @intCast(valid * len);
+            var ends: [len]Value = @splat(@splat(zero));
+            var job_first: u32 = 0;
+            while (job_first < jobs_count) : (job_first += lanes) {
+                const batch_valid = @min(lanes, jobs_count - job_first);
+                var key_pair_lanes: [lanes]u32 = @splat(first);
+                var chain_lanes: [lanes]u32 = @splat(0);
+                for (0..batch_valid) |lane| {
+                    const job = job_first + @as(u32, @intCast(lane));
+                    key_pair_lanes[lane] = first + job / len;
+                    chain_lanes[lane] = job % len;
+                }
+                const prf_address = T.addressWords(prf_uniform, key_pair_lanes, chain_lanes, zero);
+                var value = context.sk_seed;
+                Chains.chain(&prf_prefix, &prf_address, 0, 1, &value, batch_valid, false);
+                const address = T.addressWords(hash_uniform, key_pair_lanes, chain_lanes, zero);
+                const capture_first = first + @as(u32, @intCast(capture_lane));
+                const captures = capture != null and std.mem.indexOfScalar(u32, key_pair_lanes[0..batch_valid], capture_first) != null;
+                if (captures) {
+                    captureFlat(capture.?, &key_pair_lanes, &chain_lanes, capture_first, batch_valid, 0, &value);
+                    for (0..w - 1) |step| {
+                        Chains.chain(&hash_prefix, &address, @intCast(step), 1, &value, batch_valid, true);
+                        captureFlat(capture.?, &key_pair_lanes, &chain_lanes, capture_first, batch_valid, @intCast(step + 1), &value);
+                    }
+                } else {
+                    Chains.chain(&hash_prefix, &address, 0, w - 1, &value, batch_valid, true);
+                }
+                for (0..batch_valid) |lane| {
+                    var bytes: [n]u8 = undefined;
+                    T.laneBytes(&value, lane, &bytes);
+                    T.setLaneBytes(&ends[chain_lanes[lane]], key_pair_lanes[lane] - first, &bytes);
+                }
+            }
+            var leaf = publicKeys(context, tree_address, T.iota(first), &ends, valid);
+            injectLanes(.wots_public_key, &leaf, valid);
+            return leaf;
+        }
+
+        /// The captured key pair's chains in a flat batch whose value is steps along.
+        fn captureFlat(target: Capture, key_pair_lanes: *const [lanes]u32, chain_lanes: *const [lanes]u32, capture_key_pair: u32, batch_valid: usize, steps: u32, value: *const Value) void {
+            for (0..batch_valid) |lane| {
+                if (key_pair_lanes[lane] != capture_key_pair) continue;
+                const chain = chain_lanes[lane];
+                assert(target.lengths[chain] < w);
+                if (target.lengths[chain] == steps) T.laneBytes(value, lane, &target.signature[chain]);
+            }
+        }
+
         /// WOTS+ public keys of key pairs first .. first + lanes of the tree at tree_address.
         fn wotsLeaves(context: *const Context, tree_address: *const Address, first: u32, valid: usize, capture: ?Capture, capture_lane: usize) Value {
             var prf_uniform = T.uniformOf(tree_address);
@@ -292,7 +355,10 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
             caches: *[2]PrefixCache,
         ) Value {
             return switch (kind) {
-                .xmss => wotsLeaves(context, address, first, valid, capture, capture_lane),
+                .xmss => if (valid < lanes)
+                    wotsLeavesFlat(context, address, first, valid, capture, capture_lane)
+                else
+                    wotsLeaves(context, address, first, valid, capture, capture_lane),
                 .fors => forsLeaves(context, address, first, valid, &caches[0], &caches[1]),
             };
         }
