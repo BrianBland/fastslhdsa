@@ -1,5 +1,5 @@
 name = "fastslhdsa_formal"
-defaultTargets = ["Spec", "SpecExt", "Fastslhdsa", "acvp"]
+defaultTargets = ["Spec", "SpecExt", "Fastslhdsa", "acvp", "oracle"]
 
 [[lean_lib]]
 name = "Spec"
@@ -18,3 +18,7 @@ root = "Acvp"
 [[lean_exe]]
 name = "hashbench"
 root = "Bench.HashBench"
+
+[[lean_exe]]
+name = "oracle"
+root = "Oracle"
