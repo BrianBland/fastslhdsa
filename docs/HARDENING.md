@@ -87,6 +87,21 @@ another randomizer, which reveals nothing (hedged signing draws R at random
 anyway). The design assumes one fault per signing: a second fault that
 skips the comparison meant to catch the first is outside it.
 
+## Cost
+
+The second computations redo the tree work below the checked roots: every
+fresh XMSS tree but an uncached top one, and FORS. Verification and R add
+well under 1%. On SHA2-128s (AMD EPYC 9255, ReleaseFast, a shared and
+loaded machine, fastest of 21 interleaved runs on one pinned CPU): sequential
+signing 30.9 ms hardened against 16.6 ms unhardened (1.86x); scheduled on one
+thread 31.8 against 17.0 ms; with a 2-layer key cache 25.8 against 12.5 ms.
+`zig build bench-parallel -Doptimize=ReleaseFast -Dunsafe_unhardened_bench=true`
+prints the current figures for every thread count.
+
+The FIPS 205 component algorithms (`Fors`, `Xmss`, `Hypertree`) stay public
+as building blocks: they produce parts of a signature and run no checks.
+Only the signing functions above release signatures.
+
 ## Unhardened mode, for measurement only
 
 `src/slhdsa/hardening.zig` defines `Mode.unhardened`: signing without any of
