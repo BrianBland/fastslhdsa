@@ -97,9 +97,84 @@ jobs:
           path: package
           if-no-files-found: error
 
+  package-node:
+    name: package node
+    needs: [verify, build-and-test]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Zig (pinned sha256)
+        run: .github/scripts/install-zig.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Addons for every target (zig cc), one npm tarball, installed and tested
+        run: .github/scripts/bindings/node.sh package dist package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-node
+          path: package
+          if-no-files-found: error
+
+  package-rust:
+    name: package rust
+    needs: [verify, build-and-test]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: .crate files of fastslhdsa-sys and fastslhdsa with the prebuilt libraries
+        run: .github/scripts/bindings/rust.sh package dist package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-rust
+          path: package
+          if-no-files-found: error
+
+  package-ruby:
+    name: package ruby
+    needs: [verify, build-and-test]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        with:
+          ruby-version: "3.4"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Platform gems and the all-platform gem, the gem of this machine installed and tested
+        run: .github/scripts/bindings/ruby.sh package dist package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-ruby
+          path: package
+          if-no-files-found: error
+
   assets:
     name: release assets
-    needs: [verify, build-and-test, solidity, formal, package-python]
+    needs: [verify, build-and-test, solidity, formal, package-python, package-node, package-rust, package-ruby]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -171,6 +246,32 @@ jobs:
           TAG: ${{ needs.verify.outputs.tag }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+
+  go-module-tag:
+    name: Go module tag
+    needs: [verify, github-release]
+    if: needs.verify.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write # push the tag bindings/go/v<version>
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: bindings/go/go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Commit the libraries on a child of the release commit, tag it, push the tag only
+        run: .github/scripts/go-module-tag.sh dist "$VERSION"
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
 
   # Package registries: NOT SET UP. No trusted publisher exists on any registry; these jobs
   # run only from a manual run on a tag with dry_run off and publish_registries on, and

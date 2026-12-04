@@ -104,3 +104,116 @@ jobs:
           PYTHON: python
           FASTSLHDSA_GIT_URL: ${{ github.server_url }}/${{ github.repository }}
           FASTSLHDSA_GIT_REV: ${{ github.sha }}
+
+  node:
+    name: node on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.runners) }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Zig (pinned sha256)
+        run: .github/scripts/install-zig.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: clone, npm install (builds with Zig), npm pack; tests and KATs on the installed tarball
+        run: .github/scripts/bindings/node.sh test
+        env:
+          FASTSLHDSA_GIT_URL: ${{ github.server_url }}/${{ github.repository }}
+          FASTSLHDSA_GIT_REV: ${{ github.sha }}
+
+  rust:
+    name: rust on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.runners) }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Zig (pinned sha256)
+        run: .github/scripts/install-zig.sh
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal && rustup default stable && cargo --version
+      - name: cargo git dependency on this commit; tests, KATs and the example
+        run: .github/scripts/bindings/rust.sh test
+        env:
+          FASTSLHDSA_GIT_URL: ${{ github.server_url }}/${{ github.repository }}
+          FASTSLHDSA_GIT_REV: ${{ github.sha }}
+
+  go:
+    name: go on ${{ matrix.runner }}
+    needs: native
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.runners) }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: bindings/go/go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: go get from a release-tag clone (libraries of dist committed); tests, KATs, vet, vendoring
+        run: .github/scripts/bindings/go.sh test dist
+
+  ruby:
+    name: ruby on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.runners) }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Zig (pinned sha256)
+        run: .github/scripts/install-zig.sh
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        with:
+          ruby-version: "3.4"
+      - name: Bundler git install of this commit; tests and KATs
+        run: .github/scripts/bindings/ruby.sh test
+        env:
+          FASTSLHDSA_GIT_URL: ${{ github.server_url }}/${{ github.repository }}
+          FASTSLHDSA_GIT_REV: ${{ github.sha }}
