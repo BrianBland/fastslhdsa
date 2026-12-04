@@ -107,7 +107,7 @@ export function compileAddon(zig, distDir, target, outDir) {
   mkdirSync(workDir, { recursive: true });
   const extra = spec.machine === undefined ? [] : [nodeImportLibrary(zig, spec.machine, workDir)];
   const output = path.join(targetOut, ADDON_FILE);
-  run(zig, ['cc', '-target', spec.zig, '-O2', '-fPIC', '-shared', '-std=c99', '-s', '-Wall', '-Wextra', '-Werror',
+  run(zig, ['cc', '-target', spec.zig, '-DFASTSLHDSA_STATIC', '-O2', '-fPIC', '-shared', '-std=c99', '-s', '-Wall', '-Wextra', '-Werror',
     '-I', path.join(packageDir, 'src', 'node-api'), '-I', includeDir,
     path.join(packageDir, 'src', 'addon.c'), staticLibrary(libDir), ...extra, ...spec.flags, '-o', output]);
   rmSync(workDir, { recursive: true, force: true });
@@ -173,7 +173,7 @@ export function compileCPrograms(zig, distDir, target) {
   for (const [source, name] of [['test/c_helper.c', 'c_helper'], ['bench/bench_c.c', 'bench_c']]) {
     const out = path.join(packageDir, 'build', name + suffix);
     mkdirSync(path.dirname(out), { recursive: true });
-    run(zig, ['cc', '-target', spec.zig, '-O2', '-std=c99', '-I', path.join(distDir, target, 'include'),
+    run(zig, ['cc', '-target', spec.zig, '-DFASTSLHDSA_STATIC', '-O2', '-std=c99', '-I', path.join(distDir, target, 'include'),
       path.join(packageDir, source), staticLibrary(path.join(distDir, target, 'lib')),
       ...spec.flags.filter((flag) => flag.startsWith('-l')), '-o', out]);
     outputs.push(out);
