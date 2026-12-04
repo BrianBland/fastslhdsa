@@ -36,6 +36,7 @@ pub fn build(b: *std.Build) void {
     addParallelBench(b, bench_library, target, optimize);
     addSimulation(b, target, test_step, test_options, sha256_options);
     addSha256Bench(b, target, optimize, module);
+    addFfi(b, target);
 }
 
 /// Whether the library instance carries signing without its self-checks
@@ -272,4 +273,293 @@ fn addBench(b: *std.Build, library: *std.Build.Module, target: std.Build.Resolve
     run.addPassthruArgs();
     const step = b.step("bench", "Benchmark SLH-DSA-SHA2-128s keygen, sign and verify");
     step.dependOn(&run.step);
+}
+
+// ---------------------------------------------------------------- C ABI
+
+const ffi_variants = @import("src/ffi/variants.zig");
+
+/// Targets of zig build dist: directory name and target query.
+const dist_targets = [_]struct { []const u8, []const u8 }{
+    .{ "x86_64-linux-gnu", "x86_64-linux-gnu.2.17" },
+    .{ "x86_64-linux-musl", "x86_64-linux-musl" },
+    .{ "aarch64-linux-gnu", "aarch64-linux-gnu.2.17" },
+    .{ "aarch64-linux-musl", "aarch64-linux-musl" },
+    .{ "x86_64-macos", "x86_64-macos" },
+    .{ "aarch64-macos", "aarch64-macos" },
+    .{ "x86_64-windows-gnu", "x86_64-windows-gnu" },
+    .{ "aarch64-windows-gnu", "aarch64-windows-gnu" },
+    .{ "wasm32-freestanding", "wasm32-freestanding" },
+};
+
+/// Stack of the wasm32 module: signing the largest parameter set keeps a
+/// few hundred KiB of state on the stack.
+const wasm_stack_bytes = 8 * 1024 * 1024;
+
+const FfiConfig = struct {
+    optimize: std.builtin.Optimize,
+    /// Build only this variant (tests run each variant on one host).
+    forced_variant: ?[]const u8,
+};
+
+const FfiArtifacts = struct {
+    static: ?*std.Build.Step.Compile,
+    shared: ?*std.Build.Step.Compile,
+    wasm: ?*std.Build.Step.Compile,
+};
+
+/// The library module of src/root.zig for one target, without fault injection.
+fn ffiLibraryModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.Optimize) *std.Build.Module {
+    const module = b.createModule(.{
+        .root_source_file = b.path("src/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+        .single_threaded = if (target.result.cpu.arch.isWasm()) true else null,
+    });
+    const fault_options = b.addOptions();
+    fault_options.addOption(bool, "enabled", false);
+    module.addOptions("fault_options", fault_options);
+    const test_options = b.addOptions();
+    test_options.addOption(bool, "small_sets", false);
+    module.addOptions("test_options", test_options);
+    const sha256_options = b.addOptions();
+    sha256_options.addOption(Sha256Backend, "backend", .auto);
+    module.addOptions("sha256_options", sha256_options);
+    module.addOptions("hardening_options", hardeningOptions(b, false));
+    return module;
+}
+
+/// Whether the build picks a core variant at run time: unless -Dcpu named a CPU.
+fn ffiDispatches(target: std.Build.ResolvedTarget) bool {
+    const query = target.query;
+    return query.cpu_model == .determined_by_arch_os and
+        query.cpu_features_add.isEmpty() and
+        query.cpu_features_sub.isEmpty();
+}
+
+/// The entry layer plus one core object per variant, linked as one module.
+fn ffiEntryModule(b: *std.Build, target: std.Build.ResolvedTarget, config: FfiConfig) *std.Build.Module {
+    const dispatch = ffiDispatches(target);
+    const arch = target.result.cpu.arch;
+    const os = target.result.os.tag;
+    var names: [ffi_variants.variants_max][]const u8 = undefined;
+    var count: usize = 0;
+    var cpus: [ffi_variants.variants_max]std.Target.Cpu = undefined;
+    if (!dispatch) {
+        names[0] = "target";
+        cpus[0] = target.result.cpu;
+        count = 1;
+    } else if (config.forced_variant) |forced| {
+        const definition = ffi_variants.find(arch, forced) orelse std.debug.panic("unknown -Dlib-variant {s} for {s}", .{ forced, @tagName(arch) });
+        names[0] = definition.name;
+        cpus[0] = ffi_variants.cpuFor(definition, target.result.cpu);
+        count = 1;
+    } else {
+        const list = ffi_variants.forBaseline(target.result.cpu);
+        for (list.slice()) |definition| {
+            names[count] = definition.name;
+            cpus[count] = ffi_variants.cpuFor(definition, target.result.cpu);
+            count += 1;
+        }
+    }
+    const ffi_options = b.addOptions();
+    ffi_options.addOption([]const []const u8, "variants", names[0..count]);
+    ffi_options.addOption(bool, "dispatch", dispatch and config.forced_variant == null);
+    const entry = b.createModule(.{
+        .root_source_file = b.path("src/ffi/root.zig"),
+        .target = target,
+        .optimize = config.optimize,
+        .pic = true,
+        .link_libc = if (arch.isWasm()) null else true,
+        .single_threaded = if (arch.isWasm()) true else null,
+        .imports = &.{.{ .name = "fastslhdsa", .module = ffiLibraryModule(b, target, config.optimize) }},
+    });
+    entry.addOptions("ffi_options", ffi_options);
+    if (os == .windows) entry.linkSystemLibrary("bcrypt", .{});
+    for (names[0..count], cpus[0..count]) |name, cpu| {
+        const variant_target = b.resolveTargetQuery(.{
+            .cpu_arch = arch,
+            .os_tag = os,
+            .abi = target.result.abi,
+            .os_version_min = target.query.os_version_min,
+            .os_version_max = target.query.os_version_max,
+            .glibc_version = target.query.glibc_version,
+            .cpu_model = .{ .explicit = cpu.model },
+            .cpu_features_add = cpu.features,
+        });
+        const variant_options = b.addOptions();
+        variant_options.addOption([]const u8, "name", name);
+        const core = b.createModule(.{
+            .root_source_file = b.path("src/ffi/core.zig"),
+            .target = variant_target,
+            .optimize = config.optimize,
+            .pic = true,
+            .link_libc = if (arch.isWasm()) null else true,
+            .single_threaded = if (arch.isWasm()) true else null,
+            .imports = &.{.{ .name = "fastslhdsa", .module = ffiLibraryModule(b, variant_target, config.optimize) }},
+        });
+        core.addOptions("ffi_variant", variant_options);
+        entry.addObject(b.addObject(.{ .name = b.fmt("fastslhdsa-core-{s}", .{name}), .root_module = core }));
+    }
+    return entry;
+}
+
+fn addFfiArtifacts(b: *std.Build, target: std.Build.ResolvedTarget, config: FfiConfig) FfiArtifacts {
+    if (target.result.cpu.arch.isWasm()) {
+        const wasm = b.addExecutable(.{ .name = "fastslhdsa", .root_module = ffiEntryModule(b, target, config) });
+        wasm.entry = .disabled;
+        wasm.rdynamic = true;
+        wasm.stack_size = wasm_stack_bytes;
+        return .{ .static = null, .shared = null, .wasm = wasm };
+    }
+    const static = b.addLibrary(.{ .name = "fastslhdsa", .root_module = ffiEntryModule(b, target, config), .linkage = .static });
+    static.bundle_compiler_rt = true;
+    const shared = b.addLibrary(.{ .name = "fastslhdsa", .root_module = ffiEntryModule(b, target, config), .linkage = .dynamic });
+    return .{ .static = static, .shared = shared, .wasm = null };
+}
+
+/// Installs the libraries under directory/lib (zig-out/lib by default) and the header;
+/// with a manifest run step, also lists each installed file for its sha256 sum.
+fn installFfi(b: *std.Build, step: *std.Build.Step, artifacts: FfiArtifacts, directory: ?[]const u8, manifest: ?*std.Build.Step.Run) void {
+    const lib_dir = if (directory) |dir| b.fmt("{s}/lib", .{dir}) else "lib";
+    const header_dir = if (directory) |dir| b.fmt("{s}/include", .{dir}) else "include";
+    const dest_dir: std.Build.Step.InstallArtifact.Options.Dir = .{ .override = .{ .custom = lib_dir } };
+    for ([_]?*std.Build.Step.Compile{ artifacts.static, artifacts.shared, artifacts.wasm }) |maybe| {
+        const artifact = maybe orelse continue;
+        const is_windows_dll = artifact.rootModuleTarget().os.tag == .windows and artifact.isDynamicLibrary();
+        const install = b.addInstallArtifact(artifact, .{
+            .dest_dir = dest_dir,
+            .implib_dir = if (is_windows_dll) dest_dir else .disabled,
+            .pdb_dir = .disabled,
+            .h_dir = .disabled,
+        });
+        step.dependOn(&install.step);
+        if (manifest) |run| {
+            run.addArg(lib_dir);
+            run.addFileArg(artifact.getEmittedBin());
+            if (is_windows_dll) {
+                run.addArg(lib_dir);
+                run.addFileArg(artifact.getEmittedImplib());
+            }
+        }
+    }
+    const header = b.addInstallFileWithDir(b.path("include/fastslhdsa.h"), .{ .custom = header_dir }, "fastslhdsa.h");
+    step.dependOn(&header.step);
+    if (manifest) |run| {
+        run.addArg(header_dir);
+        run.addFileArg(b.path("include/fastslhdsa.h"));
+    }
+}
+
+/// zig build lib [-Dtarget=..] [-Dlib-optimize=..] [-Dlib-variant=..]: static and shared
+/// library (or the wasm32 module) and the header under zig-out. zig build dist: every
+/// target of dist_targets under zig-out/dist/<target>/ with a manifest of sha256 sums.
+/// zig build test-ffi: the C tests against both libraries (wasm32: under node).
+fn addFfi(b: *std.Build, target: std.Build.ResolvedTarget) void {
+    const optimize = b.option(std.builtin.Optimize, "lib-optimize", "Optimize mode of the C ABI libraries (default ReleaseFast)") orelse .fast;
+    const forced_variant = b.option([]const u8, "lib-variant", "Build only this core variant (testing; the library fails closed on CPUs without it)");
+    const config: FfiConfig = .{ .optimize = optimize, .forced_variant = forced_variant };
+
+    const lib_step = b.step("lib", "Build the C ABI static and shared libraries and install the header");
+    const test_step = b.step("test-ffi", "Run the C ABI tests against the static and shared libraries");
+    const dist_step = b.step("dist", "Cross-build the C ABI libraries of every release target into zig-out/dist");
+    addFfiDist(b, dist_step, optimize);
+    if (ffi_variants.definitions(target.result.cpu.arch).len == 0) {
+        const unsupported = b.addFail(b.fmt("the C ABI library has no build for {s}", .{@tagName(target.result.cpu.arch)}));
+        lib_step.dependOn(&unsupported.step);
+        test_step.dependOn(&unsupported.step);
+        return;
+    }
+    const artifacts = addFfiArtifacts(b, target, config);
+    installFfi(b, lib_step, artifacts, null, null);
+    addFfiTests(b, target, artifacts, test_step);
+}
+
+fn addFfiDist(b: *std.Build, dist_step: *std.Build.Step, optimize: std.builtin.Optimize) void {
+    const manifest_tool = b.addExecutable(.{ .name = "ffi-manifest", .root_module = b.createModule(.{
+        .root_source_file = b.path("tools/ffi/manifest.zig"),
+        .target = b.graph.host,
+        .optimize = .safe,
+    }) });
+    const manifest = b.addRunArtifact(manifest_tool);
+    const manifest_file = manifest.addOutputFileArg("SHA256SUMS");
+    for (dist_targets) |entry| {
+        const query = std.Target.Query.parse(.{ .arch_os_abi = entry[1] }) catch @panic("bad dist target");
+        const target = b.resolveTargetQuery(query);
+        const directory = b.fmt("dist/{s}", .{entry[0]});
+        const target_step = b.step(b.fmt("dist-{s}", .{entry[0]}), b.fmt("Build the C ABI libraries for {s}", .{entry[0]}));
+        installFfi(b, target_step, addFfiArtifacts(b, target, .{ .optimize = optimize, .forced_variant = null }), directory, manifest);
+        dist_step.dependOn(target_step);
+    }
+    dist_step.dependOn(&b.addInstallFileWithDir(manifest_file, .{ .custom = "dist" }, "SHA256SUMS").step);
+}
+
+fn addFfiTests(b: *std.Build, target: std.Build.ResolvedTarget, artifacts: FfiArtifacts, test_step: *std.Build.Step) void {
+    const kat_tool = b.addExecutable(.{ .name = "ffi-katgen", .root_module = b.createModule(.{
+        .root_source_file = b.path("tools/ffi/katgen.zig"),
+        .target = b.graph.host,
+        .optimize = .safe,
+    }) });
+    const katgen = b.addRunArtifact(kat_tool);
+    katgen.addDirectoryArg(b.path("vectors/acvp"));
+    const kat_file = katgen.addOutputFileArg("ffi-kat.txt");
+
+    const unit_tests = b.addTest(.{ .name = "ffi-unit", .root_module = ffiEntryModule(b, target, .{ .optimize = .safe, .forced_variant = null }) });
+    test_step.dependOn(&b.addRunArtifact(unit_tests).step);
+
+    for ([_][]const u8{ "c99", "c++17" }) |standard| {
+        const is_cpp = std.mem.eql(u8, standard, "c++17");
+        const header_check = b.addObject(.{ .name = b.fmt("header-{s}", .{standard}), .root_module = b.createModule(.{
+            .target = target,
+            .optimize = .debug,
+            .link_libc = if (target.result.cpu.arch.isWasm()) null else true,
+            .link_libcpp = if (is_cpp and !target.result.cpu.arch.isWasm()) true else null,
+        }) });
+        header_check.root_module.addIncludePath(b.path("include"));
+        header_check.root_module.addCSourceFile(.{
+            .file = b.path(if (is_cpp) "tests/ffi/header_check.cpp" else "tests/ffi/header_check.c"),
+            .flags = &.{ b.fmt("-std={s}", .{standard}), "-Wall", "-Wextra", "-Werror", "-pedantic" },
+        });
+        test_step.dependOn(&header_check.step);
+    }
+
+    if (artifacts.wasm) |wasm| {
+        const node = b.addSystemCommand(&.{ "node", "tests/ffi/wasm_test.mjs" });
+        node.addArtifactArg(wasm);
+        node.addFileArg(kat_file);
+        node.setCwd(b.path("."));
+        test_step.dependOn(&node.step);
+        return;
+    }
+    for ([_]*std.Build.Step.Compile{ artifacts.static.?, artifacts.shared.? }) |library| {
+        const linkage = if (library.linkage == .static) "static" else "shared";
+        const exe = b.addExecutable(.{ .name = b.fmt("test-ffi-{s}", .{linkage}), .root_module = b.createModule(.{
+            .target = target,
+            .optimize = .safe,
+            .link_libc = true,
+        }) });
+        exe.root_module.addIncludePath(b.path("include"));
+        exe.root_module.addCSourceFile(.{ .file = b.path("tests/ffi/test_ffi.c"), .flags = &.{ "-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic" } });
+        exe.root_module.linkLibrary(library);
+        const run = b.addRunArtifact(exe);
+        run.addFileArg(kat_file);
+        // The shared build proves the dynamic linkage; the full suite runs on the static one.
+        const emulated = target.result.cpu.arch != b.graph.host.result.cpu.arch;
+        if (library.linkage == .dynamic or emulated) run.addArg("quick");
+        run.expectExitCode(0);
+        test_step.dependOn(&run.step);
+    }
+    if (target.result.os.tag == .linux) {
+        const symbols_tool = b.addExecutable(.{ .name = "ffi-symbols", .root_module = b.createModule(.{
+            .root_source_file = b.path("tools/ffi/symbols.zig"),
+            .target = b.graph.host,
+            .optimize = .safe,
+        }) });
+        const symbols = b.addRunArtifact(symbols_tool);
+        symbols.addArtifactArg(artifacts.shared.?);
+        symbols.addFileArg(b.path("tests/ffi/symbols.txt"));
+        symbols.addFileArg(b.path("include/fastslhdsa.h"));
+        test_step.dependOn(&symbols.step);
+    }
 }
