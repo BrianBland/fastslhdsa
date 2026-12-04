@@ -9,6 +9,7 @@ const std = @import("std");
 const assert = std.debug.assert;
 const fault = @import("../../fault.zig");
 const sha256 = @import("../../sha256.zig");
+const sha512 = @import("../../sha512.zig");
 const Params = @import("../params.zig").Params;
 const address_mod = @import("../address.zig");
 const Address = address_mod.Address;
@@ -16,6 +17,8 @@ const hash_mod = @import("../hash.zig");
 const engine = @import("engine.zig");
 const tweak = @import("tweak.zig");
 const chain_mod = @import("chain.zig");
+const engine512 = @import("engine512.zig");
+const tweak512 = @import("tweak512.zig");
 
 pub const subtree_height_max = 9;
 const rounds_uniform_wots = chain_mod.rounds_uniform;
@@ -23,6 +26,9 @@ const rounds_uniform_wots = chain_mod.rounds_uniform;
 /// the index's high half, uniform for lanes aligned to the lane count.
 const rounds_uniform_node = 5;
 const half_bits = 16;
+/// 64-bit words of node addresses uniform for lanes aligned to the lane count: layer, tree,
+/// type and key pair with the height's high half.
+const rounds_uniform_node_sha512 = 2;
 
 pub const Kind = enum { xmss, fors };
 
@@ -38,8 +44,9 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
         const Value = T.Value;
         const Hash = hash_mod.Hash(p);
         /// Category 1 computes H and T with SHA-256 too; categories 3 and 5 use SHA-512 there,
-        /// which stays on the scalar path of hash.zig lane by lane.
+        /// on the SHA-512 engine paired with E over the same lanes.
         const tree_hash_sha256 = p.category == 1;
+        const X = if (tree_hash_sha256) void else tweak512.Tweak512(E, engine512.Paired(E), n);
         const len = p.len();
         const w = p.w();
         const zero: Word = @splat(0);
@@ -64,19 +71,26 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
         }
 
         /// The rounds prefix of the uniform leading words, recomputed only when they change.
-        const PrefixCache = struct {
-            prefix: engine.RoundsPrefix,
-            valid: bool = false,
+        fn PrefixCacheOf(comptime Prefix: type, comptime State: type, comptime UniformWord: type) type {
+            return struct {
+                const Cache = @This();
+                prefix: Prefix,
+                valid: bool = false,
 
-            fn get(cache: *PrefixCache, midstate: *const sha256.State, comptime count: usize, words: *const [count]u32) *const engine.RoundsPrefix {
-                if (!cache.valid or !std.mem.eql(u32, cache.prefix.words[0..count], words)) {
-                    cache.prefix = engine.RoundsPrefix.init(midstate, words);
-                    cache.valid = true;
+                fn get(cache: *Cache, midstate: *const State, comptime count: usize, words: *const [count]UniformWord) *const Prefix {
+                    if (!cache.valid or !std.mem.eql(UniformWord, cache.prefix.words[0..count], words)) {
+                        cache.prefix = Prefix.init(midstate, words);
+                        cache.valid = true;
+                    }
+                    assert(cache.prefix.rounds_done == count);
+                    return &cache.prefix;
                 }
-                assert(cache.prefix.rounds_done == count);
-                return &cache.prefix;
-            }
-        };
+            };
+        }
+
+        const PrefixCache = PrefixCacheOf(engine.RoundsPrefix, sha256.State, u32);
+        /// The prefix cache of H: SHA-256 for category 1, SHA-512 otherwise.
+        const NodePrefixCache = if (tree_hash_sha256) PrefixCache else PrefixCacheOf(engine512.RoundsPrefix, sha512.State, u64);
 
         fn midstateOf(context: *const Context) *const sha256.State {
             return &context.hash.midstate_sha256;
@@ -146,22 +160,11 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
         fn publicKeys(context: *const Context, tree_address: *const Address, key_pairs: Word, ends: *const [len]Value, valid: usize) Value {
             var uniform = T.uniformOf(tree_address);
             uniform.type = .wots_pk;
+            const address = T.addressWords(uniform, key_pairs, zero, zero);
             if (tree_hash_sha256) {
-                const address = T.addressWords(uniform, key_pairs, zero, zero);
                 return T.multiBlock(len * T.value_words, midstateOf(context), &address, @ptrCast(ends));
             }
-            var leaf: Value = @splat(zero);
-            for (0..valid) |lane| {
-                var bytes: [len][n]u8 = undefined;
-                for (&bytes, ends) |*end_bytes, *end| T.laneBytes(end, lane, end_bytes);
-                var address = tree_address.*;
-                address.setTypeAndClear(.wots_pk);
-                address.setKeyPairAddress(T.laneWord(key_pairs, lane));
-                var out: [n]u8 = undefined;
-                context.hash.t(&address, std.mem.asBytes(&bytes), &out);
-                T.setLaneBytes(&leaf, lane, &out);
-            }
-            return leaf;
+            return X.multiBlock(len * T.value_words, &context.hash.midstate_sha512, &address, @ptrCast(ends), valid);
         }
 
         /// FORS leaves F(PRF(index)) of global indices first .. first + lanes.
@@ -198,36 +201,22 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
         const odd_mask = deinterleave(true);
 
         /// The parents of children pairs (2j, 2j + 1) of left_chunk then right_chunk.
-        fn parents(context: *const Context, node_address: *const Address, height: u32, first_index: u32, valid: usize, left_chunk: *const Value, right_chunk: *const Value, cache: *PrefixCache) Value {
+        fn parents(context: *const Context, node_address: *const Address, height: u32, first_index: u32, valid: usize, left_chunk: *const Value, right_chunk: *const Value, cache: *NodePrefixCache) Value {
             var input: [2 * T.value_words]Word = undefined;
             inline for (0..T.value_words) |index| {
                 input[index] = @shuffle(u32, left_chunk[index], right_chunk[index], even_mask);
                 input[T.value_words + index] = @shuffle(u32, left_chunk[index], right_chunk[index], odd_mask);
             }
             const indices = T.iota(first_index);
+            const uniform = T.uniformOf(node_address);
+            var address = T.addressWords(uniform, @splat(node_address.key_pair), @splat(height), indices);
+            alignUniformWord(&address, valid);
             if (tree_hash_sha256) {
-                const uniform = T.uniformOf(node_address);
-                var address = T.addressWords(uniform, @splat(node_address.key_pair), @splat(height), indices);
-                alignUniformWord(&address, valid);
                 const prefix = cache.get(midstateOf(context), rounds_uniform_node, &T.uniformWords(rounds_uniform_node, &address));
                 return T.single(2 * T.value_words, rounds_uniform_node, prefix, &address, &input);
             }
-            var out: Value = @splat(zero);
-            const left: *const Value = input[0..T.value_words];
-            const right: *const Value = input[T.value_words..];
-            for (0..valid) |lane| {
-                var left_bytes: [n]u8 = undefined;
-                var right_bytes: [n]u8 = undefined;
-                T.laneBytes(left, lane, &left_bytes);
-                T.laneBytes(right, lane, &right_bytes);
-                var address = node_address.*;
-                address.setTreeHeight(height);
-                address.setTreeIndex(T.laneWord(indices, lane));
-                var parent: [n]u8 = undefined;
-                context.hash.h(&address, &left_bytes, &right_bytes, &parent);
-                T.setLaneBytes(&out, lane, &parent);
-            }
-            return out;
+            const prefix = cache.get(&context.hash.midstate_sha512, rounds_uniform_node_sha512, &X.uniformWords(rounds_uniform_node_sha512, &address));
+            return X.single(2 * T.value_words, rounds_uniform_node_sha512, prefix, &address, &input, valid);
         }
 
         /// Reduces count nodes at base_height of the subtree of height top_height and index
@@ -252,7 +241,7 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
             var out_offset: usize = 0;
             assert(base_height + std.math.log2_int(u32, count) == top_height);
             assert(nodes.len == @max(1, count / lanes));
-            var cache: PrefixCache = .{ .prefix = undefined };
+            var cache: NodePrefixCache = .{ .prefix = undefined };
             var level_count = count;
             var height = base_height;
             while (level_count > 1) : ({

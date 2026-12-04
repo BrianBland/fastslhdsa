@@ -182,7 +182,7 @@ fn expectEngine(comptime E: type, random: std.Random) !void {
         try expectXmssSubtree(p, E, 3, random);
         try expectForsSubtree(p, E, 2, random);
         try expectWots(p, E, random);
-        if (p.category == 1) try expectForsRoots(p, E, random);
+        try expectForsRoots(p, E, random);
         try expectForsSubtree(p, E, p.a, random);
         if (p.hp <= 4) {
             try expectTreeNodes(p, E, random);

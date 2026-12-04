@@ -4,7 +4,9 @@ const sha256 = @import("../../sha256.zig");
 const Params = @import("../params.zig").Params;
 pub const backend = @import("backend.zig");
 pub const engine = @import("engine.zig");
+pub const engine512 = @import("engine512.zig");
 pub const tweak = @import("tweak.zig");
+pub const tweak512 = @import("tweak512.zig");
 pub const chain = @import("chain.zig");
 pub const tree = @import("tree.zig");
 pub const wots = @import("wots.zig");
@@ -44,7 +46,7 @@ pub fn WotsOf(comptime p: Params) type {
     return wots.Wots(p, EngineOf(backend.selected));
 }
 
-/// The FORS root recovery kernel of p (SHA2 category 1, every SHAKE set) on the selected backend.
+/// The FORS root recovery kernel of p on the selected backend.
 pub fn ForsOf(comptime p: Params) type {
     if (p.family == .shake) return shake.ForsOf(p);
     return fors.Fors(p, EngineOf(backend.selected));
@@ -53,6 +55,8 @@ pub fn ForsOf(comptime p: Params) type {
 test {
     _ = backend;
     _ = engine;
+    _ = engine512;
+    _ = tweak512;
     _ = tweak;
     _ = chain;
     _ = tree;

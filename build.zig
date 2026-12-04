@@ -33,12 +33,14 @@ pub fn build(b: *std.Build) void {
     addKnownAnswerTests(b, module, target, optimize, test_step);
     const bench_library = benchLibrary(b, module, target, optimize, test_options, sha256_options);
     addBench(b, bench_library, target, optimize);
+    addSetsBench(b, bench_library, target, optimize);
     addParallelBench(b, bench_library, target, optimize);
     addSimulation(b, target, test_step, test_options, sha256_options);
     addSha256Bench(b, target, optimize, module);
     addFfi(b, target);
     addShakeBench(b, bench_library, target, optimize);
     addKeccakBench(b, target, optimize, module);
+    addSha512Bench(b, target, optimize, module);
 }
 
 /// zig build bench-keccak -Doptimize=ReleaseFast: cycles per Keccak-f[1600] permutation per state.
@@ -647,5 +649,42 @@ fn addFfiBench(b: *std.Build, target: std.Build.ResolvedTarget, static: *std.Bui
     run.addPassthruArgs();
     run.step.dependOn(&install.step);
     const step = b.step("bench-ffi", "Benchmark signing and verification through the C ABI");
+    step.dependOn(&run.step);
+}
+
+/// zig build bench-sets -Doptimize=ReleaseFast [-- --set NAME --runs N]: keygen, sign and
+/// verify of every SLH-DSA-SHA2 parameter set; installs zig-out/bin/bench-sets.
+fn addSetsBench(b: *std.Build, library: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) void {
+    const module = b.createModule(.{
+        .root_source_file = b.path("bench/sets.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "fastslhdsa", .module = library }},
+    });
+    const executable = b.addExecutable(.{ .name = "bench-sets", .root_module = module });
+    const install = b.addInstallArtifact(executable, .{});
+    const install_step = b.step("bench-sets-install", "Install the parameter-set benchmark to zig-out/bin/bench-sets");
+    install_step.dependOn(&install.step);
+    const run = b.addRunArtifact(executable);
+    run.addPassthruArgs();
+    const step = b.step("bench-sets", "Benchmark keygen, sign and verify of every SLH-DSA-SHA2 set (use -Doptimize=ReleaseFast)");
+    step.dependOn(&run.step);
+}
+
+/// zig build bench-sha512 -Doptimize=ReleaseFast: per-lane cost of the SHA-512 multi-buffer.
+fn addSha512Bench(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, module: *std.Build.Module) void {
+    const executable = b.addExecutable(.{
+        .name = "bench-sha512",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/sha512/bench.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "fastslhdsa", .module = module }},
+        }),
+    });
+    const install = b.addInstallArtifact(executable, .{});
+    const run = b.addRunArtifact(executable);
+    run.step.dependOn(&install.step);
+    const step = b.step("bench-sha512", "Benchmark the SHA-512 multi-buffer lane counts (use -Doptimize=ReleaseFast)");
     step.dependOn(&run.step);
 }

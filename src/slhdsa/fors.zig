@@ -23,9 +23,9 @@ pub fn Fors(comptime p: Params) type {
         /// Trees run on the multi-buffer kernels of the selected backend.
         pub const uses_kernels = kernels.enabled(p);
         const Kernels = if (uses_kernels) kernels.TreesOf(p) else void;
-        /// SHAKE sets and SHA2 category 1 also recover the k roots across the lanes; H of SHA2
-        /// categories 3 and 5 is SHA-512, so their roots climb one tree at a time.
-        const uses_root_kernel = uses_kernels and (p.category == 1 or p.family == .shake);
+        /// The k roots are also recovered across the lanes: SHAKE sets on Keccak states, SHA2
+        /// sets with H on SHA-256 lanes in category 1 and on the paired SHA-512 lanes otherwise.
+        const uses_root_kernel = uses_kernels;
         const RootKernel = if (uses_root_kernel) kernels.ForsOf(p) else void;
 
         pub const TreeSignature = extern struct {

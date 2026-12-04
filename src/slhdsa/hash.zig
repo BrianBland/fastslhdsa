@@ -8,17 +8,14 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const sha256 = @import("../sha256.zig");
+const sha512 = @import("../sha512.zig");
 const Params = @import("params.zig").Params;
 const address_mod = @import("address.zig");
 const Address = address_mod.Address;
 
-const Sha512 = std.crypto.hash.sha2.Sha512;
-const HmacSha512 = std.crypto.auth.hmac.Hmac(Sha512);
 const keccak = @import("../keccak.zig");
 const Shake256 = keccak.Shake256;
 
-const sha512_block_bytes = 128;
-const sha512_digest_bytes = 64;
 const sha2_length_field_bytes = 8;
 const sha2_padding_byte = 0x80;
 const hmac_inner_pad = 0x36;
@@ -28,6 +25,8 @@ const mgf1_counter_bytes = 4;
 /// Bytes of a single-block SHA-256 input after the PK.seed block: payload,
 /// the 0x80 pad byte and the 8-byte length field must fit in one block.
 const single_block_payload_bytes_max = sha256.block_bytes - 1 - sha2_length_field_bytes;
+/// The same for one SHA-512 block, whose length field is 16 bytes.
+const sha512_single_block_payload_bytes_max = sha512.block_bytes - 1 - sha512.length_field_bytes;
 
 /// M' as up to message_parts_max slices, so domain prefixes, contexts and
 /// OIDs are hashed in place without copying the message.
@@ -60,7 +59,7 @@ pub fn Hash(comptime p: Params) type {
 
         pk_seed: [n]u8,
         midstate_sha256: if (p.family == .sha2) sha256.State else void,
-        midstate_sha512: if (uses_sha512) Sha512 else void,
+        midstate_sha512: if (uses_sha512) sha512.State else void,
 
         pub fn init(pk_seed: *const [n]u8) Self {
             var self: Self = undefined;
@@ -72,10 +71,10 @@ pub fn Hash(comptime p: Params) type {
                 sha256.compress(&self.midstate_sha256, &block);
             }
             if (uses_sha512) {
-                var block: [sha512_block_bytes]u8 = @splat(0);
+                var block: [sha512.block_bytes]u8 = @splat(0);
                 block[0..n].* = pk_seed.*;
-                self.midstate_sha512 = Sha512.init(.{});
-                self.midstate_sha512.update(&block);
+                self.midstate_sha512 = sha512.iv;
+                sha512.compress(&self.midstate_sha512, &block);
             }
             return self;
         }
@@ -106,14 +105,12 @@ pub fn Hash(comptime p: Params) type {
             assert(input.len % n == 0);
             switch (p.family) {
                 .sha2 => if (uses_sha512) {
-                    var hasher = self.midstate_sha512;
+                    var streaming = sha512.Streaming.initMidstate(self.midstate_sha512, sha512.block_bytes);
                     var compressed: [address_mod.bytes_compressed]u8 = undefined;
                     address.toCompressed(&compressed);
-                    hasher.update(&compressed);
-                    hasher.update(input);
-                    var digest: [sha512_digest_bytes]u8 = undefined;
-                    hasher.final(&digest);
-                    out.* = digest[0..n].*;
+                    streaming.update(&compressed);
+                    streaming.update(input);
+                    streaming.finalPrefix(out);
                 } else {
                     var streaming = sha256.Streaming.initMidstate(self.midstate_sha256, sha256.block_bytes);
                     var compressed: [address_mod.bytes_compressed]u8 = undefined;
@@ -163,15 +160,22 @@ pub fn Hash(comptime p: Params) type {
             out.* = digest[0..n].*;
         }
 
+        /// H in one SHA-512 block after the PK.seed midstate.
         fn sha512Tweak(self: *const Self, address: *const Address, inputs: []const *const [n]u8, out: *[n]u8) void {
-            var hasher = self.midstate_sha512;
-            var compressed: [address_mod.bytes_compressed]u8 = undefined;
-            address.toCompressed(&compressed);
-            hasher.update(&compressed);
-            for (inputs) |input| hasher.update(input);
-            var digest: [sha512_digest_bytes]u8 = undefined;
-            hasher.final(&digest);
-            out.* = digest[0..n].*;
+            assert(address_mod.bytes_compressed + inputs.len * n <= sha512_single_block_payload_bytes_max);
+            var block: [sha512.block_bytes]u8 = @splat(0);
+            address.toCompressed(block[0..address_mod.bytes_compressed]);
+            var used: usize = address_mod.bytes_compressed;
+            for (inputs) |input| {
+                block[used..][0..n].* = input.*;
+                used += n;
+            }
+            block[used] = sha2_padding_byte;
+            const length_bits: u64 = (sha512.block_bytes + used) * 8;
+            std.mem.writeInt(u64, block[sha512.block_bytes - sha2_length_field_bytes ..], length_bits, .big);
+            var state = self.midstate_sha512;
+            sha512.compress(&state, &block);
+            sha512.stateToDigestPrefix(&state, out);
         }
 
         fn shake(self: *const Self, address: *const Address, inputs: []const *const [n]u8, out: *[n]u8) void {
@@ -188,11 +192,8 @@ pub fn Hash(comptime p: Params) type {
         pub fn prfMessage(sk_prf: *const [n]u8, opt_rand: *const [n]u8, message: *const Message, out: *[n]u8) void {
             switch (p.family) {
                 .sha2 => if (uses_sha512) {
-                    var mac = HmacSha512.init(sk_prf);
-                    mac.update(opt_rand);
-                    for (message.slices()) |part| mac.update(part);
-                    var digest: [sha512_digest_bytes]u8 = undefined;
-                    mac.final(&digest);
+                    var digest: [sha512.digest_bytes]u8 = undefined;
+                    hmacSha512(sk_prf, opt_rand, message, &digest);
                     out.* = digest[0..n].*;
                 } else {
                     var digest: [sha256.digest_bytes]u8 = undefined;
@@ -213,13 +214,13 @@ pub fn Hash(comptime p: Params) type {
         pub fn hashMessage(randomizer: *const [n]u8, pk_seed: *const [n]u8, pk_root: *const [n]u8, message: *const Message, out: *[p.m]u8) void {
             switch (p.family) {
                 .sha2 => if (uses_sha512) {
-                    var hasher = Sha512.init(.{});
-                    hasher.update(randomizer);
-                    hasher.update(pk_seed);
-                    hasher.update(pk_root);
-                    for (message.slices()) |part| hasher.update(part);
-                    var inner: [sha512_digest_bytes]u8 = undefined;
-                    hasher.final(&inner);
+                    var streaming = sha512.Streaming.init();
+                    streaming.update(randomizer);
+                    streaming.update(pk_seed);
+                    streaming.update(pk_root);
+                    for (message.slices()) |part| streaming.update(part);
+                    var inner: [sha512.digest_bytes]u8 = undefined;
+                    streaming.final(&inner);
                     mgf1Sha512(randomizer, pk_seed, &inner, out);
                 } else {
                     var streaming = sha256.Streaming.init();
@@ -262,20 +263,20 @@ pub fn Hash(comptime p: Params) type {
         }
 
         /// MGF1-SHA-512(R || PK.seed || inner, m).
-        fn mgf1Sha512(randomizer: *const [n]u8, pk_seed: *const [n]u8, inner: *const [sha512_digest_bytes]u8, out: *[p.m]u8) void {
-            const blocks = (p.m + sha512_digest_bytes - 1) / sha512_digest_bytes;
+        fn mgf1Sha512(randomizer: *const [n]u8, pk_seed: *const [n]u8, inner: *const [sha512.digest_bytes]u8, out: *[p.m]u8) void {
+            const blocks = (p.m + sha512.digest_bytes - 1) / sha512.digest_bytes;
             for (0..blocks) |counter| {
-                var hasher = Sha512.init(.{});
-                hasher.update(randomizer);
-                hasher.update(pk_seed);
-                hasher.update(inner);
+                var streaming = sha512.Streaming.init();
+                streaming.update(randomizer);
+                streaming.update(pk_seed);
+                streaming.update(inner);
                 var counter_bytes: [mgf1_counter_bytes]u8 = undefined;
                 std.mem.writeInt(u32, &counter_bytes, @intCast(counter), .big);
-                hasher.update(&counter_bytes);
-                var digest: [sha512_digest_bytes]u8 = undefined;
-                hasher.final(&digest);
-                const offset = counter * sha512_digest_bytes;
-                const take = @min(sha512_digest_bytes, p.m - offset);
+                streaming.update(&counter_bytes);
+                var digest: [sha512.digest_bytes]u8 = undefined;
+                streaming.final(&digest);
+                const offset = counter * sha512.digest_bytes;
+                const take = @min(sha512.digest_bytes, p.m - offset);
                 @memcpy(out[offset..][0..take], digest[0..take]);
             }
         }
@@ -296,6 +297,25 @@ fn hmacSha256(key: []const u8, opt_rand: []const u8, message: *const Message, ou
     pad = @splat(hmac_outer_pad);
     for (key, 0..) |byte, index| pad[index] ^= byte;
     var outer = sha256.Streaming.init();
+    outer.update(&pad);
+    outer.update(&inner_digest);
+    outer.final(out);
+}
+
+/// HMAC-SHA-512(key, opt_rand || M) with a key shorter than one block.
+fn hmacSha512(key: []const u8, opt_rand: []const u8, message: *const Message, out: *[sha512.digest_bytes]u8) void {
+    assert(key.len <= sha512.block_bytes);
+    var pad: [sha512.block_bytes]u8 = @splat(hmac_inner_pad);
+    for (key, 0..) |byte, index| pad[index] ^= byte;
+    var inner = sha512.Streaming.init();
+    inner.update(&pad);
+    inner.update(opt_rand);
+    for (message.slices()) |part| inner.update(part);
+    var inner_digest: [sha512.digest_bytes]u8 = undefined;
+    inner.final(&inner_digest);
+    pad = @splat(hmac_outer_pad);
+    for (key, 0..) |byte, index| pad[index] ^= byte;
+    var outer = sha512.Streaming.init();
     outer.update(&pad);
     outer.update(&inner_digest);
     outer.final(out);
@@ -436,5 +456,48 @@ test "SHAKE F, H, T and PRF equal std's SHAKE256 over PK.seed || ADRS || M for e
         var f_out: [n]u8 = undefined;
         context.f(&address, input[0..n], &f_out);
         try testing.expectEqualSlices(u8, &f_out, &prf_out);
+    }
+}
+
+test "categories 3 and 5: H, T_l, PRF_msg and H_msg equal std SHA-512 over the FIPS 205 inputs" {
+    inline for (.{ params.sha2_192s, params.sha2_256f }) |p| {
+        const n = p.n;
+        const Sha512 = std.crypto.hash.sha2.Sha512;
+        const pk_seed: [n]u8 = @splat(0x5c);
+        const context = Hash(p).init(&pk_seed);
+        const address = testAddress();
+        var compressed: [address_mod.bytes_compressed]u8 = undefined;
+        address.toCompressed(&compressed);
+        var input: [5 * n]u8 = undefined;
+        for (&input, 0..) |*byte, index| byte.* = @truncate(index * 13 + 5);
+        for ([_]usize{ 2, 3, 5 }) |blocks| {
+            var hasher = Sha512.init(.{});
+            hasher.update(&pk_seed);
+            hasher.update(&@as([sha512.block_bytes - n]u8, @splat(0)));
+            hasher.update(&compressed);
+            hasher.update(input[0 .. blocks * n]);
+            var expected: [sha512.digest_bytes]u8 = undefined;
+            hasher.final(&expected);
+            var actual: [n]u8 = undefined;
+            context.t(&address, input[0 .. blocks * n], &actual);
+            try testing.expectEqualSlices(u8, expected[0..n], &actual);
+            if (blocks == 2) {
+                context.h(&address, input[0..n], input[n .. 2 * n], &actual);
+                try testing.expectEqualSlices(u8, expected[0..n], &actual);
+            }
+        }
+        const message = Message.init(&.{ "split ", "message" });
+        var prf_out: [n]u8 = undefined;
+        Hash(p).prfMessage(input[0..n], input[n .. 2 * n], &message, &prf_out);
+        var mac: [Sha512.digest_length]u8 = undefined;
+        std.crypto.auth.hmac.Hmac(Sha512).create(&mac, input[n .. 2 * n] ++ "split message", input[0..n]);
+        try testing.expectEqualSlices(u8, mac[0..n], &prf_out);
+        var digest: [p.m]u8 = undefined;
+        Hash(p).hashMessage(input[0..n], &pk_seed, input[2 * n .. 3 * n], &message, &digest);
+        var inner: [Sha512.digest_length]u8 = undefined;
+        Sha512.hash(input[0..n] ++ pk_seed ++ input[2 * n .. 3 * n] ++ "split message", &inner, .{});
+        var expected_digest: [Sha512.digest_length]u8 = undefined;
+        Sha512.hash(input[0..n] ++ pk_seed ++ inner ++ [_]u8{ 0, 0, 0, 0 }, &expected_digest, .{});
+        try testing.expectEqualSlices(u8, expected_digest[0..p.m], &digest);
     }
 }
