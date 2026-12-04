@@ -6,9 +6,11 @@
 #                                   build runs Zig); the JUnit suite incl. KATs against it.
 #                                   Gradle source dependencies follow a branch, so this uses this
 #                                   checkout through a temporary branch at FASTSLHDSA_GIT_REV.
-#   java.sh package <dist> <out>    JNI libraries for every target (zig cc), then the jar,
+#   java.sh package <dist> <out> [maven-dir]
+#                                   JNI libraries for every target (zig cc), then the jar,
 #                                   sources and javadoc jars, POM and Gradle module into <out>,
-#                                   the jar tested from a Maven repository directory
+#                                   the jar tested from a Maven repository directory, which is
+#                                   also copied to [maven-dir] (the layout Maven Central takes)
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
@@ -18,7 +20,7 @@ test)
     bindings/java/scripts/consumer-test git "file://$(pwd)" fastslhdsa-install-test
     ;;
 package)
-    [ "$#" = 3 ] || exit 2
+    [ "$#" = 3 ] || [ "$#" = 4 ] || exit 2
     work="$(mktemp -d)"
     trap 'rm -rf "$work"' EXIT
     version="$(scripts/set-version --print)"
@@ -28,6 +30,10 @@ package)
     mkdir -p "$3"
     find "$work/maven/io/github/gakonst/fastslhdsa/$version" -maxdepth 1 -type f \
         \( -name '*.jar' -o -name '*.pom' -o -name '*.module' \) -exec cp {} "$3/" \;
+    if [ "$#" = 4 ]; then
+        mkdir -p "$4"
+        cp -R "$work/maven/." "$4/"
+    fi
     ;;
 *)
     echo "usage: java.sh test | package <dist> <out>" >&2
