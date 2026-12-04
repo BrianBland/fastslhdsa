@@ -21,14 +21,19 @@ compiled at run time and nothing is downloaded except the `ziglang` build
 dependency by pip.
 
 - `FASTSLHDSA_ZIG=/path/to/zig`: use that Zig 0.17.1; `ziglang` is then not requested.
+- `FASTSLHDSA_ZIG_CACHE_DIR=<dir>`: keep Zig's build cache there instead of a
+  temporary directory (repeated builds reuse it).
 - `FASTSLHDSA_DIST=<dir>`: package `<dir>/<target>/lib/<library>` from a prebuilt
   `zig build dist` tree, no compiler at all.
 - An sdist made by this backend carries the Zig sources under `zig-src/` and
   builds the same way. Without Zig sources and without `FASTSLHDSA_DIST` the
   build stops with an error saying so.
 
-Test command (clean virtual environments, installs from a git URL, runs the
-tests and the example against the installed package; `--python` needs uv):
+Test command (clean virtual environments: builds the wheel from the git URL
+with `pip wheel`, the same PEP 517 build `pip install` runs, installs it into
+each environment and runs the tests and the example against the installed
+package; `--python` needs uv; `--work-dir <dir>` keeps the environments and
+the wheel, `--reuse-wheel` reinstalls that wheel without rebuilding):
 
 ```sh
 python3 bindings/python/scripts/test_install.py --git "file://$PWD" --python 3.9 --python 3.13

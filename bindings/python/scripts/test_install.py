@@ -7,9 +7,14 @@ against the installed package (never the source tree).
   scripts/test_install.py --wheels dist/python                    # the wheel for this platform from a directory
   scripts/test_install.py --source .                              # pip install bindings/python (local checkout)
 
---python VERSION (repeatable) picks interpreters through uv (uv venv --python);
-without it the interpreter running this script is used. Extra arguments after
--- go to pytest.
+--git and --source build the wheel once with pip (the same PEP 517 build that
+pip install runs, compiling the library with Zig) and install that wheel into
+each environment; the wheel is py3-none-<platform>, valid for every Python
+version. --python VERSION (repeatable) picks interpreters through uv
+(uv venv --python); without it the interpreter running this script is used.
+--work-dir keeps the environments and the built wheel (default: a temporary
+directory); --reuse-wheel installs a wheel already in <work-dir>/wheels.
+Extra arguments after -- go to pytest.
 """
 
 from __future__ import annotations
@@ -39,15 +44,27 @@ def create_environment(directory: Path, python: str | None) -> Path:
     return scripts / ("python.exe" if os.name == "nt" else "python")
 
 
-def install(interpreter: Path, arguments: argparse.Namespace) -> None:
-    pip = [str(interpreter), "-m", "pip", "install", "--quiet", "--no-cache-dir"]
+def build_wheel(interpreter: Path, arguments: argparse.Namespace, wheels: Path) -> Path:
+    existing = sorted(wheels.glob("fastslhdsa-*.whl"))
+    if arguments.reuse_wheel and existing:
+        return existing[-1]
+    shutil.rmtree(wheels, ignore_errors=True)
     if arguments.git:
         requirement = f"fastslhdsa @ git+{arguments.git}#subdirectory=bindings/python"
-        subprocess.run(pip + [requirement], check=True)
-    elif arguments.wheels:
-        subprocess.run(pip + ["--no-index", "--find-links", str(Path(arguments.wheels).resolve()), "fastslhdsa"], check=True)
     else:
-        subprocess.run(pip + [str(Path(arguments.source).resolve() / "bindings" / "python")], check=True)
+        requirement = str(Path(arguments.source).resolve() / "bindings" / "python")
+    command = [str(interpreter), "-m", "pip", "wheel", "--no-deps", "--no-cache-dir", "--wheel-dir", str(wheels), requirement]
+    subprocess.run(command, check=True)
+    built = sorted(wheels.glob("fastslhdsa-*.whl"))
+    assert len(built) == 1, built
+    return built[0]
+
+
+def install(interpreter: Path, arguments: argparse.Namespace, wheels: Path) -> None:
+    pip = [str(interpreter), "-m", "pip", "install", "--quiet", "--no-cache-dir"]
+    if arguments.wheels:
+        wheels = Path(arguments.wheels).resolve()
+    subprocess.run(pip + ["--no-index", "--find-links", str(wheels), "fastslhdsa"], check=True)
     subprocess.run(pip + ["pytest"], check=True)
 
 
@@ -68,16 +85,26 @@ def main() -> int:
     source.add_argument("--wheels", help="directory holding built wheels")
     source.add_argument("--source", help="path of a repository checkout")
     parser.add_argument("--python", action="append", help="interpreter version for uv, repeatable")
+    parser.add_argument("--work-dir", help="keep environments and the built wheel here")
+    parser.add_argument("--reuse-wheel", action="store_true", help="install the wheel already in <work-dir>/wheels")
     parser.add_argument("pytest_arguments", nargs="*")
     arguments = parser.parse_args()
     failures = 0
-    for python in arguments.python or [None]:
-        with tempfile.TemporaryDirectory(prefix="fastslhdsa-install-") as work:
-            interpreter = create_environment(Path(work) / "venv", python)
-            print(f"== {python or sys.version.split()[0]}: installing", flush=True)
-            install(interpreter, arguments)
-            code = run_tests(interpreter, arguments.pytest_arguments, Path(work))
-            print(f"== {python or sys.version.split()[0]}: {'passed' if code == 0 else 'FAILED'}", flush=True)
+    with tempfile.TemporaryDirectory(prefix="fastslhdsa-install-") as temporary:
+        work = Path(arguments.work_dir).resolve() if arguments.work_dir else Path(temporary)
+        wheels = work / "wheels"
+        for index, python in enumerate(arguments.python or [None]):
+            label = python or sys.version.split()[0]
+            environment = work / f"venv-{label}"
+            shutil.rmtree(environment, ignore_errors=True)
+            interpreter = create_environment(environment, python)
+            if index == 0 and not arguments.wheels:
+                print(f"== building the wheel ({'git ' + arguments.git if arguments.git else 'source'})", flush=True)
+                print(f"== built {build_wheel(interpreter, arguments, wheels).name}", flush=True)
+            print(f"== {label}: installing", flush=True)
+            install(interpreter, arguments, wheels)
+            code = run_tests(interpreter, arguments.pytest_arguments, work)
+            print(f"== {label}: {'passed' if code == 0 else 'FAILED'}", flush=True)
             failures += code != 0
     return 1 if failures else 0
 

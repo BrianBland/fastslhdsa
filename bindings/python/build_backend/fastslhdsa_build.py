@@ -242,7 +242,7 @@ def compile_library(target: str, work: Path) -> Path:
         "--prefix",
         str(prefix),
         "--cache-dir",
-        str(work / "zig-cache"),
+        os.environ.get("FASTSLHDSA_ZIG_CACHE_DIR") or str(work / "zig-cache"),
     ]
     print(f"fastslhdsa: compiling the native library for {target}: {' '.join(command)}", file=sys.stderr)
     completed = subprocess.run(command, cwd=source, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
