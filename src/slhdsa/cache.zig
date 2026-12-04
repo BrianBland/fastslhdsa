@@ -252,23 +252,21 @@ pub fn KeyCache(comptime p: Params, comptime cached_layers: u32, comptime lowest
             }
         };
 
-        /// The stored nodes of the XMSS tree (layer, tree_index): the lowest
-        /// stored level (leaves by batches, or subtree roots), then each
-        /// level above by H.
+        /// The stored nodes of the XMSS tree (layer, tree_index): every node
+        /// from the tree kernels, or the subtree roots at the lowest stored
+        /// height and each level above by H.
         pub fn buildTree(context: *const Hash, sk_seed: *const [n]u8, layer: u32, tree_index: u64, nodes: *Tree) void {
             var tree_address: Address = .{};
             tree_address.setLayerAddress(layer);
             tree_address.setTreeAddress(tree_index);
             if (lowest_height == 0) {
-                const source: Xmss.LeafSource = .{ .context = context, .sk_seed = sk_seed, .tree_address = tree_address };
-                const batch = @min(leaf_count, merkle.leaf_batch_max);
-                var first: u32 = 0;
-                while (first < leaf_count) : (first += batch) source.leaves(first, nodes[first..][0..batch]);
-            } else {
-                var scratch: [lowest_height][n]u8 = undefined;
-                for (nodes[0..subtree_count], 0..) |*subtree_root, subtree_index| {
-                    Xmss.subtreeRootAndAuth(lowest_height, context, sk_seed, &tree_address, @intCast(subtree_index), null, &scratch, subtree_root);
-                }
+                comptime assert(@sizeOf(Tree) == @sizeOf(Xmss.TreeNodes));
+                Xmss.treeNodes(context, sk_seed, &tree_address, nodes);
+                return;
+            }
+            var scratch: [lowest_height][n]u8 = undefined;
+            for (nodes[0..subtree_count], 0..) |*subtree_root, subtree_index| {
+                Xmss.subtreeRootAndAuth(lowest_height, context, sk_seed, &tree_address, @intCast(subtree_index), null, &scratch, subtree_root);
             }
             var node_address = tree_address;
             node_address.setTypeAndClear(.tree);
