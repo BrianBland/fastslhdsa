@@ -66,13 +66,22 @@ inputs reach scripts through environment variables only. Check with
 
    ```sh
    scripts/set-version 0.1.0      # every manifest; --check verifies, --print shows it
-   scripts/check                  # the local gate
-   scripts/release-check          # dist, every binding installed from git, actionlint, zizmor
    git commit -am "chore(release): 0.1.0"
+   scripts/check                  # the local gate
+   scripts/release-check          # what the release runs, short of publishing (installs HEAD)
    git push origin master
    git tag -a v0.1.0 -m "fastslhdsa 0.1.0"
    git push origin v0.1.0
    ```
+
+   `scripts/release-check` builds `zig build dist` (or takes `--dist DIR`), lints the
+   workflows (actionlint, zizmor, shellcheck), builds the release archives twice
+   and compares them, runs `solidity/check` and `formal/check`, and for each binding
+   installs it from git at HEAD with its install line (a git config only the
+   script reads maps the GitHub URL to the checkout), runs its tests and KATs,
+   and builds its release package. Name parts to run only those, e.g.
+   `scripts/release-check --dist zig-out/dist python rust`. It needs each
+   toolchain on PATH and prints the SwiftPM checksum of the XCFramework zip.
 
 2. The tag starts `release.yml`:
    - `verify` fails unless the tag is `v` plus the build.zig.zon version,
