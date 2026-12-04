@@ -3,10 +3,12 @@
 //!
 //! Multi(lane_count) holds lane x + 5y of every state in one vector, so each step of a round
 //! is one vector operation for all states: AVX-512 runs 8 states (vprolq for rho, vpternlogq
-//! for the parities of theta and for chi), AVX2 4, NEON 2. The scalar permutation uses the
-//! lane-complementing transform of the Keccak team's implementation notes, which trades the
-//! 25 NOTs of chi for 6 complements per row pattern and keeps the compiler from vectorizing
-//! the round across lanes (the plain round on u64 words measured 2.3x slower on Zen 5).
+//! for the parities of theta and for chi), AVX2 4, SSE2 and NEON 2. The scalar permutation
+//! uses the plain round where BMI1 gives a fused and-not and AVX-512 is absent (870 against
+//! 942 cycles on Zen 5 built for x86_64_v3); elsewhere the lane-complementing transform of the
+//! Keccak team's implementation notes, which trades the 25 NOTs of chi for 6 complements per
+//! row pattern and, with AVX-512, keeps the compiler from vectorizing the round across lanes
+//! (the plain round measured 2.1x slower there).
 //!
 //! Callers that know some lanes are zero before the permutation, or need only the first few
 //! lanes after it, call permuteInline so the first and last rounds fold to what is used.
@@ -187,9 +189,18 @@ pub fn Rounds(comptime Word: type) type {
 
 const Scalar = Rounds(u64);
 
+/// Whether the scalar permutation runs the plain round: and-not without AVX-512.
+pub const scalar_plain = builtin.cpu.arch == .x86_64 and
+    builtin.cpu.has(.x86, .bmi) and
+    !builtin.cpu.has(.x86, .avx512f);
+
 /// Keccak-f[1600] on one state.
 pub fn permute(state: *State) void {
-    Scalar.permuteLanesComplemented(state);
+    if (scalar_plain) {
+        Scalar.permuteLanes(state);
+    } else {
+        Scalar.permuteLanesComplemented(state);
+    }
 }
 
 /// lane_count states, lane x + 5y of state i in element i of vector x + 5y.

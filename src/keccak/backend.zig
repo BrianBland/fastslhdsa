@@ -1,9 +1,10 @@
 //! Comptime choice of the Keccak multi-state width behind the SHAKE kernels.
 //!
 //! The target CPU features fix it: AVX-512 runs 8 states in 512-bit vectors, AVX2 4 in
-//! 256-bit vectors, AArch64 NEON 2 in 128-bit vectors (with the SHA3 instructions eor3, rax1,
-//! xar and bcax when the target has them), anything else the scalar permutation one state at
-//! a time. Tests and benchmarks instantiate every width explicitly; a build for a narrower
+//! 256-bit vectors, any other x86_64 2 in SSE2 vectors (measured 20% under the scalar
+//! permutation per state on Zen 5 built for the x86_64 baseline), AArch64 NEON 2 in 128-bit
+//! vectors (with the SHA3 instructions eor3, rax1, xar and bcax when the target has them),
+//! anything else the scalar permutation one state at a time. Tests and benchmarks instantiate every width explicitly; a build for a narrower
 //! CPU (-Dcpu=x86_64_v3, baseline) selects the narrower backend.
 
 const std = @import("std");
@@ -16,18 +17,22 @@ pub const Backend = enum {
     avx2,
     /// lanes_avx512 states in 512-bit vectors.
     avx512,
+    /// lanes_sse2 states in 128-bit vectors (x86_64 without AVX2).
+    sse2,
     /// lanes_neon states in 128-bit vectors.
     neon,
 };
 
 pub const lanes_avx2 = 4;
 pub const lanes_avx512 = 8;
+pub const lanes_sse2 = 2;
 pub const lanes_neon = 2;
 
 const has_avx512 = builtin.cpu.arch == .x86_64 and
     builtin.cpu.has(.x86, .avx512f) and
     builtin.cpu.has(.x86, .avx512vl);
 const has_avx2 = builtin.cpu.arch == .x86_64 and builtin.cpu.has(.x86, .avx2);
+const has_sse2 = builtin.cpu.arch == .x86_64 and builtin.cpu.has(.x86, .sse2);
 const has_neon = builtin.cpu.arch == .aarch64 and builtin.cpu.has(.aarch64, .neon);
 /// FEAT_SHA3 lets the NEON path fuse theta's parities (eor3), rotate-xor (rax1, xar) and chi (bcax).
 pub const has_sha3 = has_neon and builtin.cpu.has(.aarch64, .sha3);
@@ -37,6 +42,7 @@ pub fn supported(backend: Backend) bool {
         .portable => true,
         .avx2 => has_avx2,
         .avx512 => has_avx512,
+        .sse2 => has_sse2,
         .neon => has_neon,
     };
 }
@@ -44,6 +50,7 @@ pub fn supported(backend: Backend) bool {
 fn widest() Backend {
     if (supported(.avx512)) return .avx512;
     if (supported(.avx2)) return .avx2;
+    if (supported(.sse2)) return .sse2;
     if (supported(.neon)) return .neon;
     return .portable;
 }
@@ -56,6 +63,7 @@ pub fn lanesOf(backend: Backend) usize {
         .portable => 1,
         .avx2 => lanes_avx2,
         .avx512 => lanes_avx512,
+        .sse2 => lanes_sse2,
         .neon => lanes_neon,
     };
 }
