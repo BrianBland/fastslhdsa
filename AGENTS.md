@@ -15,6 +15,7 @@ Fast, zero-allocation SLH-DSA (FIPS 205) in Zig, std only. Many agents work on m
 ## Checks
 
 - `scripts/check` is the gate for every commit: tests natively in ReleaseSafe and ReleaseFast, cross-builds x86_64 with and without SHA-NI, x86_64_v4, aarch64 with and without SHA2, KATs, DST sweep, `zig fmt --check`.
-- No CI, no branches, no PRs: commit small to master, `git pull --rebase` before push, never force-push.
+- No branches, no PRs: commit small to master, `git pull --rebase` before push, never force-push.
+- GitHub Actions runs only releases (`.github/workflows/release.yml`) and the cross-OS binding tests (`bindings.yml`); `scripts/check` stays the gate for every commit. Versions: `scripts/set-version`. Releases: docs/RELEASING.md.
 - Commit messages: `type(scope): summary`, then why, the commands run, and measurements. Performance commits carry interleaved before/after numbers with CPU model, cores and flags.
 - Repository is public: no internal links or names, no security findings.

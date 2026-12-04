@@ -1,0 +1,30 @@
+# Tests the library, the C ABI and every binding, installed from git as a user would, on
+# Linux, macOS and Windows (x86_64 and arm64). Publishes nothing. scripts/check stays the
+# local gate for every commit; this workflow covers the operating systems it cannot.
+name: bindings
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - "bindings/**"
+      - "src/**"
+      - "include/**"
+      - "build.zig"
+      - "build.zig.zon"
+      - "Package.swift"
+      - "scripts/set-version"
+      - ".github/**"
+
+permissions: {}
+
+concurrency:
+  group: bindings-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    uses: ./.github/workflows/build-and-test.yml # zizmor: ignore[self-repository] actionlint 1.7.12 rejects the $/ form
+    permissions:
+      contents: read

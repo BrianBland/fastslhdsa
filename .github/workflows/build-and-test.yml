@@ -1,0 +1,77 @@
+# Builds the library once and tests it, the C ABI and every binding on every OS.
+# Called by bindings.yml (pushes, manual runs) and release.yml (tags), so the two never drift.
+# Bindings install from the git repository at the tested commit, exactly as a user would.
+name: build and test
+
+on:
+  workflow_call:
+    inputs:
+      runners:
+        description: JSON list of runner labels for the cross-OS jobs
+        type: string
+        default: '["ubuntu-24.04", "ubuntu-24.04-arm", "macos-15", "macos-15-intel", "windows-2025", "windows-11-arm"]'
+
+permissions: {}
+
+jobs:
+  native:
+    name: native (KATs, C ABI, dist)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install minisign
+        run: sudo apt-get update -q && sudo apt-get install -y -q minisign
+      - name: Install Zig (pinned sha256 and minisign signature)
+        run: .github/scripts/install-zig.sh --minisign
+      - name: Versions agree
+        run: scripts/set-version --check
+      - name: Format
+        run: zig fmt --check build.zig src dst
+      - name: Unit tests and KATs (ReleaseSafe)
+        run: zig build test -Doptimize=ReleaseSafe
+      - name: Unit tests and KATs (ReleaseFast)
+        run: zig build test -Doptimize=ReleaseFast
+      - name: C ABI tests (static and shared)
+        run: zig build test-ffi
+      - name: C ABI tests (wasm32 under Node)
+        run: zig build test-ffi -Dtarget=wasm32-freestanding
+      - name: Cross-build every release target
+        run: zig build dist -Dlib-optimize=ReleaseFast
+      - name: Check the dist manifest
+        working-directory: zig-out/dist
+        run: sha256sum --check --strict SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: zig-out/dist
+          if-no-files-found: error
+          retention-days: 14
+
+  platforms:
+    name: library on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.runners) }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Zig (pinned sha256)
+        run: .github/scripts/install-zig.sh
+      - name: Unit tests and KATs (ReleaseFast)
+        run: zig build test -Doptimize=ReleaseFast
+      - name: C ABI tests (static and shared)
+        run: zig build test-ffi
