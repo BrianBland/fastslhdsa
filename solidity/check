@@ -19,6 +19,7 @@ step "generated files"
 python3 -I script/test_libraries.py --check
 python3 -I script/acvp_digests.py --check
 python3 -I script/keccak_yul.py --check
+python3 -I script/sha512_rounds.py --check
 
 step "forge fmt --check"
 forge fmt --check

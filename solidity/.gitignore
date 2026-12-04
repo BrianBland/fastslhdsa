@@ -3,3 +3,4 @@ cache/
 out-solar/
 cache-solar/
 broadcast/
+__pycache__/

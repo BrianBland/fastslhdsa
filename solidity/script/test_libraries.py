@@ -39,13 +39,13 @@ def profiled(source):
 
 
 def sha512_library(source):
-    names = ["sha512Block", "sha512Rounds", "addLanes", "sha512Message", "initRoundConstants"]
+    names = ["sha512Block", "sha512Rounds", "addLanes", "sha512Message"]
     functions = []
     for name in names:
         start = source.index(f"            function {name}(")
         end = source.index("\n            }\n", start) + len("\n            }\n")
         functions.append(source[start:end] + "\n")
-    constants = dict(re.findall(r"    uint256 private constant (SCHEDULE|ROUND_CONSTANTS) = (\d+);", source))
+    constants = dict(re.findall(r"    uint256 private constant (SCHEDULE) = (\d+);", source))
     iv = dict(re.findall(r"    uint256 private constant (SHA512_IV_ABCD|SHA512_IV_EFGH) = (0x[0-9a-f]{64});", source))
     body = "".join(functions)
     return f"""// SPDX-License-Identifier: MIT OR Apache-2.0
@@ -54,8 +54,7 @@ def sha512_library(source):
 /// SHA-512 as SLHDSACore computes it, for differential tests.
 library Sha512Yul {{
     uint256 private constant SCHEDULE = {constants["SCHEDULE"]};
-    uint256 private constant ROUND_CONSTANTS = {constants["ROUND_CONSTANTS"]};
-    uint256 private constant SCRATCH_BYTES = {int(constants["ROUND_CONSTANTS"]) + 2560};
+    uint256 private constant SCRATCH_BYTES = {int(constants["SCHEDULE"]) + 2560};
 
     function hash(bytes memory message) internal pure returns (bytes memory digest) {{
         digest = new bytes(64);
@@ -66,7 +65,6 @@ library Sha512Yul {{
             let len := mload(message)
             mstore(0x40, add(add(data, len), 512))
             mcopy(data, add(message, 32), len)
-            initRoundConstants(base)
             let abcd, efgh := sha512Message(base, data, len, {iv["SHA512_IV_ABCD"]}, {iv["SHA512_IV_EFGH"]}, 0)
             mstore(add(digest, 32), abcd)
             mstore(add(digest, 64), efgh)
