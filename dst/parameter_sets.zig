@@ -95,6 +95,7 @@ pub fn run(comptime set: ParameterSet, sim: *simulation.Simulation, request: *co
     sim.stats.cases += 1;
 
     const key_pair = Scheme.keyGenInternal(&seeds[0], &seeds[1], &seeds[2]);
+    try checkKeyImport(Scheme, set, sim, random, &key_pair);
     var signature: Scheme.Signature = undefined;
     try sign(Scheme, request, &key_pair.secret_key, opt_rand, .{}, &signature);
     const valid = try verify(Scheme, request, &key_pair.public_key, &signature);
@@ -181,6 +182,40 @@ fn checkTamper(comptime Scheme: type, comptime set: ParameterSet, sim: *simulati
         try sim.expect(short == error.SignatureLength, "error_paths", "{s}: signature one byte short not rejected with SignatureLength", .{@tagName(set)});
     }
     sim.stats.tamper += 1;
+}
+
+/// Key import (external input): a generated key imports unchanged, a key one
+/// byte short or long is KeyLength, and a flipped bit in SK.seed, PK.seed or
+/// PK.root (which PK.root must be recomputable from) is KeyInconsistent.
+fn checkKeyImport(comptime Scheme: type, comptime set: ParameterSet, sim: *simulation.Simulation, random: std.Random, key_pair: *const Scheme.KeyPair) !void {
+    const n = Scheme.n;
+    const secret_key = &key_pair.secret_key;
+    if (Scheme.secretKeyFromBytes(secret_key)) |imported| {
+        try sim.expect(std.mem.eql(u8, &imported, secret_key), "key_import", "{s}: imported secret key differs", .{@tagName(set)});
+    } else |err| {
+        try sim.violation("key_import", "{s}: a generated secret key was rejected with {s}", .{ @tagName(set), @errorName(err) });
+    }
+    try sim.expect(Scheme.secretKeyFromBytes(secret_key[0 .. secret_key.len - 1]) == error.KeyLength, "key_import", "{s}: secret key one byte short not KeyLength", .{@tagName(set)});
+    var long: [Scheme.secret_key_bytes + 1]u8 = undefined;
+    @memcpy(long[0..Scheme.secret_key_bytes], secret_key);
+    long[Scheme.secret_key_bytes] = 0;
+    try sim.expect(Scheme.secretKeyFromBytes(&long) == error.KeyLength, "key_import", "{s}: secret key one byte long not KeyLength", .{@tagName(set)});
+    // SK = SK.seed || SK.prf || PK.seed || PK.root; SK.prf is not bound to PK.root.
+    const field_starts = [_]usize{ 0, 2 * n, 3 * n };
+    const field = random.uintLessThan(usize, field_starts.len);
+    var corrupted = secret_key.*;
+    const bit = random.uintLessThan(usize, n * 8);
+    corrupted[field_starts[field] + bit / 8] ^= @as(u8, 1) << @intCast(bit % 8);
+    const result = Scheme.secretKeyFromBytes(&corrupted);
+    try sim.note("key_import:field{d}:{s}", .{ field, if (result) |_| "accepted" else |err| @errorName(err) });
+    try sim.expect(result == error.KeyInconsistent, "key_import", "{s}: secret key with a flipped bit in field {d} not KeyInconsistent", .{ @tagName(set), field });
+    const public_key = &key_pair.public_key;
+    if (Scheme.publicKeyFromBytes(public_key)) |imported| {
+        try sim.expect(std.mem.eql(u8, &imported, public_key), "key_import", "{s}: imported public key differs", .{@tagName(set)});
+    } else |err| {
+        try sim.violation("key_import", "{s}: a generated public key was rejected with {s}", .{ @tagName(set), @errorName(err) });
+    }
+    try sim.expect(Scheme.publicKeyFromBytes(public_key[0 .. public_key.len - 1]) == error.KeyLength, "key_import", "{s}: public key one byte short not KeyLength", .{@tagName(set)});
 }
 
 fn libraryPreHash(pre_hash: params.PreHash) fastslhdsa.PreHash {

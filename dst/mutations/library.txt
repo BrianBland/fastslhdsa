@@ -228,3 +228,10 @@ const domain_prehash = 0x02;
 @replace
                 fault.inject(.wots_chain, &bytes);
 @end
+
+@mutation secret-key-import-skips-root-check
+@file src/slhdsa/slhdsa.zig
+@search
+            if (!std.crypto.timing_safe.eql(Seed, root, pkRoot(&secret_key).*)) return error.KeyInconsistent;
+@replace
+@end
