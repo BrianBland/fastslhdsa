@@ -166,10 +166,10 @@ const Independent = struct {
     }
 };
 
-const Arguments = struct { runs: u32, threads_max: u32, cache_layers_3: bool, trace_runs: u32, trace_idle_ms: u32, scaling_only: bool };
+const Arguments = struct { runs: u32, threads_max: u32, cache_layers_3: bool, trace_runs: u32, trace_idle_ms: u32, scaling_only: bool, spin_nanoseconds: u64 };
 
 fn parseArguments(args: std.process.Args) !Arguments {
-    var arguments: Arguments = .{ .runs = runs_default, .threads_max = threads_default, .cache_layers_3 = false, .trace_runs = 0, .trace_idle_ms = trace_idle_ms_default, .scaling_only = false };
+    var arguments: Arguments = .{ .runs = runs_default, .threads_max = threads_default, .cache_layers_3 = false, .trace_runs = 0, .trace_idle_ms = trace_idle_ms_default, .scaling_only = false, .spin_nanoseconds = slhdsa.pool.spin_nanoseconds_default };
     var iterator = args.iterate();
     _ = iterator.skip();
     while (iterator.next()) |argument| {
@@ -181,6 +181,9 @@ fn parseArguments(args: std.process.Args) !Arguments {
             arguments.trace_runs = try std.fmt.parseInt(u32, iterator.next() orelse return error.MissingValue, 10);
         } else if (std.mem.eql(u8, argument, "--trace-idle-ms")) {
             arguments.trace_idle_ms = try std.fmt.parseInt(u32, iterator.next() orelse return error.MissingValue, 10);
+        } else if (std.mem.eql(u8, argument, "--spin-us")) {
+            const microseconds = try std.fmt.parseInt(u64, iterator.next() orelse return error.MissingValue, 10);
+            arguments.spin_nanoseconds = microseconds * std.time.ns_per_us;
         } else if (std.mem.eql(u8, argument, "--scaling")) {
             arguments.scaling_only = true;
         } else if (std.mem.eql(u8, argument, "--cache-layers-3")) {
@@ -285,7 +288,7 @@ pub fn main(init: std.process.Init) !void {
     try writer.flush();
 
     var pools: [BenchPool.threads_max]BenchPool = undefined;
-    for (pools[0..arguments.threads_max], 0..) |*pool, index| try pool.init(io, @intCast(index));
+    for (pools[0..arguments.threads_max], 0..) |*pool, index| try pool.initOptions(io, @intCast(index), .{ .spin_nanoseconds = arguments.spin_nanoseconds });
     defer for (pools[0..arguments.threads_max]) |*pool| pool.deinit();
 
     const sk_seed: Scheme.Seed = @splat(0x01);
