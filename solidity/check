@@ -6,12 +6,15 @@
 #                           reference ACVP run, which the solc pass covers)
 #   solidity/check --quick  the same without the reference ACVP run and
 #                           without the Solar test-suite
+# FORGE_THREADS=N limits forge's threads (default: all cores).
 # Needs forge (Foundry 1.10.1, which bundles Solar 0.3.1) and python3 on PATH.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 quick=false
 [[ "${1:-}" == "--quick" ]] && quick=true
+
+threads="${FORGE_THREADS:-0}"
 
 step() { printf '\n== %s\n' "$*"; }
 
@@ -29,14 +32,14 @@ forge build --sizes
 
 step "solc: tests"
 if $quick; then
-    forge test --no-match-contract AcvpReferenceTest
+    forge test --threads "$threads" --no-match-contract AcvpReferenceTest
 else
-    forge test
+    forge test --threads "$threads"
 fi
 
 step "gas snapshots"
-forge test --mc GasTest --gas-snapshot-check true > /dev/null
-forge snapshot --check --match-contract 'GasTest|VerifierTest|Sha512Test'
+forge test --threads "$threads" --mc GasTest --gas-snapshot-check true > /dev/null
+forge snapshot --threads "$threads" --check --match-contract 'GasTest|VerifierTest|Sha512Test'
 
 step "solar: build"
 FOUNDRY_OUT=out-solar FOUNDRY_CACHE_PATH=cache-solar forge build --use solar --sizes
@@ -44,7 +47,7 @@ FOUNDRY_OUT=out-solar FOUNDRY_CACHE_PATH=cache-solar forge build --use solar --s
 if ! $quick; then
     step "solar: tests"
     FOUNDRY_OUT=out-solar FOUNDRY_CACHE_PATH=cache-solar FORGE_SNAPSHOT_EMIT=false \
-        forge test --use solar --no-match-contract AcvpReferenceTest
+        forge test --threads "$threads" --use solar --no-match-contract AcvpReferenceTest
 fi
 
 step "ok"
