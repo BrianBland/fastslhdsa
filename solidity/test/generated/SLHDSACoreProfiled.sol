@@ -17,6 +17,14 @@ import {PreHash} from "../../src/PreHash.sol";
 /// and H_msg use it for n = 16 and a SHA-512 written in Yul, started from the
 /// midstate of the PK.seed block, for n = 24 and 32.
 ///
+/// Precompile results: every staticcall to the SHA-256 precompile forwards
+/// all but 1/64 of the remaining gas, so a call can fail only by running out
+/// of gas, and then leaves the frame at most cost / 63 + 1 gas: less than
+/// whatever verification work follows any call (at least an mload, compare
+/// and return after the last one). A failed call therefore always ends in an
+/// out-of-gas revert, never in a result, and hot loops pop the success flag
+/// (test_gasLimitSweep checks this at many gas limits).
+///
 /// Malformed input never reverts: a public key or signature of the wrong
 /// length, a context longer than 255 bytes, an unknown pre-hash function or a
 /// digest of the wrong length makes verification return false.
@@ -447,22 +455,41 @@ library SLHDSACoreProfiled {
             /// Algorithm 5 from digit to w - 1 on the n = inputBytes - 86 bytes at
             /// calldata src; the chain end is written to out.
             function chain(base, inputBytes, adrs, digit, src, out) -> ok {
+                ok := 1
                 switch digit
-                case 15 {
-                    calldatacopy(out, src, sub(inputBytes, 86))
-                    ok := 1
-                }
+                case 15 { calldatacopy(out, src, sub(inputBytes, 86)) }
                 default {
                     let slot := add(base, 86)
                     calldatacopy(slot, src, sub(inputBytes, 86))
+                    let adrsAt := add(base, 54)
                     adrs := or(adrs, digit)
-                    ok := 1
-                    for { let last := add(adrs, sub(14, digit)) } lt(adrs, last) { adrs := add(adrs, 1) } {
-                        mstore(add(base, 54), adrs)
-                        ok := and(ok, staticcall(gas(), 2, base, inputBytes, slot, 32))
+                    // 14 - digit hashes in the slot, four per iteration after the
+                    // remainder, then the last to out.
+                    let last := add(adrs, sub(14, digit))
+                    if and(sub(14, digit), 1) {
+                        mstore(adrsAt, adrs)
+                        pop(staticcall(gas(), 2, base, inputBytes, slot, 32))
+                        adrs := add(adrs, 1)
                     }
-                    mstore(add(base, 54), adrs)
-                    ok := and(ok, staticcall(gas(), 2, base, inputBytes, out, 32))
+                    if and(sub(14, digit), 2) {
+                        mstore(adrsAt, adrs)
+                        pop(staticcall(gas(), 2, base, inputBytes, slot, 32))
+                        mstore(adrsAt, add(adrs, 1))
+                        pop(staticcall(gas(), 2, base, inputBytes, slot, 32))
+                        adrs := add(adrs, 2)
+                    }
+                    for {} lt(adrs, last) { adrs := add(adrs, 4) } {
+                        mstore(adrsAt, adrs)
+                        pop(staticcall(gas(), 2, base, inputBytes, slot, 32))
+                        mstore(adrsAt, add(adrs, 1))
+                        pop(staticcall(gas(), 2, base, inputBytes, slot, 32))
+                        mstore(adrsAt, add(adrs, 2))
+                        pop(staticcall(gas(), 2, base, inputBytes, slot, 32))
+                        mstore(adrsAt, add(adrs, 3))
+                        pop(staticcall(gas(), 2, base, inputBytes, slot, 32))
+                    }
+                    mstore(adrsAt, adrs)
+                    pop(staticcall(gas(), 2, base, inputBytes, out, 32))
                 }
             }
 
@@ -510,12 +537,33 @@ library SLHDSACoreProfiled {
             function climb(base, nHeight, adrsTree, index, authOffset, out) -> ok {
                 ok := 1
                 let n := and(nHeight, 0xff)
-                for { let j := 0 } lt(j, shr(8, nHeight)) { j := add(j, 1) } {
-                    let sibling := add(add(base, 86), mul(xor(and(shr(j, index), 1), 1), n))
-                    calldatacopy(sibling, add(authOffset, mul(j, n)), n)
-                    let target := add(add(base, 86), mul(and(shr(add(j, 1), index), 1), n))
-                    if eq(add(j, 1), shr(8, nHeight)) { target := out }
-                    ok := and(ok, hashH(base, n, or(adrsTree, or(shl(32, add(j, 1)), shr(add(j, 1), index))), target))
+                let slots := add(base, 86)
+                // The tree height field (bits 32..63) runs from 1 to height; the
+                // last level hashes to out.
+                let lastAdrs := or(adrsTree, shl(32, shr(8, nHeight)))
+                adrsTree := or(adrsTree, shl(32, 1))
+                switch n
+                case 16 {
+                    for {} lt(adrsTree, lastAdrs) { adrsTree := add(adrsTree, 0x100000000) } {
+                        calldatacopy(add(slots, shl(4, iszero(and(index, 1)))), authOffset, 16)
+                        index := shr(1, index)
+                        authOffset := add(authOffset, 16)
+                        mstore(add(base, 54), or(adrsTree, index))
+                        pop(staticcall(gas(), 2, base, 118, add(slots, shl(4, and(index, 1))), 32))
+                    }
+                    calldatacopy(add(slots, shl(4, iszero(and(index, 1)))), authOffset, 16)
+                    mstore(add(base, 54), or(adrsTree, shr(1, index)))
+                    pop(staticcall(gas(), 2, base, 118, out, 32))
+                }
+                default {
+                    for {} lt(adrsTree, lastAdrs) { adrsTree := add(adrsTree, 0x100000000) } {
+                        calldatacopy(add(slots, mul(iszero(and(index, 1)), n)), authOffset, n)
+                        index := shr(1, index)
+                        authOffset := add(authOffset, n)
+                        pop(hashH(base, n, or(adrsTree, index), add(slots, mul(and(index, 1), n))))
+                    }
+                    calldatacopy(add(slots, mul(iszero(and(index, 1)), n)), authOffset, n)
+                    pop(hashH(base, n, or(adrsTree, shr(1, index)), out))
                 }
             }
 

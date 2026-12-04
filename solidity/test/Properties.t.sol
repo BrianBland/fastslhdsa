@@ -112,6 +112,34 @@ contract PropertiesTest is Fixtures {
         );
     }
 
+    /// At any gas limit a call either runs out of gas or returns the right
+    /// answer: a precompile call that fails for lack of gas never turns into a
+    /// result (see the SLHDSACore notes).
+    function test_gasLimitSweep() public {
+        Case memory tampered = typical;
+        tampered.signature = flipBit(typical.signature, 12345);
+        uint256 needed = gasOfCall(typical);
+        for (uint256 limit = needed - 40_000; limit < needed + 2_000; limit += 211) {
+            sweepOne(typical, limit, true);
+            sweepOne(tampered, limit, false);
+        }
+        for (uint256 limit = needed - 600; limit < needed + 600; limit += 3) {
+            sweepOne(typical, limit, true);
+        }
+    }
+
+    function gasOfCall(Case memory c) internal view returns (uint256) {
+        uint256 start = gasleft();
+        assertTrue(optimised.verify(c.pk, c.message, c.context, c.signature), "valid");
+        return start - gasleft();
+    }
+
+    function sweepOne(Case memory c, uint256 limit, bool expected) internal view {
+        try optimised.verify{gas: limit}(c.pk, c.message, c.context, c.signature) returns (bool valid) {
+            assertTrue(valid == expected, "wrong result at a gas limit");
+        } catch {}
+    }
+
     // ------------------------------------------------------------ fuzzing
 
     function testFuzz_signatureBitFlip(uint256 bit) public view {
