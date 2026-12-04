@@ -101,6 +101,17 @@ Errors: `FastSLHDSA::Error` > `InvalidArgumentError` (`LengthError`,
 Types: RBS signatures in `sig/fastslhdsa.rbs`. Example:
 `ruby -Ilib examples/quickstart.rb`.
 
+## Performance
+
+Measured on an AMD EPYC 9255 (Zen 5, AVX-512 + SHA-NI) Linux box shared
+with other jobs, SLH-DSA-SHA2-128s, interleaved C API vs binding
+(`ruby bench/compare.rb bench/c_bench 9`, medians of 9 alternating runs):
+verify 42.3 us (C) vs 43.8 us (Ruby), +3.5%. The binding's fixed cost per
+call is about 2.5 us (`FastSLHDSA.verify` with an empty signature, minimum
+of 5 x 20,000 calls), under 0.02% of a 15-80 ms signature; signing
+medians (one-shot, Signer with 1 and 4 threads) were within the box's
+run-to-run noise (+-30%) of the C API.
+
 ## Development
 
 ```sh

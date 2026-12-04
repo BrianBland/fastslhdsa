@@ -4,13 +4,14 @@
 # operation, alternate the two for ROUNDS rounds and report the median and
 # minimum of the per-round medians. Single-thread operations are pinned to
 # one CPU with taskset when it exists.
-# Usage: ruby bench/compare.rb <c_bench binary> [rounds]
+# Usage: ruby bench/compare.rb <c_bench binary> [rounds] [op,op,...]
 
 c_bench = File.expand_path(ARGV.fetch(0))
 rounds = Integer(ARGV.fetch(1, "9"))
 ruby_bench = [RbConfig.ruby, "-I", File.expand_path("../lib", __dir__), File.expand_path("bench.rb", __dir__)]
 pin = system("command -v taskset >/dev/null") ? %w[taskset -c 2] : []
 operations = { "sign" => [8, true], "signer1" => [8, true], "signer4" => [16, false], "verify" => [200, true] }
+operations = operations.slice(*ARGV[2].split(",")) if ARGV[2]
 
 def run(command)
   output = IO.popen(command, &:read)
