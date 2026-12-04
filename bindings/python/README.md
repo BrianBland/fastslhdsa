@@ -13,7 +13,7 @@ pip install 'fastslhdsa @ git+https://github.com/gakonst/fastslhdsa#subdirectory
 
 Nothing has to be preinstalled: the build compiles the native library from the
 repository's Zig sources with Zig 0.17.1 from the `ziglang` package, which pip
-fetches as a build dependency (about a minute of compiling). Pin a commit or
+fetches as a build dependency. Pin a commit or
 tag with `...fastslhdsa@<ref>#subdirectory=bindings/python`. In a
 requirements file: `fastslhdsa @ git+https://github.com/gakonst/fastslhdsa@<ref>#subdirectory=bindings/python`.
 
