@@ -245,3 +245,56 @@ jobs:
         env:
           FASTSLHDSA_GIT_URL: ${{ github.server_url }}/${{ github.repository }}
           FASTSLHDSA_GIT_REV: ${{ github.sha }}
+
+  java:
+    name: java on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.runners) }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Zig (pinned sha256)
+        run: .github/scripts/install-zig.sh
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Gradle source dependency on this commit (builds with Zig); JUnit suite and KATs
+        run: .github/scripts/bindings/java.sh test
+        env:
+          FASTSLHDSA_GIT_REV: ${{ github.sha }}
+
+  # SwiftPM with Swift 6: preinstalled on the Ubuntu x86_64 and macOS images.
+  swift:
+    name: swift on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Zig (pinned sha256)
+        run: .github/scripts/install-zig.sh
+      - name: Swift version
+        run: swift --version
+      - name: SwiftPM git dependency on this commit, build-native (Zig); ACVP check
+        run: .github/scripts/bindings/swift.sh test
+        env:
+          FASTSLHDSA_GIT_URL: ${{ github.server_url }}/${{ github.repository }}
+          FASTSLHDSA_GIT_REV: ${{ github.sha }}

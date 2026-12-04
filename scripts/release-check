@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# Everything a release does, short of publishing, on this Linux machine: versions, workflow
+# lint, zig build dist, the release archives (built twice to prove they are reproducible),
+# and every binding installed from git at HEAD with its documented one-line install, tested,
+# and packaged. Prints one table row per step.
+#
+#   scripts/release-check [--dist DIR] [part ...]
+#
+# Parts: lint, dist, solidity, formal and each binding under bindings/ (default: all).
+# --dist DIR uses an existing zig build dist output instead of building it.
+#
+# Installs come from this repository's HEAD: a git config that only this script reads maps
+# https://github.com/gakonst/fastslhdsa to this checkout, so each documented install line
+# runs unchanged. Uncommitted changes are not part of HEAD and are not tested.
+# Needs on PATH: zig, python3, actionlint, zizmor, shellcheck, forge 1.10.1 (solidity/),
+# elan or lean/lake (formal/), and each binding's toolchain
+# (.github/scripts/bindings/<lang>.sh says which).
+# shellcheck disable=SC2329 # the step functions run through step
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root="$(pwd)"
+ZIG="${ZIG:-zig}"
+export ZIG
+
+work="$(mktemp -d "${TMPDIR:-/tmp}/fastslhdsa-release-check.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+rows=()
+status=0
+
+step() {
+    local name="$1"
+    shift
+    local start log
+    start=$(date +%s)
+    log="$work/step.log"
+    if "$@" >"$log" 2>&1; then
+        rows+=("$(printf 'green %-56s %5ss' "$name" "$(($(date +%s) - start))")")
+    else
+        rows+=("$(printf 'red   %-56s %5ss' "$name" "$(($(date +%s) - start))")")
+        echo "---- red: $name" >&2
+        tail -n 60 "$log" >&2
+        status=1
+    fi
+    printf '%s\n' "${rows[-1]}" >&2
+}
+
+require() {
+    local tool
+    for tool in "$@"; do
+        command -v "$tool" >/dev/null || {
+            echo "release-check: $tool not on PATH"
+            return 1
+        }
+    done
+}
+
+lint_workflows() {
+    require actionlint zizmor shellcheck
+    actionlint
+    zizmor --persona=pedantic .github/workflows
+    shellcheck .github/scripts/*.sh .github/scripts/bindings/*.sh scripts/release-check
+}
+
+build_dist() {
+    rm -rf "$work/dist"
+    "$ZIG" build dist -Dlib-optimize=ReleaseFast --prefix "$work/out"
+    mv "$work/out/dist" "$work/dist"
+    (cd "$work/dist" && sha256sum --check --strict --quiet SHA256SUMS)
+}
+
+release_assets() {
+    local version
+    version="$(scripts/set-version --print)"
+    rm -rf "$work/assets" "$work/assets-again"
+    .github/scripts/archive-dist.sh "$work/dist" "$version" "$work/assets"
+    .github/scripts/archive-dist.sh "$work/dist" "$version" "$work/assets-again"
+    .github/scripts/sha256sums.sh "$work/assets"
+    .github/scripts/sha256sums.sh "$work/assets-again"
+    cmp "$work/assets/SHA256SUMS" "$work/assets-again/SHA256SUMS"
+}
+
+# A git config read only by the commands below: GitHub URLs of this repository resolve
+# to this checkout.
+git_config="$work/gitconfig"
+{
+    printf '[url "file://%s"]\n' "$root"
+    printf '\tinsteadOf = https://github.com/gakonst/fastslhdsa.git\n'
+    printf '\tinsteadOf = https://github.com/gakonst/fastslhdsa\n'
+    printf '[safe]\n\tdirectory = *\n'
+} >"$git_config"
+
+binding() {
+    local language="$1" action="$2"
+    shift 2
+    env GIT_CONFIG_GLOBAL="$git_config" CARGO_NET_GIT_FETCH_WITH_CLI=true \
+        FASTSLHDSA_GIT_URL=https://github.com/gakonst/fastslhdsa \
+        FASTSLHDSA_GIT_REV="$(git rev-parse HEAD)" \
+        ".github/scripts/bindings/$language.sh" "$action" "$@"
+}
+
+parts=()
+dist_given=""
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+    --dist)
+        dist_given="$(cd "$2" && pwd)"
+        shift 2
+        ;;
+    *)
+        parts+=("$1")
+        shift
+        ;;
+    esac
+done
+if [ "${#parts[@]}" = 0 ]; then
+    parts=(lint dist solidity formal)
+    for directory in bindings/*/; do
+        parts+=("$(basename "$directory")")
+    done
+fi
+selected() {
+    local part
+    for part in "${parts[@]}"; do [ "$part" = "$1" ] && return 0; done
+    return 1
+}
+
+if ! git diff --quiet HEAD -- bindings src include build.zig build.zig.zon; then
+    echo "release-check: uncommitted changes under bindings/, src/, include/ or the build are not tested (installs use HEAD)" >&2
+fi
+step "versions agree" scripts/set-version --check
+if selected lint; then step "workflows and scripts lint (actionlint, zizmor, shellcheck)" lint_workflows; fi
+if [ -n "$dist_given" ]; then
+    cp -R "$dist_given" "$work/dist"
+    step "dist from --dist, SHA256SUMS" bash -c 'cd "$1" && sha256sum --check --strict --quiet SHA256SUMS' _ "$work/dist"
+else
+    step "zig build dist (ReleaseFast, every target)" build_dist
+fi
+step "release archives, reproducible" release_assets
+if selected solidity; then step "solidity: solidity/check (solc and Solar builds and tests)" solidity/check; fi
+if selected formal; then step "formal: formal/check (proofs, axioms, ACVP on the specification)" formal/check; fi
+for language in "${parts[@]}"; do
+    case "$language" in lint | dist | solidity | formal) continue ;; esac
+    if [ ! -x ".github/scripts/bindings/$language.sh" ]; then
+        rows+=("$(printf 'red   %-56s %5ss' "$language: no .github/scripts/bindings/$language.sh" 0)")
+        status=1
+        continue
+    fi
+    step "$language: install from git at HEAD, tests and KATs" binding "$language" test "$work/dist"
+    step "$language: release package from dist" binding "$language" package "$work/dist" "$work/assets"
+done
+for zip in "$work"/assets/*xcframework.zip; do
+    if [ -f "$zip" ]; then echo "SwiftPM checksum of $(basename "$zip"): $(sha256sum "$zip" | cut -d' ' -f1)"; fi
+done
+
+echo
+printf '%s\n' "${rows[@]}"
+exit "$status"

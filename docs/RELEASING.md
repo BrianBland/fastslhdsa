@@ -30,6 +30,8 @@ optional accelerator whose sha256 is checked against `SHA256SUMS`.
 | Go | `go get github.com/gakonst/fastslhdsa/bindings/go@v0.1.0` (cgo and a C compiler; the tag `bindings/go/v0.1.0` carries prebuilt static libraries, so no Zig) |
 | Ruby | `gem "fastslhdsa", git: "https://github.com/gakonst/fastslhdsa", tag: "v0.1.0", glob: "bindings/ruby/*.gemspec"` in the Gemfile |
 | .NET | `git clone --branch v0.1.0 https://github.com/gakonst/fastslhdsa && dotnet add reference fastslhdsa/bindings/dotnet/src/FastSlhDsa/FastSlhDsa.csproj`; prebuilt for every platform: download `FastSlhDsa.0.1.0.nupkg` from the release and `dotnet add package FastSlhDsa --version 0.1.0 --source <its directory>` |
+| Java / Kotlin | Gradle source dependency: in settings.gradle `sourceControl { gitRepository(uri("https://github.com/gakonst/fastslhdsa")) { producesModule("io.github.gakonst:fastslhdsa"); rootDir = "bindings/java" } }`, then `implementation("io.github.gakonst:fastslhdsa") { version { branch = "master" } }` (or a tag); Maven: `git clone --branch v0.1.0 https://github.com/gakonst/fastslhdsa && cd fastslhdsa/bindings/java && ./gradlew publishToMavenLocal`; prebuilt for every platform: `fastslhdsa-0.1.0.jar` and its POM from the release |
+| Swift | `.package(url: "https://github.com/gakonst/fastslhdsa", from: "0.1.0")`, then once per checkout `sh .build/checkouts/fastslhdsa/bindings/swift/scripts/build-native --prefix .fastslhdsa` and `PKG_CONFIG_PATH=$PWD/.fastslhdsa/lib/pkgconfig swift build` |
 
 The release workflow and `bindings.yml` install each binding with the line
 above, pointing at the commit under test, in a clean environment on Linux,
@@ -95,11 +97,23 @@ inputs reach scripts through environment variables only. Check with
    checks that its `SHA256SUMS` matches). A published version is never
    replaced: fix forward with a new patch version.
 
-4. Dry run: Actions > release > Run workflow, branch master, `dry_run` checked.
+4. Swift binary target (optional). The release attaches
+   `fastslhdsa-<version>-FastSLHDSANative.xcframework.zip`, assembled
+   deterministically from the dist libraries. For Apple platforms to use it
+   without Zig, Package.swift at the tagged commit must name it: before
+   tagging, run `scripts/release-check` (it prints the zip's SwiftPM checksum),
+   set `xcframeworkURL` to
+   `https://github.com/gakonst/fastslhdsa/releases/download/v<version>/fastslhdsa-<version>-FastSLHDSANative.xcframework.zip`
+   and `xcframeworkChecksum` to that checksum in the release commit. The
+   `package-swift` job fails unless both match what CI built, so a tag can
+   never point SwiftPM at a zip it does not get. Left empty, every platform
+   builds from source.
+
+5. Dry run: Actions > release > Run workflow, branch master, `dry_run` checked.
    Everything up to `assets` runs; download the `release-assets` artifact to
    inspect what would be published.
 
-5. Verify a release:
+6. Verify a release:
 
    ```sh
    sha256sum --check --ignore-missing SHA256SUMS
