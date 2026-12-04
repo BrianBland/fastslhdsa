@@ -1,0 +1,17 @@
+[build-system]
+# The backend is in this directory and uses only the standard library. It asks
+# for ziglang (Zig 0.17.1) dynamically when it has to compile the library.
+requires = []
+build-backend = "fastslhdsa_build"
+backend-path = ["build_backend"]
+
+[project]
+name = "fastslhdsa"
+# Rewritten by scripts/set-version from build.zig.zon; keep a plain literal.
+version = "0.1.0"
+description = "Fast SLH-DSA (FIPS 205) post-quantum signatures"
+readme = "README.md"
+requires-python = ">=3.9"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

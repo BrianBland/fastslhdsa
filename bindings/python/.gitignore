@@ -1,0 +1,5 @@
+__pycache__/
+src/fastslhdsa/_lib/
+dist/
+build/
+*.egg-info/

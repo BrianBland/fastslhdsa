@@ -49,7 +49,10 @@ CORE_FIELDS = [
 ]
 
 # Bindings join as they land.
-BINDING_FIELDS = []
+BINDING_FIELDS = [
+    ("bindings/python/pyproject.toml", r'^version = "(?P<v>[^"]+)"$', full),
+    ("bindings/python/src/fastslhdsa/_version.py", r'^__version__ = "(?P<v>[^"]+)"$', full),
+]
 
 # File names that carry a package version. Every such file under bindings/ must be named
 # by a field above or listed in UNVERSIONED; a new manifest cannot drift unnoticed.

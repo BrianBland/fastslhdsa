@@ -11,3 +11,12 @@ checked against PK.root, and every signature is verified before release
 (docs/HARDENING.md).
 
 Status: work in progress.
+
+## Python
+
+```sh
+pip install 'fastslhdsa @ git+https://github.com/gakonst/fastslhdsa#subdirectory=bindings/python'
+```
+
+Compiles the library with Zig from the `ziglang` build dependency; nothing to
+preinstall. See [bindings/python](bindings/python/README.md).
