@@ -62,6 +62,7 @@ BINDING_FIELDS = [
     ("bindings/rust/Cargo.toml", r'^fastslhdsa-sys = \{ path = "fastslhdsa-sys", version = "=(?P<v>[^"]+)" \}$', full),
     ("bindings/rust/Cargo.toml", r'^fastslhdsa = \{ path = "fastslhdsa", version = "=(?P<v>[^"]+)", default-features = false \}$', full),
     ("bindings/node/package.json", r'^  "version": "(?P<v>[^"]+)",$', full),
+    ("bindings/dotnet/Directory.Build.props", r"^    <Version>(?P<v>[^<]+)</Version>$", full),
 ]
 
 # File names that carry a package version. Every such file under bindings/ must be named
@@ -78,6 +79,10 @@ UNVERSIONED = {
     "bindings/rust/bench/Cargo.toml",
     "bindings/rust/fastslhdsa/Cargo.toml",
     "bindings/rust/fastslhdsa-sys/Cargo.toml",
+    "bindings/dotnet/src/FastSlhDsa/FastSlhDsa.csproj",
+    "bindings/dotnet/tests/FastSlhDsa.Tests/FastSlhDsa.Tests.csproj",
+    "bindings/dotnet/examples/Quickstart/Quickstart.csproj",
+    "bindings/dotnet/bench/FastSlhDsa.Bench/FastSlhDsa.Bench.csproj",
 }
 SKIPPED_DIRECTORIES = {
     "node_modules", "target", "build", "dist", ".venv", "venv", "obj", "bin", ".gradle",

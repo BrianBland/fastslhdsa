@@ -61,3 +61,13 @@ npm install /path/to/fastslhdsa/bindings/node/fastslhdsa-0.1.0.tgz   # in your p
 
 A Node-API addon in Node.js and WebAssembly elsewhere, with TypeScript types.
 See [bindings/node](bindings/node/README.md).
+
+## .NET
+
+```sh
+git clone https://github.com/gakonst/fastslhdsa
+dotnet add reference fastslhdsa/bindings/dotnet/src/FastSlhDsa/FastSlhDsa.csproj
+```
+
+The first build compiles the library with Zig (`zig` on `PATH` or `ZIG`). See
+[bindings/dotnet](bindings/dotnet/README.md).

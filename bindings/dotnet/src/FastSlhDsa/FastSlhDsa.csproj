@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>FastSlhDsa</AssemblyName>
+    <RootNamespace>FastSlhDsa</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <!-- Parameter set names keep the FIPS 205 spelling (Sha2_128s). -->
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
+
+    <PackageId>FastSlhDsa</PackageId>
+    <Authors>fastslhdsa contributors</Authors>
+    <Description>SLH-DSA (FIPS 205) post-quantum signatures for .NET: all 12 parameter sets, hedged and deterministic signing, HashSLH-DSA, and a multi-threaded cached Signer, on the fastslhdsa native library.</Description>
+    <PackageTags>slh-dsa;sphincs+;fips205;post-quantum;pqc;signature;cryptography</PackageTags>
+    <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/gakonst/fastslhdsa</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/gakonst/fastslhdsa</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <EnablePackageValidation>true</EnablePackageValidation>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../../../LICENSE" Pack="true" PackagePath="/" Condition="Exists('../../../../LICENSE')" />
+  </ItemGroup>
+
+  <Import Project="FastSlhDsa.Native.targets" />
+
+</Project>
