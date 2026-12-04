@@ -159,6 +159,19 @@ pub fn Tweak(comptime E: type, comptime n: usize) type {
             }
         }
 
+        /// The value whose lane i is rows[i].
+        pub fn transposeBytes(rows: *const [lanes]*const [n]u8) Value {
+            var columns: [value_words][lanes]u32 = undefined;
+            for (rows, 0..) |row, lane| {
+                inline for (0..value_words) |index| {
+                    columns[index][lane] = std.mem.readInt(u32, row[index * word_bytes ..][0..word_bytes], .big);
+                }
+            }
+            var value: Value = undefined;
+            inline for (0..value_words) |index| value[index] = columns[index];
+            return value;
+        }
+
         /// The same n bytes in every lane.
         pub fn splatBytes(bytes: *const [n]u8) Value {
             var value: Value = undefined;

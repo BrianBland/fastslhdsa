@@ -46,23 +46,46 @@ pub fn Wots(comptime p: Params, comptime E: type) type {
             }
         };
 
+        const LaneMask = @Int(.unsigned, lanes);
+
+        /// Per-lane chain state as vectors; job and the scalar copies change only when a lane
+        /// finishes its chain and takes the next.
         const Lanes = struct {
-            job: [lanes]u32,
-            hash_index: [lanes]u32,
-            remaining: [lanes]u32,
-            value: Value,
+            job: [lanes]u32 = @splat(idle),
+            chains: Word = zero,
+            hash_index: Word = zero,
+            remaining: Word = zero,
+            value: Value = @splat(zero),
 
             fn load(state: *Lanes, jobs: *Jobs, lane: usize) void {
                 const job = jobs.take();
                 state.job[lane] = job;
+                var chains: [lanes]u32 = state.chains;
+                var hash_index: [lanes]u32 = state.hash_index;
+                var remaining: [lanes]u32 = state.remaining;
                 if (job == idle) {
-                    state.remaining[lane] = 0;
-                    state.hash_index[lane] = 0;
-                    return;
+                    remaining[lane] = 0;
+                } else {
+                    chains[lane] = job;
+                    hash_index[lane] = jobs.starts[job];
+                    remaining[lane] = jobs.steps[job];
+                    T.setLaneBytes(&state.value, lane, &jobs.values[job]);
                 }
-                state.hash_index[lane] = jobs.starts[job];
-                state.remaining[lane] = jobs.steps[job];
-                T.setLaneBytes(&state.value, lane, &jobs.values[job]);
+                state.chains = chains;
+                state.hash_index = hash_index;
+                state.remaining = remaining;
+            }
+
+            /// Stores the chain end of every lane in finished and hands it the next job.
+            fn refill(state: *Lanes, jobs: *Jobs, finished: LaneMask) void {
+                var pending = finished;
+                while (pending != 0) : (pending &= pending - 1) {
+                    const lane: usize = @ctz(pending);
+                    const job = state.job[lane];
+                    assert(job != idle);
+                    T.laneBytes(&state.value, lane, &jobs.values[job]);
+                    state.load(jobs, lane);
+                }
             }
         };
 
@@ -72,34 +95,34 @@ pub fn Wots(comptime p: Params, comptime E: type) type {
             const key_pairs: Word = @splat(address.key_pair);
             const prefix_words = T.addressWords(uniform, key_pairs, zero, zero);
             const prefix = engine.RoundsPrefix.init(&context.midstate_sha256, &T.uniformWords(rounds, &prefix_words));
-            var state: Lanes = .{ .job = undefined, .hash_index = undefined, .remaining = undefined, .value = @splat(zero) };
+            var state: Lanes = .{};
             for (0..lanes) |lane| state.load(jobs, lane);
+            const one: Word = @splat(1);
             var iterations: u32 = 0;
-            while (std.mem.indexOfNone(u32, &state.job, &.{idle}) != null) : (iterations += 1) {
+            while (@reduce(.Or, state.remaining != zero)) : (iterations += 1) {
                 assert(iterations <= len * (w - 1));
-                var chains: [lanes]u32 = undefined;
-                for (&chains, state.job) |*chain, job| chain.* = if (job == idle) 0 else job;
-                const words = T.addressWords(uniform, key_pairs, chains, state.hash_index);
+                const words = T.addressWords(uniform, key_pairs, state.chains, state.hash_index);
                 const next = T.single(T.value_words, rounds, &prefix, &words, &state.value);
-                state.value = next;
-                for (0..lanes) |lane| advance(&state, jobs, lane);
+                const active = state.remaining != zero;
+                inline for (0..T.value_words) |index| state.value[index] = @select(u32, active, next[index], state.value[index]);
+                if (fault.enabled) injectLanes(&state.value, active);
+                const step = @select(u32, active, one, zero);
+                state.hash_index +%= step;
+                state.remaining -%= step;
+                const finished: LaneMask = @bitCast(active & (state.remaining == zero));
+                if (finished != 0) state.refill(jobs, finished);
             }
         }
 
-        fn advance(state: *Lanes, jobs: *Jobs, lane: usize) void {
-            const job = state.job[lane];
-            if (job == idle) return;
-            var bytes: [n]u8 = undefined;
-            T.laneBytes(&state.value, lane, &bytes);
-            fault.inject(.wots_chain, &bytes);
-            state.hash_index[lane] += 1;
-            state.remaining[lane] -= 1;
-            if (state.remaining[lane] > 0) {
-                if (fault.enabled) T.setLaneBytes(&state.value, lane, &bytes);
-                return;
+        fn injectLanes(value: *Value, active: @Vector(lanes, bool)) void {
+            const active_mask: LaneMask = @bitCast(active);
+            for (0..lanes) |lane| {
+                if ((active_mask >> @intCast(lane)) & 1 == 0) continue;
+                var bytes: [n]u8 = undefined;
+                T.laneBytes(value, lane, &bytes);
+                fault.inject(.wots_chain, &bytes);
+                T.setLaneBytes(value, lane, &bytes);
             }
-            jobs.values[job] = bytes;
-            state.load(jobs, lane);
         }
 
         /// PRF of every chain's secret value, lanes chains at a time.

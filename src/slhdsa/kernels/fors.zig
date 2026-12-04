@@ -46,20 +46,22 @@ pub fn Fors(comptime p: Params, comptime E: type) type {
             var first: u32 = 0;
             while (first < k) : (first += lanes) {
                 const valid = @min(lanes, k - first);
-                var secrets: Value = @splat(zero);
+                var secret_rows: [lanes]*const [n]u8 = @splat(&signature[first].secret);
                 var indices_array: [lanes]u32 = @splat(0);
                 for (0..valid) |lane| {
-                    T.setLaneBytes(&secrets, lane, &signature[first + lane].secret);
+                    secret_rows[lane] = &signature[first + lane].secret;
                     indices_array[lane] = leaf_indices[first + lane];
                     assert(indices_array[lane] < leaf_count);
                 }
+                const secrets = T.transposeBytes(&secret_rows);
                 const trees = T.iota(first);
                 const indices: Word = indices_array;
                 const leaf_address = T.addressWords(uniform, key_pairs, zero, (trees << @splat(a)) + indices);
                 var node = T.single(T.value_words, rounds_uniform, &prefix, &leaf_address, &secrets);
                 for (0..a) |level| {
-                    var sibling: Value = @splat(zero);
-                    for (0..valid) |lane| T.setLaneBytes(&sibling, lane, &signature[first + lane].auth[level]);
+                    var sibling_rows: [lanes]*const [n]u8 = @splat(&signature[first].auth[level]);
+                    for (0..valid) |lane| sibling_rows[lane] = &signature[first + lane].auth[level];
+                    const sibling = T.transposeBytes(&sibling_rows);
                     node = parent(&prefix, uniform, key_pairs, trees, indices, @intCast(level), &node, &sibling);
                 }
                 for (0..valid) |lane| T.laneBytes(&node, lane, &out[first + lane]);
