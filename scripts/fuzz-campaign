@@ -772,11 +772,12 @@ def equivalence_probes(config, rng, backend, specs, reports, cpu, number):
 # ------------------------------------------------------------------- events
 
 
-def plateau(state, config, revision, identity_prefix):
-    """No new feature or edge in the last plateau_slices slices of this config revision."""
+def plateau(state, config, revision, head):
+    """No new feature or edge in the last plateau_slices slices of this
+    config revision at this HEAD (binary ids are backend-head-sources)."""
     window = config.get("plateau_slices", 3)
     rows = [json.loads(line) for line in read_lines(path("progress.jsonl"))]
-    rows = [row for row in rows if row.get("config") == revision and row.get("binary", "").split("-", 1)[-1] == identity_prefix]
+    rows = [row for row in rows if row.get("config") == revision and row.get("binary", "").split("-")[1:2] == [head]]
     if len(rows) < window:
         return False
     return all(not row["new_features"] and not row["new_edges"] for row in rows[-window:])

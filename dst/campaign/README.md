@@ -4,6 +4,7 @@
     scripts/fuzz-campaign status [--last N]
     scripts/fuzz-campaign replay [--limit N] [--backend NAME]
     scripts/fuzz-campaign minimize --invariant NAME 'SPEC_JSON'
+    scripts/fuzz-campaign uncovered [--backend NAME]
 
 The campaign runs the deterministic simulation continuously in bounded
 slices and is steered between slices by an agent (or a person) that edits
@@ -20,6 +21,12 @@ the generators, weights, invariants and mutators while the corpus is kept.
 | operator weights: generators (message length classes including block boundaries, contexts 0/partial/255/256, opt_rand, fill, faults: count, point, pass, position), backends with their build arguments, corpus mutators | `dst/campaign/*.json` |
 | runner: generation, slices, corpus, objectives, minimization, events | `scripts/fuzz-campaign` |
 
+## A run
+
+Every `run` first generates 2000 fresh and mutated specs and has
+`dst --check-specs` validate them without running any; a generator that
+emits invalid specs stops the run with an objective before it costs a slice.
+
 ## A slice
 
 1. Pick a backend by weight and build (or reuse) its coverage binary, keyed
@@ -27,11 +34,13 @@ the generators, weights, invariants and mutators while the corpus is kept.
 2. Generate specs: a `fresh` share from the generator weights and a
    `mutate` share from corpus entries (favouring entries with rare
    features) through the weighted mutators.
-3. Run them on the configured CPUs (one process per CPU, `taskset`), with
+3. Run them on a shard layout drawn by weight (`3|4`: two processes of one
+   CPU each; `3,4`: one process whose pool threads use both), with
    the reference driver for the differential checks. A crash restarts the
    shard after the crashing spec.
 4. Admit to the corpus every spec that reached a new feature label or code
-   edge. Minimize every violation or crash and keep it under
+   edge. Group violations and crashes by signature (invariant and message
+   without numbers); minimize the first of each and keep it under
    `objectives/` with its repro command.
 5. Equivalence probes: re-run a few specs (faults removed) on another
    backend; the signatures must be identical.
@@ -43,6 +52,11 @@ State lives in `output/fuzz/` (not tracked). Specs describe their case
 completely, so the corpus stays valid across generator and weight changes;
 `replay` re-runs it after code changes and requires every entry to pass
 and sign the same bytes it signed when admitted.
+
+`uncovered` maps the coverage counters no spec of a build reached to source
+lines (the instrumentation's PC table and addr2line). Edge maps belong to
+one build (backend, HEAD and a hash of the Zig sources), so edges compare
+only within a build; feature labels are global.
 
 ## Steering
 

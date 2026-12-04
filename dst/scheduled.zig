@@ -239,7 +239,9 @@ fn locate(comptime layers: u32, corruption: Corruption, trees: []u8, signatures:
         },
         .auth_path, .root => {
             const auth = layer_signature[params.wots_chains * params.n ..];
-            const level = corruption.position_permille % params.layer_height;
+            // Caches may store nodes only from some height up and recompute below it.
+            const lowest = if (@hasDecl(Cache, "lowest_stored_height")) Cache.lowest_stored_height else 0;
+            const level = lowest + corruption.position_permille % (params.layer_height - lowest);
             const node = findNode(trees, auth[level * params.n ..][0..params.n]) orelse return null;
             if (corruption.target == .auth_path) return trees[node..][0..params.n];
             const tree_start = node / tree_bytes * tree_bytes;

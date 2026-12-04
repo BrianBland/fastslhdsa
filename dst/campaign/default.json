@@ -17,11 +17,11 @@
   "plateau_slices": 3,
   "backends": {
     "native": {
-      "weight": 3,
+      "weight": 2,
       "build": []
     },
     "baseline_no_sha_ni": {
-      "weight": 1,
+      "weight": 0.5,
       "build": [
         "-Dtarget=x86_64-linux",
         "-Dcpu=x86_64_v3-sha"
@@ -34,19 +34,19 @@
       ]
     },
     "sha256_sha_ni": {
-      "weight": 1,
+      "weight": 2,
       "build": [
         "-Dsha256_backend=sha_ni"
       ]
     },
     "sha256_avx2": {
-      "weight": 1,
+      "weight": 2,
       "build": [
         "-Dsha256_backend=avx2"
       ]
     },
     "sha256_avx512": {
-      "weight": 1,
+      "weight": 0,
       "build": [
         "-Dsha256_backend=avx512"
       ]
@@ -179,7 +179,7 @@
       "2": 1
     },
     "check_cache": {
-      "true": 3,
+      "true": 1,
       "false": 1
     },
     "corrupt": 0.6,
