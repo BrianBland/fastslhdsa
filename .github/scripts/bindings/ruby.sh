@@ -10,14 +10,14 @@ cd "$(dirname "$0")/../../.."
 
 case "${1:-}" in
 test)
-    (cd bindings/ruby && rake test_git REPO="$FASTSLHDSA_GIT_URL" REF="$FASTSLHDSA_GIT_REV")
+    (cd bindings/ruby && ruby -S rake test_git REPO="$FASTSLHDSA_GIT_URL" REF="$FASTSLHDSA_GIT_REV")
     ;;
 package)
     [ "$#" = 3 ] || exit 2
     dist="$(cd "$2" && pwd)"
     mkdir -p "$3"
     out="$(cd "$3" && pwd)"
-    (cd bindings/ruby && rake gems DIST="$dist" OUT="$out" && rake test_installed GEMS="$out")
+    (cd bindings/ruby && ruby -S rake gems DIST="$dist" OUT="$out" && ruby -S rake test_installed GEMS="$out")
     ;;
 *)
     echo "usage: ruby.sh test | package <dist> <out>" >&2
