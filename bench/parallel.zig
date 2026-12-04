@@ -64,7 +64,18 @@ const Timer = struct {
         const cpu = timer.start_cpu.durationTo(Io.Clock.cpu_process.now(timer.io));
         return .{ .nanoseconds = @intCast(elapsed.nanoseconds), .cycles = cycles, .cpu_nanoseconds = @intCast(cpu.nanoseconds) };
     }
+
+    /// The process CPU time from begin through a settle_ms sleep after the
+    /// signature: workers' time reaches the process clock only at their
+    /// next scheduler tick or sleep, and idle spinning is part of the cost.
+    fn settledCpuNanoseconds(timer: Timer) !u64 {
+        try timer.io.sleep(.fromMilliseconds(settle_ms), .awake);
+        return @intCast(timer.start_cpu.durationTo(Io.Clock.cpu_process.now(timer.io)).nanoseconds);
+    }
 };
+
+/// Longer than a scheduler tick (4 ms at 250 Hz) plus a worker's spin budget.
+const settle_ms = 10;
 
 /// The fastest run: the least disturbed by other load on a shared machine.
 fn minimumOf(samples: []const Sample) Sample {
@@ -310,10 +321,11 @@ pub fn main(init: std.process.Init) !void {
             const timer = Timer.begin(io);
             try bench.sign(config, &signature);
             config.samples[run] = timer.end();
+            config.samples[run].cpu_nanoseconds = try timer.settledCpuNanoseconds();
             if (!std.mem.eql(u8, &signature, &expected)) return error.SignatureMismatch;
         }
     }
-    try writer.print("{s:<34} {s:>8} {s:>10} {s:>14} {s:>10} {s:>14}\n", .{ "sign", "threads", "median ms", "median cycles", "min ms", "median cpu ms" });
+    try writer.print("{s:<34} {s:>8} {s:>10} {s:>14} {s:>10} {s:>14}\n", .{ "sign", "threads", "median ms", "median cycles", "min ms", "cpu ms settled" });
     for (configs) |*config| {
         const median = medianOf(config.samples[0..arguments.runs]);
         const minimum = minimumOf(config.samples[0..arguments.runs]);
@@ -420,7 +432,7 @@ fn batchStats(batch: *const BatchRecord) BatchStats {
     return .{ .wall = batch.end - batch.start, .busy = busy, .wake_max = wake_max, .imbalance = end_max - end_min, .tail = batch.end - end_max, .threads = threads_seen };
 }
 
-const trace_fields = [_][]const u8{ "total", "before trees", "trees wall", "trees busy/threads", "trees wake max", "trees imbalance", "trees tail", "combine", "wots wall", "wots busy", "after wots", "cpu ns", "idle cpu ns" };
+const trace_fields = [_][]const u8{ "total", "before trees", "trees wall", "trees busy/threads", "trees wake max", "trees imbalance", "trees tail", "combine", "wots wall", "wots busy", "after wots", "cpu ns", "idle cpu ns", "cpu with idle ns" };
 /// Pause after each traced signature: idle workers' CPU in it is spin waste,
 /// and the next signature starts with workers as a sporadic caller finds them.
 const trace_idle_ms_default = 20;
@@ -450,6 +462,7 @@ fn traceSignatures(io: Io, writer: *Io.Writer, bench: *Bench, mode: Mode, thread
         std.debug.assert(runner.batch_count == trace_batches_max);
         const trees = batchStats(&runner.batches[0]);
         const wots = batchStats(&runner.batches[1]);
+        const idle_cpu = try idleCpuNanoseconds(io, arguments.trace_idle_ms);
         const fields = [trace_fields.len]u64{
             sample.cycles,                                                  runner.batches[0].start -% timer.start_cycles,
             trees.wall,                                                     trees.busy / threads,
@@ -457,7 +470,7 @@ fn traceSignatures(io: Io, writer: *Io.Writer, bench: *Bench, mode: Mode, thread
             trees.tail,                                                     runner.batches[1].start - runner.batches[0].end,
             wots.wall,                                                      wots.busy,
             (timer.start_cycles +% sample.cycles) -% runner.batches[1].end, sample.cpu_nanoseconds,
-            try idleCpuNanoseconds(io, arguments.trace_idle_ms),
+            idle_cpu,                                                       sample.cpu_nanoseconds + idle_cpu,
         };
         for (&values, fields) |*column, value| column[run] = value;
     }
