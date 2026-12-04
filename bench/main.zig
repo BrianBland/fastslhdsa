@@ -137,6 +137,7 @@ pub fn main(init: std.process.Init) !void {
 
     try breakdown(io, writer, &key_pair.secret_key);
     try kernelBench(io, writer, &key_pair.secret_key);
+    try verifyBreakdown(io, writer, &key_pair.public_key, &message, &signature);
 
     for (samples[0..verify_runs]) |*sample| {
         const timer = Timer.begin(io);
@@ -262,4 +263,58 @@ fn reportPerCompression(writer: *Io.Writer, name: []const u8, sample: Sample, co
         @as(f64, @floatFromInt(sample.cycles)) / count,
         compressions,
     });
+}
+
+const verify_breakdown_runs = 201;
+
+/// Times the steps of slh_verify_internal (algorithm 20) one by one: H_msg, FORS public key
+/// recovery, then the d layers' XMSS public key recovery; fastest of the runs.
+fn verifyBreakdown(io: Io, writer: *Io.Writer, public_key: *const Scheme.PublicKey, message: []const u8, signature: *const Scheme.Signature) !void {
+    const n = sign_params.n;
+    const layout: *const Scheme.SignatureLayout = @ptrCast(signature);
+    const pk_seed = public_key[0..n];
+    const pk_root = public_key[n .. 2 * n];
+    const prefix = [2]u8{ 0, 0 };
+    const parts = slhdsa.hash.Message.init(&.{ &prefix, "", message });
+    var fastest_samples: [phases_count]Sample = @splat(.{ .nanoseconds = std.math.maxInt(u64), .cycles = std.math.maxInt(u64) });
+    for (0..verify_breakdown_runs) |_| {
+        var digest: [sign_params.m]u8 = undefined;
+        const message_timer = Timer.begin(io);
+        Scheme.Hash.hashMessage(&layout.randomizer, pk_seed, pk_root, &parts, &digest);
+        fastest_samples[0] = fastest(fastest_samples[0], message_timer.end());
+        const indices = Scheme.splitDigest(&digest);
+        const context = Scheme.Hash.init(pk_seed);
+        var fors_address: Address = .{};
+        fors_address.setTreeAddress(indices.tree_index);
+        fors_address.setTypeAndClear(.fors_tree);
+        fors_address.setKeyPairAddress(indices.leaf_index);
+        var node: [n]u8 = undefined;
+        const fors_timer = Timer.begin(io);
+        Scheme.Fors.publicKeyFromSignature(&context, &layout.fors, &indices.md, &fors_address, &node);
+        fastest_samples[1] = fastest(fastest_samples[1], fors_timer.end());
+        var tree = indices.tree_index;
+        var leaf = indices.leaf_index;
+        for (0..sign_params.d) |layer| {
+            var address: Address = .{};
+            address.setLayerAddress(@intCast(layer));
+            address.setTreeAddress(tree);
+            var layer_root: [n]u8 = undefined;
+            const layer_timer = Timer.begin(io);
+            Scheme.Hypertree.Xmss.publicKeyFromSignature(&context, leaf, &layout.hypertree[layer], &node, &address, &layer_root);
+            fastest_samples[2 + layer] = fastest(fastest_samples[2 + layer], layer_timer.end());
+            node = layer_root;
+            leaf = @intCast(tree & (Scheme.Hypertree.Xmss.leaf_count - 1));
+            tree >>= sign_params.hp;
+        }
+        if (!std.mem.eql(u8, &node, pk_root)) return error.VerifyBreakdownMismatch;
+    }
+    const names = [_][]const u8{ "v msg hash", "v fors" };
+    for (fastest_samples, 0..) |sample, phase| {
+        var name_buffer: [16]u8 = undefined;
+        const name = if (phase < names.len) names[phase] else try std.fmt.bufPrint(&name_buffer, "v layer {d}", .{phase - names.len});
+        try writer.print("{s:<12} fastest {d:>8.3} us {d:>9} cycles\n", .{
+            name, @as(f64, @floatFromInt(sample.nanoseconds)) / std.time.ns_per_us, sample.cycles,
+        });
+    }
+    try writer.flush();
 }
