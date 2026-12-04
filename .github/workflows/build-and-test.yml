@@ -161,6 +161,8 @@ jobs:
           FASTSLHDSA_GIT_URL: ${{ github.server_url }}/${{ github.repository }}
           FASTSLHDSA_GIT_REV: ${{ github.sha }}
 
+  # cgo needs a C compiler for the target: the images have gcc (Linux), clang (macOS) and
+  # MinGW-w64 gcc (Windows x64); Windows on Arm would need llvm-mingw, which no image has.
   go:
     name: go on ${{ matrix.runner }}
     needs: native
@@ -168,6 +170,8 @@ jobs:
       fail-fast: false
       matrix:
         runner: ${{ fromJSON(inputs.runners) }}
+        exclude:
+          - runner: windows-11-arm
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
