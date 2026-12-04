@@ -1,0 +1,4 @@
+/lib/fastslhdsa/native/
+/pkg/
+/ext/fastslhdsa/Makefile
+/bench/c_bench

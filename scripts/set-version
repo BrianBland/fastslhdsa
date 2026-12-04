@@ -52,6 +52,7 @@ CORE_FIELDS = [
 BINDING_FIELDS = [
     ("bindings/python/pyproject.toml", r'^version = "(?P<v>[^"]+)"$', full),
     ("bindings/python/src/fastslhdsa/_version.py", r'^__version__ = "(?P<v>[^"]+)"$', full),
+    ("bindings/ruby/lib/fastslhdsa/version.rb", r'^  VERSION = "(?P<v>[^"]+)"$', full),
 ]
 
 # File names that carry a package version. Every such file under bindings/ must be named
@@ -61,7 +62,9 @@ MANIFEST_NAMES = re.compile(
     r".*\.gemspec|version\.rb|Gemfile\.lock|.*\.csproj|Directory\.Build\.props|.*\.nuspec|pom\.xml|"
     r"build\.gradle(\.kts)?|gradle\.properties|Package\.swift)$"
 )
-UNVERSIONED = set()
+UNVERSIONED = {
+    "bindings/ruby/fastslhdsa.gemspec",  # reads lib/fastslhdsa/version.rb
+}
 SKIPPED_DIRECTORIES = {
     "node_modules", "target", "build", "dist", ".venv", "venv", "obj", "bin", ".gradle",
     "vendor", "zig-out", ".zig-cache", ".build", "out", "pkg",

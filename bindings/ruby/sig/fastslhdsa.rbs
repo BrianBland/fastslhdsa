@@ -1,0 +1,163 @@
+# Type signatures of the public API of the fastslhdsa gem.
+module FastSLHDSA
+  VERSION: String
+  ABI_VERSION: Integer
+  CONTEXT_BYTES_MAX: Integer
+  CACHE_LAYERS_MAX: Integer
+  THREADS_MAX: Integer
+
+  type parameter_set = ParameterSet | :sha2_128s | :sha2_128f | :sha2_192s | :sha2_192f | :sha2_256s | :sha2_256f
+                     | :shake_128s | :shake_128f | :shake_192s | :shake_192f | :shake_256s | :shake_256f
+  type prehash = PreHash | :sha2_256 | :sha2_384 | :sha2_512 | :sha2_224 | :sha2_512_224 | :sha2_512_256
+               | :sha3_224 | :sha3_256 | :sha3_384 | :sha3_512 | :shake_128 | :shake_256
+  type signature_like = Signature | String
+
+  def self.keygen: (?parameter_set parameter_set) -> [PublicKey, SecretKey]
+  def self.keygen_from_seed: (String seed, ?parameter_set parameter_set) -> [PublicKey, SecretKey]
+  def self.sign: (SecretKey secret_key, String message, ?context: String) -> Signature
+  def self.sign_deterministic: (SecretKey secret_key, String message, ?context: String) -> Signature
+  def self.sign_prehash: (SecretKey secret_key, String message, prehash prehash, ?context: String) -> Signature
+  def self.sign_prehash_deterministic: (SecretKey secret_key, String message, prehash prehash, ?context: String) -> Signature
+  def self.verify: (PublicKey public_key, String message, signature_like signature, ?context: String) -> bool
+  def self.verify_prehash: (PublicKey public_key, String message, signature_like signature, prehash prehash, ?context: String) -> bool
+  def self.library_version: () -> String
+  def self.cpu_variant: () -> String
+  def self.library_path: () -> String
+  def self.status_string: (Integer status) -> String
+
+  class ParameterSet
+    SHA2_128S: ParameterSet
+    SHA2_128F: ParameterSet
+    SHA2_192S: ParameterSet
+    SHA2_192F: ParameterSet
+    SHA2_256S: ParameterSet
+    SHA2_256F: ParameterSet
+    SHAKE_128S: ParameterSet
+    SHAKE_128F: ParameterSet
+    SHAKE_192S: ParameterSet
+    SHAKE_192F: ParameterSet
+    SHAKE_256S: ParameterSet
+    SHAKE_256F: ParameterSet
+    DEFAULT: ParameterSet
+    ALL: Array[ParameterSet]
+
+    attr_reader symbol: Symbol
+    attr_reader name: String
+    attr_reader public_key_bytes: Integer
+    attr_reader secret_key_bytes: Integer
+    attr_reader seed_bytes: Integer
+    attr_reader signature_bytes: Integer
+    def native_id: () -> Integer
+    def to_sym: () -> Symbol
+    def self.all: () -> Array[ParameterSet]
+    def self.from_name: (String name) -> ParameterSet
+    def self.coerce: (parameter_set value) -> ParameterSet
+  end
+
+  class PreHash
+    SHA2_256: PreHash
+    SHA2_384: PreHash
+    SHA2_512: PreHash
+    SHA2_224: PreHash
+    SHA2_512_224: PreHash
+    SHA2_512_256: PreHash
+    SHA3_224: PreHash
+    SHA3_256: PreHash
+    SHA3_384: PreHash
+    SHA3_512: PreHash
+    SHAKE_128: PreHash
+    SHAKE_256: PreHash
+    ALL: Array[PreHash]
+
+    attr_reader symbol: Symbol
+    attr_reader name: String
+    def native_id: () -> Integer
+    def to_sym: () -> Symbol
+    def self.all: () -> Array[PreHash]
+    def self.from_name: (String name) -> PreHash
+    def self.coerce: (prehash value) -> PreHash
+  end
+
+  class PublicKey
+    attr_reader parameter_set: ParameterSet
+    def initialize: (String bytes, ?parameter_set parameter_set) -> void
+    def to_bytes: () -> String
+    def bytesize: () -> Integer
+    def ==: (untyped other) -> bool
+    def eql?: (untyped other) -> bool
+    def hash: () -> Integer
+    def verify: (String message, signature_like signature, ?context: String) -> bool
+  end
+
+  class Signature
+    attr_reader parameter_set: ParameterSet
+    def initialize: (String bytes, ?parameter_set parameter_set) -> void
+    def to_bytes: () -> String
+    def bytesize: () -> Integer
+    def ==: (untyped other) -> bool
+    def eql?: (untyped other) -> bool
+    def hash: () -> Integer
+  end
+
+  class SecretKey
+    attr_reader parameter_set: ParameterSet
+    attr_reader public_key: PublicKey
+    def initialize: (String bytes, ?parameter_set parameter_set) -> void
+    def to_bytes: () -> String
+    def zeroize!: () -> nil
+    def zeroized?: () -> bool
+  end
+
+  class Signer
+    attr_reader parameter_set: ParameterSet
+    attr_reader public_key: PublicKey
+    attr_reader threads: Integer
+    attr_reader cache_layers: Integer
+    def self.open: (SecretKey secret_key, ?threads: Integer, ?cache_layers: Integer) -> Signer
+                 | [T] (SecretKey secret_key, ?threads: Integer, ?cache_layers: Integer) { (Signer) -> T } -> T
+    def initialize: (SecretKey secret_key, ?threads: Integer, ?cache_layers: Integer) -> void
+    def sign: (String message, ?context: String) -> Signature
+    def sign_deterministic: (String message, ?context: String) -> Signature
+    def sign_prehash: (String message, prehash prehash, ?context: String) -> Signature
+    def sign_prehash_deterministic: (String message, prehash prehash, ?context: String) -> Signature
+    def close: () -> nil
+    def closed?: () -> bool
+  end
+
+  class Error < StandardError
+    attr_reader status: Integer?
+    def initialize: (?String? message, ?status: Integer?) -> void
+  end
+  class InvalidArgumentError < Error
+  end
+  class LengthError < InvalidArgumentError
+  end
+  class ContextTooLongError < InvalidArgumentError
+  end
+  class ThreadCountError < InvalidArgumentError
+  end
+  class ParameterSetMismatchError < InvalidArgumentError
+  end
+  class InvalidKeyError < Error
+  end
+  class InvalidSignatureError < Error
+  end
+  class FaultDetectedError < Error
+  end
+  class CacheMismatchError < FaultDetectedError
+  end
+  class RandomUnavailableError < Error
+  end
+  class BusyError < Error
+  end
+  class ClosedError < Error
+  end
+  class ThreadStartError < Error
+  end
+  class LibraryError < Error
+  end
+  class UnsupportedPlatformError < LibraryError
+  end
+  class AbiMismatchError < LibraryError
+  end
+end

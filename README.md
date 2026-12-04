@@ -20,3 +20,13 @@ pip install 'fastslhdsa @ git+https://github.com/gakonst/fastslhdsa#subdirectory
 
 Compiles the library with Zig from the `ziglang` build dependency; nothing to
 preinstall. See [bindings/python](bindings/python/README.md).
+
+## Ruby
+
+```ruby
+# Gemfile
+gem "fastslhdsa", git: "https://github.com/gakonst/fastslhdsa", glob: "bindings/ruby/*.gemspec"
+```
+
+Builds the library with Zig (on `PATH` or `$ZIG`) at `bundle install`. See
+[bindings/ruby](bindings/ruby/README.md).

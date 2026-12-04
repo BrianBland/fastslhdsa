@@ -1,0 +1,134 @@
+# frozen_string_literal: true
+
+# rake native          build the library for this machine with Zig into lib/fastslhdsa/native/<target>/
+# rake test            native, then the tests against this source tree
+# rake gems DIST=<zig-out/dist> OUT=<dir> [PLATFORMS=x86_64-linux,...]   platform gems + one all-platform gem
+#                      from prebuilt libraries (no Zig); PLATFORMS builds only those platform gems
+# rake test_installed GEMS=<dir>            install the built gem for this platform into a temp GEM_HOME and test it
+# rake test_git [REPO=<git url>] [REF=<rev>] Bundler git: + glob: install from the repository and test it
+# rake bench           latency through the binding (bench/bench.rb)
+
+require "fileutils"
+require "rbconfig"
+require "rubygems/package"
+require "tmpdir"
+
+ROOT = __dir__
+REPO_ROOT = File.expand_path("../..", ROOT)
+RUBY = RbConfig.ruby
+TEST_FILES = Dir.glob(File.join(ROOT, "test", "*_test.rb")).sort
+
+# gem platform => dist target bundled in it
+PLATFORM_TARGETS = {
+  "x86_64-linux" => "x86_64-linux-gnu",
+  "aarch64-linux" => "aarch64-linux-gnu",
+  "x86_64-linux-musl" => "x86_64-linux-musl",
+  "aarch64-linux-musl" => "aarch64-linux-musl",
+  "x86_64-darwin" => "x86_64-macos",
+  "arm64-darwin" => "aarch64-macos",
+  "x64-mingw-ucrt" => "x86_64-windows-gnu",
+  "aarch64-mingw-ucrt" => "aarch64-windows-gnu"
+}.freeze
+
+def run!(*command, **options)
+  puts "+ #{command.reject { |part| part.is_a?(Hash) }.join(" ")}"
+  system(*command, exception: true, **options)
+end
+
+def test_command(*ruby_options)
+  [RUBY, *ruby_options, "-e", "ARGV.each { |file| require file }", *TEST_FILES]
+end
+
+desc "Build the native library for this machine with Zig (zig on PATH or $ZIG)"
+task :native do
+  Dir.mktmpdir("fastslhdsa-extconf") do |directory|
+    run!(RUBY, File.join(ROOT, "ext", "fastslhdsa", "extconf.rb"), chdir: directory)
+  end
+end
+
+desc "Run the tests against this source tree"
+task test: :native do
+  run!(*test_command("-I", File.join(ROOT, "lib")))
+end
+
+task default: :test
+
+def stage_gem(platform, targets, dist, out)
+  Dir.mktmpdir("fastslhdsa-gem") do |stage|
+    %w[fastslhdsa.gemspec README.md lib sig ext].each { |entry| FileUtils.cp_r(File.join(ROOT, entry), stage) }
+    FileUtils.rm_rf(File.join(stage, "lib", "fastslhdsa", "native"))
+    targets.each do |target|
+      library = Dir.glob(%w[lib bin].map { |sub| File.join(dist, target, sub, "{libfastslhdsa.so,libfastslhdsa.dylib,fastslhdsa.dll}") }).first
+      raise "#{dist}/#{target} has no shared library" if library.nil?
+
+      destination = File.join(stage, "lib", "fastslhdsa", "native", target)
+      FileUtils.mkdir_p(destination)
+      FileUtils.cp(library, destination)
+    end
+    run!({ "FASTSLHDSA_GEM_PLATFORM" => platform }, RUBY, "-S", "gem", "build", "fastslhdsa.gemspec", chdir: stage)
+    Dir.glob(File.join(stage, "*.gem")).each { |gem| FileUtils.mv(gem, out) }
+  end
+end
+
+desc "Build the platform gems and the all-platform gem from DIST (zig-out/dist) into OUT"
+task :gems do
+  dist = File.expand_path(ENV.fetch("DIST", File.join(REPO_ROOT, "zig-out", "dist")))
+  out = File.expand_path(ENV.fetch("OUT", File.join(ROOT, "pkg")))
+  FileUtils.mkdir_p(out)
+  only = ENV.fetch("PLATFORMS", "").split(",")
+  selected = only.empty? ? PLATFORM_TARGETS : PLATFORM_TARGETS.slice(*only)
+  raise "unknown PLATFORMS #{only - PLATFORM_TARGETS.keys}" if selected.size != (only.empty? ? PLATFORM_TARGETS.size : only.size)
+
+  selected.each { |platform, target| stage_gem(platform, [target], dist, out) }
+  stage_gem("ruby", PLATFORM_TARGETS.values, dist, out) if only.empty?
+  puts Dir.glob(File.join(out, "*.gem")).sort
+end
+
+desc "Install the gem for this platform from GEMS into a temporary GEM_HOME and run the tests against it"
+task :test_installed do
+  gems = File.expand_path(ENV.fetch("GEMS", File.join(ROOT, "pkg")))
+  local = Gem::Platform.local
+  candidates = Dir.glob(File.join(gems, "fastslhdsa-*.gem")).sort
+  chosen = candidates.find do |path|
+    platform = Gem::Package.new(path).spec.platform
+    platform != Gem::Platform::RUBY && Gem::Platform.match_gem?(platform, "fastslhdsa")
+  end
+  chosen ||= candidates.find { |path| Gem::Package.new(path).spec.platform == Gem::Platform::RUBY }
+  raise "no fastslhdsa gem for #{local} in #{gems}" if chosen.nil?
+
+  Dir.mktmpdir("fastslhdsa-installed") do |home|
+    environment = { "GEM_HOME" => home, "GEM_PATH" => [home, *Gem.default_path, *Gem.path].uniq.join(File::PATH_SEPARATOR),
+                    "FASTSLHDSA_EXPECT_INSTALLED_UNDER" => home, "FASTSLHDSA_LIBRARY_PATH" => nil,
+                    "FASTSLHDSA_VECTORS" => ENV.fetch("FASTSLHDSA_VECTORS", File.join(REPO_ROOT, "vectors")) }
+    run!(environment, RUBY, "-S", "gem", "install", "--local", "--no-document", chosen)
+    run!(environment, *test_command, chdir: home)
+  end
+end
+
+desc "Install with Bundler from the git repository (git: + glob:) into a temporary project and run the tests"
+task :test_git do
+  repository = ENV.fetch("REPO", "file://#{REPO_ROOT}")
+  reference = ENV.fetch("REF", "HEAD")
+  reference = `git -C #{REPO_ROOT} rev-parse #{reference}`.strip if repository.start_with?("file://") && reference == "HEAD"
+  Dir.mktmpdir("fastslhdsa-git") do |project|
+    File.write(File.join(project, "Gemfile"), <<~GEMFILE)
+      source "https://rubygems.org"
+      gem "fastslhdsa", git: #{repository.inspect}, ref: #{reference.inspect}, glob: "bindings/ruby/*.gemspec"
+      gem "minitest"
+    GEMFILE
+    home = File.join(project, "gems")
+    environment = { "BUNDLE_GEMFILE" => File.join(project, "Gemfile"), "BUNDLE_PATH" => nil, "GEM_HOME" => home,
+                    "GEM_PATH" => [home, *Gem.default_path, *Gem.path].uniq.join(File::PATH_SEPARATOR),
+                    "BUNDLE_APP_CONFIG" => File.join(project, ".bundle"),
+                    "FASTSLHDSA_EXPECT_INSTALLED_UNDER" => home,
+                    "FASTSLHDSA_LIBRARY_PATH" => nil, "RUBYLIB" => ENV.fetch("RUBYLIB", nil),
+                    "FASTSLHDSA_VECTORS" => ENV.fetch("FASTSLHDSA_VECTORS", File.join(REPO_ROOT, "vectors")) }
+    run!(environment, RUBY, "-S", "bundle", "install", "--local", chdir: project)
+    run!(environment, RUBY, "-S", "bundle", "exec", *test_command, chdir: project)
+  end
+end
+
+desc "Measure sign and verify latency through the binding"
+task bench: :native do
+  run!(RUBY, "-I", File.join(ROOT, "lib"), File.join(ROOT, "bench", "bench.rb"))
+end
