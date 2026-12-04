@@ -188,7 +188,7 @@ if (prebuiltNatives != null) {
                     '-I', new File(repositoryRoot, 'include').absolutePath,
                     source.absolutePath, staticLibrary(libraryDirectoryOf(target), target).absolutePath, '-o', output.absolutePath]
                 if (target.contains('-linux-')) arguments += ['-s', '-Wl,--gc-sections', '-lpthread']
-                if (target.endsWith('-windows-gnu')) arguments += ['-DFASTSLHDSA_STATIC']
+                if (target.endsWith('-windows-gnu')) arguments += ['-DFASTSLHDSA_STATIC', '-lbcrypt']
                 args arguments
             }
         }
