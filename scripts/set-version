@@ -61,6 +61,7 @@ BINDING_FIELDS = [
     ("bindings/rust/Cargo.toml", r'^version = "(?P<v>[^"]+)"$', full),
     ("bindings/rust/Cargo.toml", r'^fastslhdsa-sys = \{ path = "fastslhdsa-sys", version = "=(?P<v>[^"]+)" \}$', full),
     ("bindings/rust/Cargo.toml", r'^fastslhdsa = \{ path = "fastslhdsa", version = "=(?P<v>[^"]+)", default-features = false \}$', full),
+    ("bindings/node/package.json", r'^  "version": "(?P<v>[^"]+)",$', full),
 ]
 
 # File names that carry a package version. Every such file under bindings/ must be named

@@ -50,3 +50,14 @@ fastslhdsa = { git = "https://github.com/gakonst/fastslhdsa" }
 
 Builds the library from the Zig sources with Zig 0.17.1 on `PATH` (or links a
 prebuilt one from `FASTSLHDSA_LIB_DIR`). See [bindings/rust](bindings/rust/README.md).
+
+## Node.js, browsers, Deno, Bun
+
+```sh
+git clone --depth 1 https://github.com/gakonst/fastslhdsa
+cd fastslhdsa/bindings/node && npm install && npm pack   # needs Zig 0.17.1
+npm install /path/to/fastslhdsa/bindings/node/fastslhdsa-0.1.0.tgz   # in your project
+```
+
+A Node-API addon in Node.js and WebAssembly elsewhere, with TypeScript types.
+See [bindings/node](bindings/node/README.md).

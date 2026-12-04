@@ -1,0 +1,9 @@
+/build/
+/prebuilds/
+/node_modules/
+/lib/core.cjs
+/lib/index.d.mts
+/lib/index.d.cts
+/lib/wasm.d.mts
+/lib/fastslhdsa.wasm
+*.tgz

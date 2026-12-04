@@ -1,0 +1,92 @@
+{
+  "name": "fastslhdsa",
+  "version": "0.1.0",
+  "description": "Fast SLH-DSA (FIPS 205) post-quantum signatures: a Node-API addon for Node.js and WebAssembly for browsers, Deno and Bun",
+  "keywords": [
+    "slh-dsa",
+    "sphincs+",
+    "fips-205",
+    "post-quantum",
+    "signature",
+    "cryptography",
+    "wasm"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gakonst/fastslhdsa.git",
+    "directory": "bindings/node"
+  },
+  "homepage": "https://github.com/gakonst/fastslhdsa/tree/master/bindings/node#readme",
+  "type": "module",
+  "main": "./lib/index.cjs",
+  "types": "./lib/index.d.cts",
+  "exports": {
+    ".": {
+      "bun": {
+        "types": "./lib/wasm.d.mts",
+        "default": "./lib/wasm.mjs"
+      },
+      "deno": {
+        "types": "./lib/wasm.d.mts",
+        "default": "./lib/wasm.mjs"
+      },
+      "browser": {
+        "types": "./lib/wasm.d.mts",
+        "default": "./lib/wasm.mjs"
+      },
+      "node": {
+        "import": {
+          "types": "./lib/index.d.mts",
+          "default": "./lib/index.mjs"
+        },
+        "require": {
+          "types": "./lib/index.d.cts",
+          "default": "./lib/index.cjs"
+        }
+      },
+      "default": {
+        "types": "./lib/wasm.d.mts",
+        "default": "./lib/wasm.mjs"
+      }
+    },
+    "./wasm": {
+      "types": "./lib/wasm.d.mts",
+      "default": "./lib/wasm.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/core.mjs",
+    "lib/core.cjs",
+    "lib/index.mjs",
+    "lib/index.cjs",
+    "lib/native.cjs",
+    "lib/wasm.mjs",
+    "lib/wasm-backend.mjs",
+    "lib/fastslhdsa.wasm",
+    "lib/fastslhdsa.d.ts",
+    "lib/index.d.mts",
+    "lib/index.d.cts",
+    "lib/wasm.d.mts",
+    "prebuilds/*/fastslhdsa.node",
+    "scripts/install.mjs",
+    "scripts/common.mjs",
+    "scripts/build.mjs",
+    "examples/",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "install": "node scripts/install.mjs",
+    "prepare": "node scripts/install.mjs",
+    "build": "node scripts/build.mjs",
+    "build:native": "node scripts/build-native.mjs --c-programs",
+    "prepack": "node scripts/build.mjs",
+    "test": "node --test test/native.test.mjs test/wasm.test.mjs test/c.test.mjs test/dispose.test.mjs",
+    "bench": "node bench/bench.mjs",
+    "bench:ab": "sh bench/ab.sh"
+  }
+}
