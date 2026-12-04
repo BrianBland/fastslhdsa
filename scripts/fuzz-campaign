@@ -631,7 +631,7 @@ def run_slice(config, config_file, state):
         specs.append(spec)
         origins.append(origin)
 
-    cpus = [int(cpu) for cpu in str(slice_config["cpus"]).split(",")][: slice_config["jobs"]]
+    cpus = shard_cpus(rng, slice_config)
     edges_file = path("edges", identity + ".bin")
     os.makedirs(path("edges"), exist_ok=True)
     edges_before = count_edges(edges_file)
@@ -709,6 +709,7 @@ def run_slice(config, config_file, state):
         "reported": len(reports),
         "seconds": round(seconds, 1),
         "cases_per_second": round(len(reports) / seconds, 3) if seconds else 0,
+        "shards": cpus,
         "features_total": len(state["features"]),
         "new_features": sorted(set(new_features_total)),
         "edges_total": edges_known,
@@ -727,6 +728,15 @@ def run_slice(config, config_file, state):
         handle.write(json.dumps({key: progress[key] for key in progress if key not in ("per_origin", "objectives")}, sort_keys=True) + "\n")
     state["slices"] = number
     return dict(progress, events=events)
+
+
+def shard_cpus(rng, slice_config):
+    """CPU sets of the slice's shards, one process each: '3|4' is two shards
+    of one CPU, '3,4' one shard whose pool threads run on two CPUs."""
+    layouts = slice_config.get("shard_layouts")
+    if not layouts:
+        return [cpu for cpu in str(slice_config["cpus"]).split(",")][: slice_config["jobs"]]
+    return pick(rng, layouts).split("|")
 
 
 def count_edges(edges_file):

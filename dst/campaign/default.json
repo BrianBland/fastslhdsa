@@ -8,7 +8,11 @@
     "fresh": 0.65,
     "mutate": 0.35,
     "equivalence_probes": 2,
-    "timeout_seconds": 1800
+    "timeout_seconds": 1800,
+    "shard_layouts": {
+      "3|4": 2,
+      "3,4": 1
+    }
   },
   "plateau_slices": 3,
   "backends": {
