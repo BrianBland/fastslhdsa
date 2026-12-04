@@ -43,9 +43,9 @@
     </ItemGroup>
     <Error Condition="'@(_FastSlhDsaMissing)' != ''" Text="FastSlhDsaNativeDir=$(FastSlhDsaNativeDir) lacks native libraries: @(_FastSlhDsaMissing, ', '). Build them with 'zig build dist' in the repository root." />
     <ItemGroup>
-      <None Include="@(_FastSlhDsaPrebuilt)" Pack="true" PackagePath="runtimes/%(Rid)/native/" CopyToOutputDirectory="Never" />
+      <None Include="@(_FastSlhDsaPrebuilt)" Pack="true" PackagePath="runtimes/%(_FastSlhDsaPrebuilt.Rid)/native/" CopyToOutputDirectory="Never" />
       <!-- The host's library also next to the assembly, for tests and ProjectReference. -->
-      <None Include="@(_FastSlhDsaPrebuilt)" Condition="'%(Rid)' == '$(FastSlhDsaHostRid)'" Link="%(File)" Pack="false" CopyToOutputDirectory="PreserveNewest" />
+      <None Include="@(_FastSlhDsaPrebuilt)" Condition="'%(_FastSlhDsaPrebuilt.Rid)' == '$(FastSlhDsaHostRid)'" Link="%(_FastSlhDsaPrebuilt.File)" Pack="false" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
 
