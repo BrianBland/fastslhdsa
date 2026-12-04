@@ -65,6 +65,10 @@ step "versions agree (scripts/set-version --check)" scripts/set-version --check
 background_step "test x86_64_v4 (avx-512, no sha-ni) ReleaseSafe" "$ZIG" build test -Doptimize=ReleaseSafe -Dtarget=x86_64-linux -Dcpu=x86_64_v4
 background_step "test aarch64 sha2 (qemu) ReleaseSafe" "$ZIG" build test -fqemu -Doptimize=ReleaseSafe -Dtarget=aarch64-linux -Dcpu=generic+sha2
 background_step "test aarch64 no-sha2 (qemu) ReleaseSafe" "$ZIG" build test -fqemu -Doptimize=ReleaseSafe -Dtarget=aarch64-linux -Dcpu=generic-sha2
+# C ABI on aarch64 (static musl test binaries under qemu): the dispatched library
+# (sha2 under qemu) and its portable variant.
+background_step "test-ffi aarch64 (qemu)" "$ZIG" build test-ffi -fqemu -Dtarget=aarch64-linux-musl
+background_step "test-ffi aarch64 portable variant (qemu)" "$ZIG" build test-ffi -fqemu -Dtarget=aarch64-linux-musl -Dlib-variant=portable
 for optimize in ReleaseSafe ReleaseFast; do
     step "test native $optimize" "$ZIG" build test -Doptimize="$optimize"
     step "test x86_64 baseline (no sha-ni) $optimize" "$ZIG" build test -Doptimize="$optimize" -Dtarget=x86_64-linux -Dcpu=x86_64_v3-sha
@@ -84,6 +88,16 @@ if [ -d src/slhdsa ]; then
 else
     step "dst sweep (reference self-test)" env ZIG="$ZIG" scripts/dst-sweep --seeds 4 -- --cases 1 --require-ref --subject reference
 fi
-step "fmt" "$ZIG" fmt --check build.zig src dst
+# C ABI: native dispatched library (ReleaseFast) and tests, every x86_64 variant forced
+# on this host (each must run here: the gate host has AVX-512 and SHA-NI), the
+# ReleaseSafe library, the wasm32 module under node, and every release target.
+step "test-ffi native" "$ZIG" build test-ffi
+step "test-ffi native ReleaseSafe library" "$ZIG" build test-ffi -Dlib-optimize=safe -Dffi-quick=true
+for variant in avx512 sha_ni avx2 portable; do
+    step "test-ffi native lib-variant=$variant" "$ZIG" build test-ffi -Dlib-variant="$variant" -Dffi-quick=true
+done
+step "test-ffi wasm32 (node)" "$ZIG" build test-ffi -Dtarget=wasm32-freestanding
+step "dist (every C ABI target)" "$ZIG" build dist
+step "fmt" "$ZIG" fmt --check build.zig src dst tools/ffi
 wait_background_steps
 exit "$status"

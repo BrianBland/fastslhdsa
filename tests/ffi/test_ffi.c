@@ -3,8 +3,9 @@
  * parameter sets, every error path with output zeroing, signer handles on 1
  * and 4 threads, concurrent-use detection and a randomized boundary test.
  *
- * Usage: test_ffi <kat file from tools/ffi/katgen.zig> [quick]
- * quick (emulated targets) round-trips only the fast sets and SHA2-128s. */
+ * Usage: test_ffi <kat file from tools/ffi/katgen.zig> [quick|full] [variant=<name>]
+ * quick (emulated targets) round-trips only the fast sets and SHA2-128s;
+ * variant= requires that CPU variant to be the one the library picked. */
 #if !defined(_WIN32)
 #define _POSIX_C_SOURCE 200809L
 #endif
@@ -864,6 +865,7 @@ int main(int argc, char **argv) {
         return 2;
     }
     printf("cpu variant: %s\n", fastslhdsa_cpu_variant());
+    if (argc > 3 && strncmp(argv[3], "variant=", 8) == 0) CHECK(strcmp(fastslhdsa_cpu_variant(), argv[3] + 8) == 0);
     PHASE(test_metadata());
     PHASE(test_key_errors());
     PHASE(test_sign_errors());

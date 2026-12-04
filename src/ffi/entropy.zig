@@ -16,6 +16,9 @@ const getentropy_bytes_max = 256;
 /// BCryptGenRandom flag: the system-preferred generator, no algorithm handle.
 const bcrypt_use_system_preferred_rng = 0x00000002;
 
+/// libSystem (macOS 10.12+): at most getentropy_bytes_max bytes per call, 0 on success.
+extern "c" fn getentropy(buffer: [*]u8, buffer_len: usize) c_int;
+
 extern "bcrypt" fn BCryptGenRandom(algorithm: ?*anyopaque, buffer: [*]u8, buffer_len: u32, flags: u32) callconv(.winapi) i32;
 
 /// The JavaScript host fills len bytes at ptr from crypto.getRandomValues
@@ -60,7 +63,7 @@ fn fillDarwin(buffer: []u8) Error!void {
     var filled: usize = 0;
     while (filled < buffer.len) {
         const chunk = @min(buffer.len - filled, getentropy_bytes_max);
-        if (std.c.getentropy(buffer[filled..].ptr, chunk) != 0) return error.RandomUnavailable;
+        if (getentropy(buffer[filled..].ptr, chunk) != 0) return error.RandomUnavailable;
         filled += chunk;
     }
     assert(filled == buffer.len);

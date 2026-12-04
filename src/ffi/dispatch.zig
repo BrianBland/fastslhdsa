@@ -15,6 +15,9 @@ const Feature = std.Target.Cpu.Feature;
 /// off the single variant is compiled for the build's CPU and always runs.
 pub const names: []const []const u8 = ffi_options.variants;
 pub const dispatched = ffi_options.dispatch;
+/// A test build of one variant: it still checks the running CPU, and stops
+/// the process when the CPU lacks the variant (never runs it anyway).
+pub const forced = ffi_options.forced;
 
 comptime {
     assert(names.len >= 1);
@@ -33,7 +36,7 @@ const requirements: [names.len]Feature.Set = blk: {
         const definition = variants.find(builtin.cpu.arch, variant_name) orelse @compileError("unknown variant " ++ variant_name);
         set.* = variants.required(definition, builtin.cpu);
     }
-    if (!sets[names.len - 1].isEmpty()) @compileError("the last variant must run on the baseline CPU");
+    if (!forced and !sets[names.len - 1].isEmpty()) @compileError("the last variant must run on the baseline CPU");
     break :blk sets;
 };
 
@@ -53,6 +56,7 @@ pub fn pick(features: Feature.Set) u8 {
     for (requirements, 0..) |requirement, position| {
         if (features.isSuperSetOf(requirement)) return @intCast(position);
     }
+    if (forced) @panic("this test build's only core variant needs CPU features this CPU lacks");
     unreachable;
 }
 
@@ -231,7 +235,7 @@ fn aarch64HasSha2() bool {
 }
 
 test "pick takes the first variant the features cover" {
-    try std.testing.expectEqual(names.len - 1, pick(.empty));
+    if (!forced) try std.testing.expectEqual(names.len - 1, pick(.empty));
     var all: Feature.Set = .empty;
     for (requirements) |requirement| all.addFeatureSet(requirement);
     try std.testing.expectEqual(0, pick(all));
