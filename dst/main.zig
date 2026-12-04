@@ -10,6 +10,7 @@ const scheduled_faults = @import("scheduled_faults.zig");
 const campaign = @import("campaign.zig");
 const parameter_sets = @import("parameter_sets.zig");
 const scheduled = @import("scheduled.zig");
+const kernel_hook = @import("kernel_hook.zig");
 
 const usage =
     \\usage: dst --seed N [--cases K] [--case C] [--ref PATH] [--require-ref | --no-ref]
@@ -210,6 +211,8 @@ fn runSets(sim: *simulation.Simulation, options: *const Options, gpa: std.mem.Al
     sim.phase = "scheduled";
     sim.case_index = 0;
     try scheduled.runSeed(sim, sim.seed);
+    sim.phase = "kernel_hook";
+    try kernel_hook.check(sim, sim.seed);
     sim.phase = "case";
 }
 
@@ -263,4 +266,5 @@ test {
     _ = @import("features.zig");
     _ = @import("parameter_sets.zig");
     _ = @import("scheduled.zig");
+    _ = @import("kernel_hook.zig");
 }

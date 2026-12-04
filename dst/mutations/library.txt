@@ -210,3 +210,21 @@ const domain_prehash = 0x02;
             node_address.setTreeIndex((tree_number << @intCast(total_height - height)) + node_index / 2);
 @end
 
+
+@mutation tree-kernel-fault-not-written-back
+@file src/slhdsa/kernels/tree.zig
+@search
+                fault.inject(point, &bytes);
+                T.setLaneBytes(value, lane, &bytes);
+@replace
+                fault.inject(point, &bytes);
+@end
+
+@mutation chain-kernel-fault-not-written-back
+@file src/slhdsa/kernels/chain.zig
+@search
+                fault.inject(.wots_chain, &bytes);
+                T.setLaneBytes(value, lane, &bytes);
+@replace
+                fault.inject(.wots_chain, &bytes);
+@end
