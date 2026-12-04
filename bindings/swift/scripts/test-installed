@@ -4,7 +4,8 @@
 #
 #   test-installed [--repo URL] [--revision REV] [--from-dist DIR] [--work DIR]
 #
-# --repo      git URL of the repository (default: file:// URL of this checkout)
+# --repo      git URL of the repository (default: a bare clone of this checkout
+#             named fastslhdsa.git, so the package identity is fastslhdsa as for GitHub)
 # --revision  commit to depend on (default: HEAD of this checkout; commit first)
 # --from-dist build-native takes the prebuilt zig-out/dist tree instead of Zig
 # --work      scratch directory (default: a new temporary directory)
@@ -13,7 +14,7 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 checkout=$(cd "$here/../../.." && pwd)
-repo="file://$checkout"
+repo=""
 revision=""
 dist=""
 work=""
@@ -42,6 +43,12 @@ fi
 [ -n "$work" ] || work=$(mktemp -d)
 mkdir -p "$work/Sources/KATCheck"
 work=$(cd "$work" && pwd)
+if [ -z "$repo" ]; then
+    rm -rf "$work/fastslhdsa.git"
+    git clone -q --bare "$checkout" "$work/fastslhdsa.git"
+    repo="file://$work/fastslhdsa.git"
+fi
+rm -rf "$work/.build" "$work/.fastslhdsa" "$work/Package.resolved"
 cp "$here/../Integration/KATCheck/main.swift" "$work/Sources/KATCheck/main.swift"
 cat >"$work/Package.swift" <<EOF
 // swift-tools-version:6.0

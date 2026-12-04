@@ -44,6 +44,7 @@ func hex(_ text: String?) -> [UInt8] {
 }
 
 var failures = 0
+@MainActor
 func expect(_ condition: Bool, _ what: @autoclosure () -> String) {
     if !condition {
         failures += 1
