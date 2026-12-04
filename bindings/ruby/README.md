@@ -122,5 +122,6 @@ rake bench          # latency through the binding
 ```
 
 `FASTSLHDSA_ACVP_ALL=1` runs the ACVP signature generation vectors of all
-12 sets (default: SHA2-128s, SHA2-128f, SHAKE-128s). Packaging:
+12 sets (default: SHA2-128s, SHA2-128f, SHAKE-128s). test/formal_test.rb runs the
+conformance vectors of vectors/formal (`ruby -Ilib test/formal_test.rb`). Packaging:
 [PACKAGING.md](PACKAGING.md).
