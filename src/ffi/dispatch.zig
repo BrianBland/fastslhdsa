@@ -204,7 +204,8 @@ fn x86Features() Feature.Set {
 }
 
 const aarch64_sha2_index: Feature.Set.Index = @backingInt(std.Target.aarch64.Feature.sha2);
-/// Linux AT_HWCAP bit of the Armv8 SHA-256 instructions.
+/// Linux auxiliary vector key AT_HWCAP, and its bit of the Armv8 SHA-256 instructions.
+const linux_at_hwcap: usize = 16;
 const linux_hwcap_sha2: usize = 1 << 6;
 /// Windows PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE: AES, SHA-1 and SHA-256.
 const windows_pf_arm_v8_crypto = 30;
@@ -227,7 +228,7 @@ fn aarch64Features() Feature.Set {
 
 fn aarch64HasSha2() bool {
     return switch (builtin.os.tag) {
-        .linux => getauxval(std.elf.AT_HWCAP) & linux_hwcap_sha2 != 0,
+        .linux => getauxval(linux_at_hwcap) & linux_hwcap_sha2 != 0,
         .macos, .ios, .tvos, .watchos, .visionos => true,
         .windows => IsProcessorFeaturePresent(windows_pf_arm_v8_crypto) != 0,
         else => false,
