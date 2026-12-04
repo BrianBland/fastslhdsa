@@ -1,0 +1,132 @@
+#!/bin/sh
+# Builds the static fastslhdsa library for this machine and writes a
+# pkg-config file for the Swift package (Package.swift at the repository root).
+#
+#   build-native [--prefix DIR]                 build from this checkout with Zig
+#   build-native [--prefix DIR] --from-dist DIR take a prebuilt zig-out/dist tree
+#                                               (checked against its SHA256SUMS)
+#
+# Zig comes from $ZIG, else zig on PATH; nothing is downloaded.
+# The default prefix is bindings/swift/.native of this checkout. Prints the
+# PKG_CONFIG_PATH to export for swift build / swift test.
+set -eu
+
+here=$(cd "$(dirname "$0")" && pwd)
+repo=$(cd "$here/../../.." && pwd)
+prefix="$repo/bindings/swift/.native"
+dist=""
+
+fail() {
+    echo "build-native: $*" >&2
+    exit 1
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+    --prefix) [ $# -ge 2 ] || fail "--prefix needs a directory"; prefix=$2; shift 2 ;;
+    --from-dist) [ $# -ge 2 ] || fail "--from-dist needs a directory"; dist=$2; shift 2 ;;
+    -h | --help) sed -n '2,12p' "$0"; exit 0 ;;
+    *) fail "unknown argument $1 (see --help)" ;;
+    esac
+done
+
+# The static library's file name in zig-out, and the name -lfastslhdsa finds.
+case "$(uname -s)" in
+MINGW* | MSYS* | CYGWIN*) static_name=fastslhdsa_static.lib; link_name=fastslhdsa.lib ;;
+*) static_name=libfastslhdsa.a; link_name=libfastslhdsa.a ;;
+esac
+
+[ -f "$repo/build.zig" ] && [ -f "$repo/include/fastslhdsa.h" ] ||
+    fail "$repo is not a fastslhdsa checkout (build.zig and include/fastslhdsa.h missing)"
+
+# The zig-out/dist directory name of this machine.
+host_target() {
+    arch=$(uname -m)
+    case "$arch" in
+    x86_64 | amd64) arch=x86_64 ;;
+    arm64 | aarch64) arch=aarch64 ;;
+    *) fail "no prebuilt fastslhdsa library for CPU architecture $arch" ;;
+    esac
+    case "$(uname -s)" in
+    Linux)
+        if ls /lib/ld-musl-* >/dev/null 2>&1; then echo "$arch-linux-musl"; else echo "$arch-linux-gnu"; fi ;;
+    Darwin) echo "$arch-macos" ;;
+    MINGW* | MSYS* | CYGWIN*) echo "$arch-windows-gnu" ;;
+    *) fail "no prebuilt fastslhdsa library for operating system $(uname -s)" ;;
+    esac
+}
+
+sha256_of() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | cut -d' ' -f1
+    else
+        shasum -a 256 "$1" | cut -d' ' -f1
+    fi
+}
+
+# Copies the static library and header of a prebuilt dist tree after checking their sums.
+take_dist() {
+    target=$(host_target)
+    sums="$dist/SHA256SUMS"
+    [ -f "$sums" ] || fail "$sums missing"
+    for name in "lib/$static_name" include/fastslhdsa.h; do
+        file="$dist/$target/$name"
+        [ -f "$file" ] || fail "$file missing (no $target build in $dist)"
+        expected=$(awk -v path="$target/$name" '$2 == path { print $1 }' "$sums")
+        [ -n "$expected" ] || fail "$target/$name is not listed in $sums"
+        actual=$(sha256_of "$file")
+        [ "$expected" = "$actual" ] || fail "sha256 of $file is $actual, $sums says $expected"
+    done
+    cp "$dist/$target/lib/$static_name" "$prefix/lib/$link_name"
+    cp "$dist/$target/include/fastslhdsa.h" "$prefix/include/fastslhdsa.h"
+}
+
+# Builds the libraries with Zig into a scratch prefix and keeps the static one.
+build_zig() {
+    zig=${ZIG:-zig}
+    command -v "$zig" >/dev/null 2>&1 ||
+        fail "Zig not found: install Zig $(zig_minimum) from https://ziglang.org/download/ and put it on PATH (or set ZIG=/path/to/zig)"
+    version=$("$zig" version) || fail "$zig version failed"
+    minimum=$(zig_minimum)
+    [ "$version" = "$minimum" ] || echo "build-native: note: Zig $version, the repository pins $minimum" >&2
+    scratch="$prefix/.zig-install"
+    rm -rf "$scratch"
+    (cd "$repo" && "$zig" build lib -Dlib-optimize=ReleaseFast --prefix "$scratch") ||
+        fail "zig build lib failed (Zig $version; the repository needs $minimum)"
+    cp "$scratch/lib/$static_name" "$prefix/lib/$link_name"
+    cp "$scratch/include/fastslhdsa.h" "$prefix/include/fastslhdsa.h"
+    rm -rf "$scratch"
+}
+
+zig_minimum() {
+    sed -n 's/.*\.minimum_zig_version = "\(.*\)".*/\1/p' "$repo/build.zig.zon"
+}
+
+mkdir -p "$prefix/lib/pkgconfig" "$prefix/include"
+prefix=$(cd "$prefix" && pwd)
+if [ -n "$dist" ]; then
+    dist=$(cd "$dist" && pwd)
+    take_dist
+else
+    build_zig
+fi
+
+version=$(sed -n 's/^#define FASTSLHDSA_VERSION_STRING "\(.*\)"$/\1/p' "$prefix/include/fastslhdsa.h")
+[ -n "$version" ] || fail "no FASTSLHDSA_VERSION_STRING in $prefix/include/fastslhdsa.h"
+libs="-L\${libdir} -lfastslhdsa"
+case "$(uname -s)" in
+MINGW* | MSYS* | CYGWIN*) libs="$libs -lbcrypt" ;;
+esac
+cat >"$prefix/lib/pkgconfig/fastslhdsa.pc" <<EOF
+prefix=$prefix
+libdir=\${prefix}/lib
+includedir=\${prefix}/include
+
+Name: fastslhdsa
+Description: SLH-DSA (FIPS 205) signatures, C ABI (static library)
+Version: $version
+Cflags: -I\${includedir}
+Libs: $libs
+EOF
+echo "fastslhdsa $version installed under $prefix"
+echo "export PKG_CONFIG_PATH=$prefix/lib/pkgconfig"

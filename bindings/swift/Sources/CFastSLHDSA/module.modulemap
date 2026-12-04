@@ -1,0 +1,4 @@
+module CFastSLHDSA [system] {
+    header "shim.h"
+    export *
+}

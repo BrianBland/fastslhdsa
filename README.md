@@ -89,3 +89,13 @@ dependencies { implementation("io.github.gakonst:fastslhdsa") { version { branch
 One Java 11+ jar over JNI; the build compiles the library with Zig (`zig` on
 `PATH` or `ZIG`). Maven users run `./gradlew publishToMavenLocal` in a clone.
 See [bindings/java](bindings/java/README.md).
+
+## Swift
+
+```swift
+.package(url: "https://github.com/gakonst/fastslhdsa", branch: "master")
+```
+
+Product `FastSLHDSA`. Build the native library once with Zig from the
+dependency checkout (`bindings/swift/scripts/build-native`) and point
+pkg-config at it. See [bindings/swift](bindings/swift/README.md).

@@ -86,6 +86,7 @@ UNVERSIONED = {
     "bindings/dotnet/examples/Quickstart/Quickstart.csproj",
     "bindings/dotnet/bench/FastSlhDsa.Bench/FastSlhDsa.Bench.csproj",
     "bindings/java/build.gradle",  # reads the version from gradle.properties
+    "Package.swift",  # SwiftPM takes the version from the git tag.
 }
 SKIPPED_DIRECTORIES = {
     "node_modules", "target", "build", "dist", ".venv", "venv", "obj", "bin", ".gradle",
