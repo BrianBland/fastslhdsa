@@ -80,7 +80,7 @@ Not published; kept so a registry release is one command away.
 - **Dist targets consumed**: `x86_64-linux-gnu`, `x86_64-linux-musl`,
   `aarch64-linux-gnu`, `aarch64-linux-musl`, `x86_64-macos`, `aarch64-macos`,
   `x86_64-windows-gnu`, `aarch64-windows-gnu` (not wasm32). From each,
-  `<dist>/<target>/lib/libfastslhdsa.a` (or `fastslhdsa.lib`) goes to
+  `<dist>/<target>/lib/libfastslhdsa.a` (Windows: `fastslhdsa_static.lib`, never the import library `fastslhdsa.lib`) goes to
   `fastslhdsa-sys/prebuilt/<target>/` inside the crate; the Zig sources
   (build.zig, build.zig.zon, src/, include/, tools/) go to `fastslhdsa-sys/zig/`
   for the `build-from-source` feature. Both directories are gitignored and

@@ -19,7 +19,8 @@ targets=(x86_64-linux-gnu x86_64-linux-musl aarch64-linux-gnu aarch64-linux-musl
 rm -rf "$sys/prebuilt" "$sys/zig"
 for target in "${targets[@]}"; do
   library=""
-  for name in libfastslhdsa.a fastslhdsa.lib; do
+  # Windows: fastslhdsa_static.lib (fastslhdsa.lib there is the DLL import library).
+  for name in libfastslhdsa.a fastslhdsa_static.lib; do
     [[ -f "$dist/$target/lib/$name" ]] && library="$dist/$target/lib/$name"
   done
   [[ -n "$library" ]] || { echo "package.sh: no static library in $dist/$target/lib" >&2; exit 1; }

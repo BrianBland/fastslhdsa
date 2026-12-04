@@ -2,7 +2,8 @@
 //!
 //! Where the library comes from, in this order, with no network access:
 //! 1. `FASTSLHDSA_LIB_DIR`: a directory holding a prebuilt static library
-//!    (`libfastslhdsa.a`, or `fastslhdsa.lib` for Windows) of the target.
+//!    of the target (`libfastslhdsa.a`; `fastslhdsa_static.lib` for Windows,
+//!    whose `fastslhdsa.lib` is the DLL import library and is never used).
 //! 2. `prebuilt/<target>/` inside this crate, present only in a crate packaged
 //!    with `scripts/package.sh`, unless the `build-from-source` feature is on.
 //! 3. Built from the Zig sources with `zig build lib` (Zig from `FASTSLHDSA_ZIG`
@@ -119,9 +120,12 @@ fn build_with_zig(root: &Path, out_dir: &Path, zig_query: &str) -> PathBuf {
         fail(&format!("building the native library needs Zig {pinned}, but '{zig} version' reports '{found}'; install Zig {pinned} or point FASTSLHDSA_ZIG at it"));
     }
     let prefix = out_dir.join("zig-out");
-    let status = Command::new(&zig)
-        .current_dir(root)
-        .args(["build", "lib", "-Doptimize=ReleaseFast"])
+    let mut command = Command::new(&zig);
+    command.current_dir(root).args(["build", "lib", "-Doptimize=ReleaseFast"]);
+    if let Some(jobs) = env_var("FASTSLHDSA_ZIG_JOBS") {
+        command.arg(format!("-j{jobs}")); // Limit Zig's parallel jobs on a shared machine.
+    }
+    let status = command
         .arg(format!("-Dtarget={zig_query}"))
         .arg("--prefix")
         .arg(&prefix)
@@ -135,15 +139,26 @@ fn build_with_zig(root: &Path, out_dir: &Path, zig_query: &str) -> PathBuf {
     prefix.join("lib")
 }
 
-/// Links the static library. rustc looks for `libNAME.a` on GNU-like targets
-/// and `NAME.lib` on MSVC; whichever name Zig wrote is copied to the expected one.
+/// File names of the static library `zig build lib` installs for the target
+/// OS. On Windows `fastslhdsa.lib` is the DLL's import library, never linked.
+fn static_library_names(os: &str) -> [String; 1] {
+    if os == "windows" {
+        [format!("{LIBRARY_NAME}_static.lib")]
+    } else {
+        [format!("lib{LIBRARY_NAME}.a")]
+    }
+}
+
+/// Links the static library under the name rustc looks for: `libNAME.a` on
+/// GNU-like targets, `NAME.lib` on MSVC (a copy in OUT_DIR, so the import
+/// library next to the original can never be picked up).
 fn link(lib_dir: &Path, out_dir: &Path, os: &str, target_env: &str) {
-    let candidates = [format!("lib{LIBRARY_NAME}.a"), format!("{LIBRARY_NAME}.lib")];
-    let found = candidates
+    let names = static_library_names(os);
+    let found = names
         .iter()
         .map(|name| lib_dir.join(name))
         .find(|path| path.is_file())
-        .unwrap_or_else(|| fail(&format!("no static library (libfastslhdsa.a or fastslhdsa.lib) in {}", lib_dir.display())));
+        .unwrap_or_else(|| fail(&format!("no static library ({}) in {}", names.join(" or "), lib_dir.display())));
     let expected = if target_env == "msvc" { format!("{LIBRARY_NAME}.lib") } else { format!("lib{LIBRARY_NAME}.a") };
     let link_dir = out_dir.join("link");
     fs::create_dir_all(&link_dir).unwrap_or_else(|error| fail(&format!("cannot create {}: {error}", link_dir.display())));

@@ -18,7 +18,7 @@ fastslhdsa = { git = "https://github.com/gakonst/fastslhdsa" }
 ```
 
 Without Zig, point `FASTSLHDSA_LIB_DIR` at a directory holding a prebuilt
-`libfastslhdsa.a` of your target (`zig build dist` output,
+`libfastslhdsa.a` (Windows: `fastslhdsa_static.lib`) of your target (`zig build dist` output,
 `zig-out/dist/<target>/lib`). Nothing is ever downloaded by the build.
 
 Supported targets: x86_64 and aarch64 Linux (glibc and musl), macOS and
