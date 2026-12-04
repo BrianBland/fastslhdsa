@@ -6,7 +6,8 @@
 #   build-native [--prefix DIR] --from-dist DIR take a prebuilt zig-out/dist tree
 #                                               (checked against its SHA256SUMS)
 #
-# Zig comes from $ZIG, else zig on PATH; nothing is downloaded.
+# Zig comes from $ZIG, else zig on PATH; nothing is downloaded. Extra
+# arguments for zig build come from $ZIG_BUILD_ARGS (such as -j2).
 # The default prefix is bindings/swift/.native of this checkout. Prints the
 # PKG_CONFIG_PATH to export for swift build / swift test.
 set -eu
@@ -91,7 +92,8 @@ build_zig() {
     [ "$version" = "$minimum" ] || echo "build-native: note: Zig $version, the repository pins $minimum" >&2
     scratch="$prefix/.zig-install"
     rm -rf "$scratch"
-    (cd "$repo" && "$zig" build lib -Dlib-optimize=ReleaseFast --prefix "$scratch") ||
+    (cd "$repo" && # shellcheck disable=SC2086
+        "$zig" build lib -Dlib-optimize=ReleaseFast ${ZIG_BUILD_ARGS:-} --prefix "$scratch") ||
         fail "zig build lib failed (Zig $version; the repository needs $minimum)"
     cp "$scratch/lib/$static_name" "$prefix/lib/$link_name"
     cp "$scratch/include/fastslhdsa.h" "$prefix/include/fastslhdsa.h"
