@@ -1,0 +1,19 @@
+name = "fastslhdsa_formal"
+defaultTargets = ["Spec", "SpecExt", "Fastslhdsa", "acvp"]
+
+[[lean_lib]]
+name = "Spec"
+
+[[lean_lib]]
+name = "SpecExt"
+
+[[lean_lib]]
+name = "Fastslhdsa"
+
+[[lean_exe]]
+name = "acvp"
+root = "Acvp"
+
+[[lean_exe]]
+name = "hashbench"
+root = "Bench.HashBench"

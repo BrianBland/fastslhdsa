@@ -1,0 +1,87 @@
+--- Correctness.lean
++++ Correctness.lean
+@@ -1,6 +1,4 @@
+ import Spec.Keys
+-import Mathlib.Data.Nat.Bitwise
+-import Mathlib.Tactic.Ring
+ 
+ /-!
+ # Correctness of the scheme, at the level of the specification
+@@ -119,7 +117,7 @@
+     (hi : i < k) : block p ((List.range k).flatMap f) i = f i := by
+   have := flatMap_piece f p.n hf k i 0 p.n hi (by omega)
+   simp only [Nat.add_zero, List.drop_zero] at this
+-  rw [block, this, List.take_of_length_le (by rw [hf])]
++  rw [block, this, List.take_of_length_le (by rw [hf]; exact Nat.le_refl _)]
+ 
+ /-! ## WOTS+ -/
+ 
+@@ -186,9 +184,11 @@
+ /-! ## Authentication paths -/
+ 
+ theorem xor_one_eq (t : Nat) : t ^^^ 1 = if t % 2 = 0 then t + 1 else t - 1 := by
+-  split
+-  · exact Nat.xor_one_of_even (Nat.even_iff.mpr ‹_›)
+-  · rw [Nat.xor_one_of_odd (Nat.odd_iff.mpr (by omega))]
++  have h1 : (t ^^^ 1) / 2 = t / 2 := by rw [Nat.xor_div_two]; simp
++  have h2 := Nat.xor_mod_two_eq_one (a := t) (b := 1)
++  have h3 := Nat.div_add_mod (t ^^^ 1) 2
++  have h4 := Nat.div_add_mod t 2
++  split <;> omega
+ 
+ /-- Climbing an authentication path made of the siblings of a tree's nodes
+ reaches the node above: for any tree whose inner nodes hash their children
+@@ -211,7 +211,7 @@
+         let ti := (ti - 1) / 2
+         (H P p { adrs with word2 := j + 1, word3 := ti } (block P auth j ++ node), ti))
+       (node ti 0, ti) = (node (ti / 2 ^ c) c, ti / 2 ^ c) by
+-    rw [h height (le_refl _)]
++    rw [h height (Nat.le_refl _)]
+   intro c
+   induction c with
+   | zero => intro _; simp
+@@ -269,7 +269,7 @@
+   have hW := wotsSign_length p hv M sk pk { adrs.setTypeAndClear WOTS_HASH with keypair := idx }
+   have hA : ((List.range p.hp).flatMap fun j => xmssNode p sk ((idx / 2 ^ j) ^^^ 1) j pk adrs).length =
+       p.hp * p.n := length_flatMap_const _ _ (fun _ => xmssNode_length p hv _ _ _ _ _) _
+-  rw [List.take_left' hW, List.drop_left' hW, List.take_of_length_le (by rw [hA]), wots_correct p hv]
++  rw [List.take_left' hW, List.drop_left' hW, List.take_of_length_le (by rw [hA]; exact Nat.le_refl _), wots_correct p hv]
+   have h0 : wotsPkGen p sk pk { adrs.setTypeAndClear WOTS_HASH with keypair := idx } =
+       xmssNode p sk idx 0 pk adrs := by simp [xmssNode]
+   rw [h0, climb_node p (fun i z => xmssNode p sk i z pk adrs) pk (adrs.setTypeAndClear TREE)
+@@ -334,7 +334,7 @@
+         forsNode p sk (i * 2 ^ (p.a - j) + ((indices[i]! / 2 ^ j) ^^^ 1)) j pk adrs := by
+     rw [show (i * (p.a + 1) + 1) * p.n = i * ((p.a + 1) * p.n) + p.n by simp [Nat.add_mul, Nat.mul_assoc],
+       flatMap_piece _ _ hL _ _ _ _ hi (by rw [Nat.add_mul]; omega), forsPiece,
+-      List.drop_left' (by simp [forsSkGen, PRF_length p hv]), List.take_of_length_le (by rw [hA])]
++      List.drop_left' (by simp [forsSkGen, PRF_length p hv]), List.take_of_length_le (by rw [hA]; exact Nat.le_refl _)]
+   have h0 : F p pk { adrs with word2 := 0, word3 := i * 2 ^ p.a + indices[i]! }
+       (forsSkGen p sk pk adrs (i * 2 ^ p.a + indices[i]!)) =
+         forsNode p sk (i * 2 ^ p.a + indices[i]!) 0 pk adrs := by
+@@ -445,7 +445,7 @@
+       (((List.range c).foldl (htLayer p sk pk) ([], m, t, l)).2.1,
+         ((List.range c).foldl (htLayer p sk pk) ([], m, t, l)).2.2.1,
+         ((List.range c).foldl (htLayer p sk pk) ([], m, t, l)).2.2.2) by
+-    rw [h p.d (le_refl _)]
++    rw [h p.d (Nat.le_refl _)]
+   intro c
+   induction c with
+   | zero => intro _; rfl
+@@ -497,7 +497,7 @@
+       (0 < c → ((List.range c).foldl (htLayer p sk pk) ([], m, t, l)).2.1 =
+         xmssNode p sk 0 p.hp pk { Adrs.zero with layer := c - 1, tree := t >>> (p.hp * (c - 1)) }) by
+     unfold htRoot
+-    rw [(H p.d (le_refl _)).2.2 (by omega), h0, hroot]
++    rw [(H p.d (Nat.le_refl _)).2.2 (by omega), h0, hroot]
+     simp [Adrs.zero]
+   intro c
+   induction c with
+@@ -544,7 +544,7 @@
+ theorem sigBytes_parts (p : Params) (hv : p.Valid) :
+     p.n + p.forsSigBytes + p.d * p.xmssSigBytes = p.sigBytes := by
+   simp only [Params.sigBytes, Params.forsSigBytes, Params.xmssSigBytes, hv.h_eq]
+-  ring
++  grind
+ 
+ /-- Verification of a signature assembled as Algorithm 19 assembles it, under
+ the public key held in the private key: it compares the root that `htSign`

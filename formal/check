@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Builds every proof of the Lean project, fails on any sorry or unexpected
+# axiom, checks the vendored specification against its upstream digests,
+# and runs the executable specification on the NIST ACVP vectors.
+#
+#   formal/check [--full | --proofs-only] [--jobs N]
+#
+# Default: every verification and key generation vector of all twelve
+# parameter sets and the first case of every signing group. --full runs every
+# signing vector too (hours on one core: the specification signs with lists
+# of bytes). Needs elan (or lean/lake on PATH) with the toolchain pinned in
+# formal/lean-toolchain; reads vectors/acvp from the repository.
+set -euo pipefail
+cd "$(dirname "$0")"
+export PATH="$HOME/.elan/bin:$PATH"
+full=0
+vectors=1
+jobs="$(nproc)"
+while [ $# -gt 0 ]; do
+    case "$1" in
+    --full) full=1; shift ;;
+    --proofs-only) vectors=0; shift ;;
+    --jobs) jobs="$2"; shift 2 ;;
+    *) echo "usage: formal/check [--full | --proofs-only] [--jobs N]" >&2; exit 2 ;;
+    esac
+done
+start=$(date +%s)
+step() { printf '== %s (%ss)\n' "$1" "$(( $(date +%s) - start ))"; }
+
+step "vendored specification"
+check_digest() {
+    local file="$1" want="$2" got
+    got=$(sha256sum "$file" | cut -d' ' -f1)
+    if [ "$got" != "$want" ]; then echo "FAILED: $file differs from upstream ($got)"; exit 1; fi
+}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+while read -r file digest; do
+    case "$file" in
+    SlhDsa.lean) grep -vx 'import SpecExt.FastHash' "Spec/$file" > "$tmp/$file" ;;
+    Correctness.lean) cp "Spec/$file" "$tmp/$file"; patch -s -R "$tmp/$file" Spec/Correctness.patch ;;
+    *) cp "Spec/$file" "$tmp/$file" ;;
+    esac
+    check_digest "$tmp/$file" "$digest"
+done < <(sed -n 's/^| \([A-Za-z0-9]*\.lean\) | \([0-9a-f]\{64\}\).*/\1 \2/p' Spec/VENDORED.md)
+echo "vendored files match upstream"
+
+step "forbidden constructs"
+sources=$(find . -path ./.lake -prune -o -name '*.lean' -print)
+if grep -nwE 'sorry|admit|native_decide|bv_decide|implemented_by|extern' $sources \
+    || grep -nE '^[[:space:]]*(axiom|opaque|unsafe) ' $sources; then
+    echo "FAILED: sorry/admit/native_decide/bv_decide/implemented_by/extern/axiom/opaque/unsafe found"
+    exit 1
+fi
+echo "none"
+
+step "lake build"
+nice -n 10 lake build 2>&1 | grep -vE '^(✔|trace|⣿)' | tail -n 20
+
+step "axiom audit"
+out=$(lake env lean Audit.lean 2>&1)
+if echo "$out" | grep -q 'error'; then echo "$out"; exit 1; fi
+total=$(echo "$out" | grep -c "depends on axioms\|does not depend on any axioms" || true)
+bad=$(echo "$out" | grep "depends on axioms" | grep -vE "depends on axioms: \[(propext|Classical\.choice|Quot\.sound)(, (propext|Classical\.choice|Quot\.sound))*\]" || true)
+if [ -n "$bad" ]; then echo "FAILED: unexpected axioms:"; echo "$bad"; exit 1; fi
+expected=$(grep -c '^#print axioms' Audit.lean)
+if [ "$total" -ne "$expected" ]; then echo "FAILED: $total of $expected axiom reports"; exit 1; fi
+echo "$total theorems, each within [propext, Classical.choice, Quot.sound]"
+
+step "ACVP vectors on the executable specification"
+acvp=./.lake/build/bin/acvp
+if [ "$vectors" -eq 0 ]; then
+    echo "skipped (--proofs-only)"
+elif [ "$full" -eq 1 ]; then
+    nice -n 10 "$acvp" --vectors ../vectors/acvp --jobs "$jobs"
+else
+    nice -n 10 "$acvp" --vectors ../vectors/acvp --jobs "$jobs" --ops sigVer,keyGen
+    nice -n 10 "$acvp" --vectors ../vectors/acvp --jobs "$jobs" --ops sigGen --sample 1
+fi
+
+step "done"
