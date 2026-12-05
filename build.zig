@@ -621,10 +621,13 @@ fn addFfiTests(b: *std.Build, target: std.Build.ResolvedTarget, artifacts: FfiAr
         test_step.dependOn(&node.step);
         return;
     }
-    const emulated = target.result.cpu.arch != b.graph.host.result.cpu.arch;
+    const host = b.graph.host.result;
+    const emulated = target.result.cpu.arch != host.cpu.arch;
+    // A foreign architecture, OS or libc (x86_64-linux-musl on a glibc host) has no
+    // dynamic loader here for the shared-library test binary.
+    const foreign_loader = emulated or target.result.os.tag != host.os.tag or target.result.abi != host.abi;
     for ([_]*std.Build.Step.Compile{ artifacts.static.?, artifacts.shared.? }) |library| {
-        // An emulated target has no dynamic loader for the shared library here.
-        if (emulated and library.linkage == .dynamic) continue;
+        if (foreign_loader and library.linkage == .dynamic) continue;
         const linkage = if (library.linkage == .static) "static" else "shared";
         const exe = b.addExecutable(.{ .name = b.fmt("test-ffi-{s}", .{linkage}), .root_module = b.createModule(.{
             .target = target,
