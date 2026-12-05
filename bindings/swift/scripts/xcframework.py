@@ -37,6 +37,9 @@ MODULE_MAP = """module CFastSLHDSA {
 CPU = {"arm64": (0x0100000C, 0, 14), "x86_64": (0x01000007, 3, 12)}
 FAT_MAGIC = 0xCAFEBABE
 MH_MAGIC_64 = 0xFEEDFACF
+LC_BUILD_VERSION = 0x32
+# LC_BUILD_VERSION platforms (mach-o/loader.h) of each XCFramework platform and variant.
+MACHO_PLATFORM = {("macos", None): 1, ("ios", None): 2, ("ios", "simulator"): 7}
 
 # (library identifier, platform, variant, [(dist target, architecture)]).
 SLICES = [
@@ -66,6 +69,36 @@ def fat_archive(thin):
         entries.append(struct.pack(">IIIII", cputype, subtype, start, len(data), align))
         offset = start + len(data)
     return header + b"".join(entries) + body
+
+
+def archive_platforms(data):
+    """The LC_BUILD_VERSION platforms of every Mach-O object in an ar archive or fat file."""
+    if struct.unpack(">I", data[:4])[0] == FAT_MAGIC:
+        count = struct.unpack(">I", data[4:8])[0]
+        found = set()
+        for index in range(count):
+            _, _, offset, size, _ = struct.unpack(">IIIII", data[8 + 20 * index: 28 + 20 * index])
+            found |= archive_platforms(data[offset: offset + size])
+        return found
+    found = set()
+    position = 8
+    while position + 60 <= len(data):
+        member = data[position: position + 60]
+        name = member[:16].decode().strip()
+        size = int(member[48:58].decode().strip())
+        content = data[position + 60: position + 60 + size]
+        if name.startswith("#1/"):
+            content = content[int(name[3:]):]
+        if len(content) >= 32 and struct.unpack("<I", content[:4])[0] == MH_MAGIC_64:
+            commands = struct.unpack("<I", content[16:20])[0]
+            offset = 32
+            for _ in range(commands):
+                command, command_size = struct.unpack("<II", content[offset: offset + 8])
+                if command == LC_BUILD_VERSION:
+                    found.add(struct.unpack("<I", content[offset + 8: offset + 12])[0])
+                offset += command_size
+        position += 60 + size + (size & 1)
+    return found
 
 
 def archive_architectures(data):
@@ -195,7 +228,11 @@ def check(root):
         seen.add(key)
         directory = os.path.join(root, entry["LibraryIdentifier"])
         with open(os.path.join(directory, entry["LibraryPath"]), "rb") as file:
-            architectures = archive_architectures(file.read())
+            data = file.read()
+        architectures = archive_architectures(data)
+        platforms = archive_platforms(data)
+        if platforms != {MACHO_PLATFORM[key]}:
+            fail(f"{entry['LibraryIdentifier']}: objects built for Mach-O platforms {sorted(platforms)}, expected {MACHO_PLATFORM[key]}")
         if sorted(architectures) != sorted(entry["SupportedArchitectures"]):
             fail(f"{entry['LibraryIdentifier']}: archive holds {architectures}, plist says {entry['SupportedArchitectures']}")
         for name in (HEADER, "module.modulemap"):

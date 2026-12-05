@@ -107,4 +107,21 @@ same layout and is an equivalent alternative.
 
 ## Zig and iOS
 
-See the iOS section of the report in bindings/swift/README.md (Apple platforms).
+Measured with Zig 0.17.1 on Linux (no Apple SDK), `zig build lib -j16
+-Dlib-optimize=ReleaseFast -Dtarget=<target> --prefix <dir>`:
+
+| Target | Static library | Shared library |
+| --- | --- | --- |
+| aarch64-ios | builds (Mach-O arm64, LC_BUILD_VERSION platform iOS, 30 exported `fastslhdsa_*` symbols, only libSystem symbols undefined) | link fails (`undefined symbol: _writev`, `___error`, ...: no iOS libSystem stubs without an SDK), so the `lib` step exits 1 and installs nothing |
+| aarch64-ios-simulator | builds (platform iOS simulator) | builds |
+| x86_64-ios-simulator | builds (platform iOS simulator) | builds |
+
+The XCFramework needs only the static libraries. For aarch64-ios take
+`libfastslhdsa.a` from the static library's step (today it stays in
+`.zig-cache/o/<hash>/` because the failing dylib stops the install), or add a
+static-only install step for iOS targets to build.zig; then place the three
+iOS targets as `<dist>/<target>/{lib/libfastslhdsa.a,include/fastslhdsa.h}` next
+to the dist tree. With all five static libraries `xcframework.py assemble`
+produced macos-arm64_x86_64, ios-arm64 and ios-arm64_x86_64-simulator slices
+whose Mach-O platforms check as 1, 2 and 7, byte-identical on a rerun. Linking
+the iOS slices into an app (Xcode) has not been tried: no macOS machine here.

@@ -83,6 +83,36 @@ parallel. After `close()` every call throws `.signerClosed`.
 - The package checks the library's ABI version on first use and refuses to
   run on a mismatch.
 
+## Apple platforms
+
+macOS works through the same pkg-config path. For iOS, a release can attach
+`FastSLHDSANative.xcframework.zip` (macOS arm64+x86_64, iOS arm64, iOS
+simulator arm64+x86_64; assembled by scripts/xcframework.py without Xcode)
+and set its url and checksum at the top of Package.swift; Apple platforms then
+link it and need no Zig. See PACKAGING.md.
+
+## Performance
+
+Overhead of this binding over the C API, SLH-DSA-SHA2-128s, both called in
+one process and interleaved call by call (FastSLHDSABench, 21 runs each,
+pinned with `taskset -c 8-11`, Intel Xeon Platinum 8488C, library 0.1.0,
+avx512_sha, release build; the machine was shared, load 65-127):
+
+Two runs (run 1 / run 2), median in ms (min in parentheses):
+
+| Operation | Swift | C | Overhead |
+| --- | --- | --- | --- |
+| one-shot sign | 93.34 (92.82) / 92.96 (92.62) | 93.35 (92.83) / 92.99 (92.63) | -0.02% / -0.03% |
+| Signer sign, 1 thread | 70.43 (70.20) / 63.08 (54.97) | 70.47 (69.82) / 63.12 (54.94) | -0.06% / -0.06% |
+| Signer sign, 4 threads | 16.97 (16.76) / 11.57 (11.42) | 16.96 (16.81) / 11.97 (11.42) | +0.06% / -3.41% |
+| verify | 0.064 (0.064) / 0.050 (0.050) | 0.063 (0.063) / 0.050 (0.050) | +0.83% / +0.77% |
+
+Absolute times moved between the runs with the machine's load; the
+interleaved Swift-versus-C comparison is what this measures. Minimums agree
+within 0.5% for signing.
+The binding adds one copy of the output signature and, for verify, about
+0.4 us per call.
+
 ## Example, tests, benchmark
 
 From the repository root, after `build-native` (default prefix
@@ -97,5 +127,6 @@ bindings/swift/scripts/test-installed                       # as a git dependenc
 ```
 
 The tests run the NIST ACVP vectors of vectors/acvp (keyGen of every set,
-deterministic sigGen and sigVer of SHA2-128s), a round trip of all 12 sets,
+deterministic sigGen and sigVer of SHA2-128s), the conformance vectors of
+vectors/formal for all 12 sets, a round trip of all 12 sets,
 the misuse cases, and cross-checks against the C functions directly.
