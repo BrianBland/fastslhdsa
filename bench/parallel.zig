@@ -1,6 +1,8 @@
 //! zig build bench-parallel -Doptimize=ReleaseFast [-Dunsafe_unhardened_bench=true]
-//! [-- --runs N --threads-max T --cache-layers-3 --scaling --trace N --trace-idle-ms M]:
-//! SLH-DSA-SHA2-128s signing on 1..T threads with and without the key cache,
+//! [-- --runs N --threads-max T | --threads A,B,.. --cache-layers-3 --scaling --shapes
+//! --trace N --trace-idle-ms M --spin-us S --throughput K]:
+//! SLH-DSA-SHA2-128s signing on 1..T threads (or on each listed thread count, ascending)
+//! with and without the key cache,
 //! cache build time and verify; with -Dunsafe_unhardened_bench=true every
 //! signing and cache build row also runs without its self-checks. Configurations are interleaved run by run; medians in ms and
 //! TSC cycles. Every signature is checked byte for byte against sequential
@@ -8,11 +10,16 @@
 //! floor for T-thread signing (shared cores, frequency). --scaling keeps the
 //! thread-count rows only. --trace N instead times N signatures per
 //! configuration phase by phase, from TSC stamps on every job, and the CPU
-//! idle workers burn in the M ms (default 20) after each.
+//! idle workers burn in the M ms (default 20) after each; M = 0 signs back
+//! to back with workers still spinning. --shapes adds finer job splits.
+//! --throughput K signs threads * K independent signatures per pool.
+//! --spin-us longer than the 10 ms settle keeps every pool spinning at once:
+//! time one thread count per invocation then.
 
 const std = @import("std");
 const builtin = @import("builtin");
 const fastslhdsa = @import("fastslhdsa");
+const assert = std.debug.assert;
 
 const slhdsa = fastslhdsa.slhdsa;
 const Scheme = slhdsa.SlhDsaSha2_128s;
@@ -23,14 +30,32 @@ const CachedLarge = Scheme.Scheduled(3);
 /// Whole XMSS and FORS trees as jobs: the cost of splitting on one thread.
 const Coarse = Scheme.ScheduledShaped(0, .{ .xmss_subtree_height_max = Scheme.params.hp, .fors_subtree_height_max = Scheme.params.a });
 const CachedFull = Scheme.ScheduledShaped(2, .{ .cache_lowest_height = 0 });
+/// --shapes: finer job splits for many threads (XMSS subtrees of 2^4 and 2^3
+/// leaves, FORS subtrees of 2^9 and 2^8), uncached and with the 2-layer cache.
+const fine4_shape: slhdsa.ScheduleShape = .{ .xmss_subtree_height_max = 4, .fors_subtree_height_max = 9 };
+const fine3_shape: slhdsa.ScheduleShape = .{ .xmss_subtree_height_max = 3, .fors_subtree_height_max = 8 };
+const Fine4 = Scheme.ScheduledShaped(0, fine4_shape);
+const Fine3 = Scheme.ScheduledShaped(0, fine3_shape);
+const CachedFine4 = Scheme.ScheduledShaped(2, fine4_shape);
+const CachedFine3 = Scheme.ScheduledShaped(2, fine3_shape);
+comptime {
+    assert(CachedFine4.Cache == Cached.Cache);
+    assert(CachedFine3.Cache == Cached.Cache);
+}
 const Io = std.Io;
 
-const workers_max = 7;
+/// Every logical core of a two-socket server: one pool per listed thread count.
+const workers_max = 191;
 const BenchPool = slhdsa.Pool(workers_max);
 const runs_default = 11;
 const verify_runs = 201;
 const runs_max = 201;
 const threads_default = 5;
+/// Distinct thread counts one invocation times (one pool each).
+const thread_counts_max = 16;
+/// Configurations: per thread count hardened and unhardened, uncached and
+/// cached, the four finer shapes, plus the fixed rows.
+const configs_max = 8 * thread_counts_max + 8;
 const message = "bench-parallel message";
 const unhardened_available = slhdsa.hardening.unhardened_available;
 
@@ -108,12 +133,14 @@ fn milliseconds(nanoseconds: u64) f64 {
     return @as(f64, @floatFromInt(nanoseconds)) / std.time.ns_per_ms;
 }
 
-const Mode = enum { sequential, sequential_unhardened, uncached, uncached_unhardened, cached, cached_unhardened, cached_full, coarse, independent };
+const Mode = enum { sequential, sequential_unhardened, uncached, uncached_unhardened, cached, cached_unhardened, cached_full, coarse, independent, fine4, fine3, cached_fine4, cached_fine3 };
 
 const Config = struct {
     name: []const u8,
     mode: Mode,
     threads: u32,
+    /// Index into Bench.pools of the pool with this many threads.
+    pool_index: u32,
     samples: [runs_max]Sample = undefined,
 };
 
@@ -121,16 +148,22 @@ const Bench = struct {
     io: Io,
     pools: []BenchPool,
     key_pair: *const Scheme.KeyPair,
+    expected: *const Scheme.Signature,
     cache: *const Cached.Cache,
     cache_full: *const CachedFull.Cache,
     uncached_state: Uncached.State = .init,
     cached_state: Cached.State = .init,
     cached_full_state: CachedFull.State = .init,
     coarse_state: Coarse.State = .init,
+    fine4_state: Fine4.State = .init,
+    fine3_state: Fine3.State = .init,
+    cached_fine4_state: CachedFine4.State = .init,
+    cached_fine3_state: CachedFine3.State = .init,
 
     fn sign(self: *Bench, config: *const Config, signature: *Scheme.Signature) !void {
         const secret_key = &self.key_pair.secret_key;
-        const pool = &self.pools[config.threads - 1];
+        const pool = &self.pools[config.pool_index];
+        assert(pool.threadCount() == config.threads);
         switch (config.mode) {
             .sequential => try Scheme.sign(secret_key, message, "", null, signature),
             .sequential_unhardened => if (comptime unhardened_available) try Scheme.Unhardened.sign(secret_key, message, "", null, signature) else unreachable,
@@ -140,40 +173,128 @@ const Bench = struct {
             .cached_unhardened => if (comptime unhardened_available) try Cached.Unhardened.sign(pool, &self.cached_state, self.cache, secret_key, message, "", null, signature) else unreachable,
             .coarse => try Coarse.sign(pool, &self.coarse_state, {}, secret_key, message, "", null, signature),
             .cached_full => try CachedFull.sign(pool, &self.cached_full_state, self.cache_full, secret_key, message, "", null, signature),
+            .fine4 => try Fine4.sign(pool, &self.fine4_state, {}, secret_key, message, "", null, signature),
+            .fine3 => try Fine3.sign(pool, &self.fine3_state, {}, secret_key, message, "", null, signature),
+            .cached_fine4 => try CachedFine4.sign(pool, &self.cached_fine4_state, self.cache, secret_key, message, "", null, signature),
+            .cached_fine3 => try CachedFine3.sign(pool, &self.cached_fine3_state, self.cache, secret_key, message, "", null, signature),
             .independent => {
-                var batch: Independent = .{ .secret_key = secret_key };
+                var batch: Independent = .{ .secret_key = secret_key, .expected = self.expected };
                 pool.run(&batch, Independent.sign, config.threads);
                 if (batch.failed.load(.acquire)) return error.SignFailed;
-                signature.* = batch.signatures[0];
+                signature.* = self.expected.*;
             },
         }
     }
 };
 
-/// One sequential signature per thread at once: wall time of the slowest,
-/// the floor for one scheduled signature times the thread count on this
-/// machine (shared cores, frequency and memory bandwidth included).
+/// Independent sequential signatures, one per job, each checked against the
+/// expected one. One per thread at once: wall time of the slowest, the floor
+/// for one scheduled signature times the thread count on this machine
+/// (shared cores, frequency and memory bandwidth included); a worker that
+/// wakes late leaves its job to another thread, which then signs twice.
+/// Many per thread (--throughput): signatures per second of the machine.
 const Independent = struct {
     secret_key: *const Scheme.SecretKey,
-    signatures: [BenchPool.threads_max]Scheme.Signature = undefined,
+    expected: *const Scheme.Signature,
     failed: std.atomic.Value(bool) = .init(false),
 
     fn sign(self: *Independent, job_index: u32) void {
-        Scheme.sign(self.secret_key, message, "", null, &self.signatures[job_index]) catch self.failed.store(true, .release);
+        _ = job_index;
+        var signature: Scheme.Signature = undefined;
+        Scheme.sign(self.secret_key, message, "", null, &signature) catch {
+            self.failed.store(true, .release);
+            return;
+        };
+        if (!std.mem.eql(u8, &signature, self.expected)) self.failed.store(true, .release);
     }
 };
 
-const Arguments = struct { runs: u32, threads_max: u32, cache_layers_3: bool, trace_runs: u32, trace_idle_ms: u32, scaling_only: bool, spin_nanoseconds: u64 };
+/// --throughput K: on each pool, threads * K independent hardened
+/// signatures (one per job, claimed dynamically): signatures per second in
+/// all and per thread, median and best of runs.
+fn benchThroughput(io: Io, writer: *Io.Writer, bench: *const Bench, signatures_per_thread: u32, runs: u32) !void {
+    assert(signatures_per_thread > 0);
+    try writer.print("{s:<34} {s:>8} {s:>10} {s:>12} {s:>12} {s:>14}\n", .{ "throughput, independent signatures", "threads", "signatures", "median sig/s", "best sig/s", "median sig/s/thr" });
+    for (bench.pools) |*pool| {
+        const threads = pool.threadCount();
+        const job_count = threads * signatures_per_thread;
+        var samples: [runs_max]Sample = undefined;
+        for (samples[0..runs]) |*sample| {
+            var batch: Independent = .{ .secret_key = &bench.key_pair.secret_key, .expected = bench.expected };
+            const timer = Timer.begin(io);
+            pool.run(&batch, Independent.sign, job_count);
+            sample.* = timer.end();
+            if (batch.failed.load(.acquire)) return error.SignFailed;
+        }
+        const median = medianOf(samples[0..runs]);
+        const minimum = minimumOf(samples[0..runs]);
+        const per_second = @as(f64, @floatFromInt(job_count)) / (milliseconds(median.nanoseconds) / std.time.ms_per_s);
+        const best_per_second = @as(f64, @floatFromInt(job_count)) / (milliseconds(minimum.nanoseconds) / std.time.ms_per_s);
+        try writer.print("{s:<34} {d:>8} {d:>10} {d:>12.1} {d:>12.1} {d:>14.2}\n", .{ "sign, hardened, 1 thread each", threads, job_count, per_second, best_per_second, per_second / @as(f64, @floatFromInt(threads)) });
+        try writer.flush();
+    }
+}
+
+const Arguments = struct {
+    runs: u32,
+    /// Ascending thread counts, each one pool.
+    thread_counts: [thread_counts_max]u32,
+    thread_count_len: u32,
+    cache_layers_3: bool,
+    trace_runs: u32,
+    trace_idle_ms: u32,
+    /// Independent signatures per thread for --throughput; 0 skips it.
+    throughput: u32,
+    scaling_only: bool,
+    shapes: bool,
+    spin_nanoseconds: u64,
+
+    fn threadCounts(self: *const Arguments) []const u32 {
+        assert(self.thread_count_len >= 1);
+        assert(self.thread_count_len <= thread_counts_max);
+        return self.thread_counts[0..self.thread_count_len];
+    }
+
+    fn threadsMax(self: *const Arguments) u32 {
+        return self.threadCounts()[self.thread_count_len - 1];
+    }
+
+    /// 1, 2, .., threads_max.
+    fn setThreadsUpTo(self: *Arguments, threads_max: u32) !void {
+        if (threads_max == 0 or threads_max > thread_counts_max) return error.ThreadsOutOfRange;
+        for (self.thread_counts[0..threads_max], 1..) |*count, threads| count.* = @intCast(threads);
+        self.thread_count_len = threads_max;
+    }
+
+    /// A comma-separated ascending list such as 1,2,4,8,16.
+    fn setThreadList(self: *Arguments, list: []const u8) !void {
+        var len: u32 = 0;
+        var iterator = std.mem.splitScalar(u8, list, ',');
+        while (iterator.next()) |item| {
+            if (len == thread_counts_max) return error.TooManyThreadCounts;
+            const threads = try std.fmt.parseInt(u32, item, 10);
+            if (threads == 0 or threads > BenchPool.threads_max) return error.ThreadsOutOfRange;
+            if (len > 0 and threads <= self.thread_counts[len - 1]) return error.ThreadsNotAscending;
+            self.thread_counts[len] = threads;
+            len += 1;
+        }
+        if (len == 0) return error.MissingValue;
+        self.thread_count_len = len;
+    }
+};
 
 fn parseArguments(args: std.process.Args) !Arguments {
-    var arguments: Arguments = .{ .runs = runs_default, .threads_max = threads_default, .cache_layers_3 = false, .trace_runs = 0, .trace_idle_ms = trace_idle_ms_default, .scaling_only = false, .spin_nanoseconds = slhdsa.pool.spin_nanoseconds_default };
+    var arguments: Arguments = .{ .runs = runs_default, .thread_counts = undefined, .thread_count_len = 0, .cache_layers_3 = false, .trace_runs = 0, .trace_idle_ms = trace_idle_ms_default, .throughput = 0, .scaling_only = false, .shapes = false, .spin_nanoseconds = slhdsa.pool.spin_nanoseconds_default };
+    try arguments.setThreadsUpTo(threads_default);
     var iterator = args.iterate();
     _ = iterator.skip();
     while (iterator.next()) |argument| {
         if (std.mem.eql(u8, argument, "--runs")) {
             arguments.runs = try std.fmt.parseInt(u32, iterator.next() orelse return error.MissingValue, 10);
         } else if (std.mem.eql(u8, argument, "--threads-max")) {
-            arguments.threads_max = try std.fmt.parseInt(u32, iterator.next() orelse return error.MissingValue, 10);
+            try arguments.setThreadsUpTo(try std.fmt.parseInt(u32, iterator.next() orelse return error.MissingValue, 10));
+        } else if (std.mem.eql(u8, argument, "--threads")) {
+            try arguments.setThreadList(iterator.next() orelse return error.MissingValue);
         } else if (std.mem.eql(u8, argument, "--trace")) {
             arguments.trace_runs = try std.fmt.parseInt(u32, iterator.next() orelse return error.MissingValue, 10);
         } else if (std.mem.eql(u8, argument, "--trace-idle-ms")) {
@@ -181,6 +302,10 @@ fn parseArguments(args: std.process.Args) !Arguments {
         } else if (std.mem.eql(u8, argument, "--spin-us")) {
             const microseconds = try std.fmt.parseInt(u64, iterator.next() orelse return error.MissingValue, 10);
             arguments.spin_nanoseconds = microseconds * std.time.ns_per_us;
+        } else if (std.mem.eql(u8, argument, "--throughput")) {
+            arguments.throughput = try std.fmt.parseInt(u32, iterator.next() orelse return error.MissingValue, 10);
+        } else if (std.mem.eql(u8, argument, "--shapes")) {
+            arguments.shapes = true;
         } else if (std.mem.eql(u8, argument, "--scaling")) {
             arguments.scaling_only = true;
         } else if (std.mem.eql(u8, argument, "--cache-layers-3")) {
@@ -189,41 +314,59 @@ fn parseArguments(args: std.process.Args) !Arguments {
     }
     if (arguments.runs == 0 or arguments.runs > runs_max) return error.RunsOutOfRange;
     if (arguments.trace_runs > runs_max) return error.RunsOutOfRange;
-    if (arguments.threads_max == 0 or arguments.threads_max > BenchPool.threads_max) return error.ThreadsOutOfRange;
     return arguments;
 }
 
-fn buildConfigs(configs: []Config, threads_max: u32, scaling_only: bool) []Config {
+/// Configurations interleaved run by run; sequential rows use the first
+/// pool, which has thread_counts[0] threads (any count: they ignore it).
+fn buildConfigs(configs: *[configs_max]Config, thread_counts: []const u32, scaling_only: bool, shapes: bool) []Config {
+    assert(thread_counts.len >= 1);
+    assert(thread_counts.len <= thread_counts_max);
+    const last: u32 = @intCast(thread_counts.len - 1);
     var count: usize = 0;
-    configs[count] = .{ .name = "sequential (core sign)", .mode = .sequential, .threads = 1 };
+    configs[count] = .{ .name = "sequential (core sign)", .mode = .sequential, .threads = thread_counts[0], .pool_index = 0 };
     count += 1;
     if (unhardened_available) {
-        configs[count] = .{ .name = "sequential unhardened", .mode = .sequential_unhardened, .threads = 1 };
+        configs[count] = .{ .name = "sequential unhardened", .mode = .sequential_unhardened, .threads = thread_counts[0], .pool_index = 0 };
         count += 1;
     }
-    configs[count] = .{ .name = "independent sequential, wall", .mode = .independent, .threads = threads_max };
+    configs[count] = .{ .name = "independent sequential, wall", .mode = .independent, .threads = thread_counts[last], .pool_index = last };
     count += 1;
-    for (1..threads_max + 1) |threads| {
-        configs[count] = .{ .name = "scheduled", .mode = .uncached, .threads = @intCast(threads) };
-        count += 1;
-        if (!unhardened_available) continue;
-        configs[count] = .{ .name = "scheduled unhardened", .mode = .uncached_unhardened, .threads = @intCast(threads) };
-        count += 1;
+    const scaled = [_]struct { Mode, Mode, []const u8, []const u8 }{
+        .{ .uncached, .uncached_unhardened, "scheduled", "scheduled unhardened" },
+        .{ .cached, .cached_unhardened, "cached 2 layers", "cached 2 layers unhardened" },
+    };
+    for (scaled) |row| {
+        for (thread_counts, 0..) |threads, pool_index| {
+            configs[count] = .{ .name = row[2], .mode = row[0], .threads = threads, .pool_index = @intCast(pool_index) };
+            count += 1;
+            if (!unhardened_available) continue;
+            configs[count] = .{ .name = row[3], .mode = row[1], .threads = threads, .pool_index = @intCast(pool_index) };
+            count += 1;
+        }
     }
-    for (1..threads_max + 1) |threads| {
-        configs[count] = .{ .name = "cached 2 layers", .mode = .cached, .threads = @intCast(threads) };
-        count += 1;
-        if (!unhardened_available) continue;
-        configs[count] = .{ .name = "cached 2 layers unhardened", .mode = .cached_unhardened, .threads = @intCast(threads) };
-        count += 1;
+    if (shapes) {
+        const shaped = [_]struct { Mode, []const u8 }{
+            .{ .fine4, "scheduled, subtrees 2^4 / 2^9" },
+            .{ .fine3, "scheduled, subtrees 2^3 / 2^8" },
+            .{ .cached_fine4, "cached 2, subtrees 2^4 / 2^9" },
+            .{ .cached_fine3, "cached 2, subtrees 2^3 / 2^8" },
+        };
+        for (shaped) |row| {
+            for (thread_counts, 0..) |threads, pool_index| {
+                configs[count] = .{ .name = row[1], .mode = row[0], .threads = threads, .pool_index = @intCast(pool_index) };
+                count += 1;
+            }
+        }
     }
     if (scaling_only) return configs[0..count];
-    for ([_]u32{ 1, threads_max }) |threads| {
-        configs[count] = .{ .name = "scheduled, whole trees as jobs", .mode = .coarse, .threads = threads };
+    for ([_]u32{ 0, last }) |pool_index| {
+        configs[count] = .{ .name = "scheduled, whole trees as jobs", .mode = .coarse, .threads = thread_counts[pool_index], .pool_index = pool_index };
         count += 1;
-        configs[count] = .{ .name = "cached 2 layers, all nodes", .mode = .cached_full, .threads = threads };
+        configs[count] = .{ .name = "cached 2 layers, all nodes", .mode = .cached_full, .threads = thread_counts[pool_index], .pool_index = pool_index };
         count += 1;
     }
+    assert(count <= configs_max);
     return configs[0..count];
 }
 
@@ -284,9 +427,12 @@ pub fn main(init: std.process.Init) !void {
     });
     try writer.flush();
 
-    var pools: [BenchPool.threads_max]BenchPool = undefined;
-    for (pools[0..arguments.threads_max], 0..) |*pool, index| try pool.initOptions(io, @intCast(index), .{ .spin_nanoseconds = arguments.spin_nanoseconds });
-    defer for (pools[0..arguments.threads_max]) |*pool| pool.deinit();
+    const thread_counts = arguments.threadCounts();
+    var pool_storage: [thread_counts_max]BenchPool = undefined;
+    const pools = pool_storage[0..thread_counts.len];
+    for (pools, thread_counts) |*pool, threads| try pool.initOptions(io, threads - 1, .{ .spin_nanoseconds = arguments.spin_nanoseconds });
+    defer for (pools) |*pool| pool.deinit();
+    const pool_last = &pools[pools.len - 1];
 
     const sk_seed: Scheme.Seed = @splat(0x01);
     const sk_prf: Scheme.Seed = @splat(0x02);
@@ -300,21 +446,23 @@ pub fn main(init: std.process.Init) !void {
     defer cache.zeroize();
     if (unhardened_available) {
         try timeCacheBuild(io, writer, &pools[0], cache, &key_pair.secret_key, .unhardened);
-        try timeCacheBuild(io, writer, &pools[arguments.threads_max - 1], cache, &key_pair.secret_key, .unhardened);
+        try timeCacheBuild(io, writer, pool_last, cache, &key_pair.secret_key, .unhardened);
     }
     try timeCacheBuild(io, writer, &pools[0], cache, &key_pair.secret_key, .hardened);
-    try timeCacheBuild(io, writer, &pools[arguments.threads_max - 1], cache, &key_pair.secret_key, .hardened);
+    try timeCacheBuild(io, writer, pool_last, cache, &key_pair.secret_key, .hardened);
     const cache_full = try std.heap.page_allocator.create(CachedFull.Cache);
     defer std.heap.page_allocator.destroy(cache_full);
     defer cache_full.zeroize();
-    try timeCacheBuild(io, writer, &pools[arguments.threads_max - 1], cache_full, &key_pair.secret_key, .hardened);
+    try timeCacheBuild(io, writer, pool_last, cache_full, &key_pair.secret_key, .hardened);
 
-    var config_storage: [64]Config = undefined;
-    const configs = buildConfigs(&config_storage, arguments.threads_max, arguments.scaling_only);
-    var bench: Bench = .{ .io = io, .pools = pools[0..arguments.threads_max], .key_pair = &key_pair, .cache = cache, .cache_full = cache_full };
+    var config_storage: [configs_max]Config = undefined;
+    const configs = buildConfigs(&config_storage, thread_counts, arguments.scaling_only, arguments.shapes);
+    var bench: Bench = .{ .io = io, .pools = pools, .key_pair = &key_pair, .expected = &expected, .cache = cache, .cache_full = cache_full };
+    if (arguments.throughput > 0) return benchThroughput(io, writer, &bench, arguments.throughput, arguments.runs);
     if (arguments.trace_runs > 0) {
-        for ([_]Mode{ .uncached, .cached }) |mode| {
-            for ([_]u32{ 1, arguments.threads_max }) |threads| try traceSignatures(io, writer, &bench, mode, threads, &arguments, &expected);
+        const traced: []const Mode = if (arguments.shapes) &.{ .uncached, .fine3, .cached, .cached_fine3 } else &.{ .uncached, .cached };
+        for (traced) |mode| {
+            for (0..pools.len) |pool_index| try traceSignatures(io, writer, &bench, mode, @intCast(pool_index), &arguments, &expected);
         }
         return;
     }
@@ -351,19 +499,19 @@ pub fn main(init: std.process.Init) !void {
     });
     try writer.flush();
 
-    if (arguments.cache_layers_3) try benchLargeCache(io, writer, pools[0..arguments.threads_max], &key_pair, &expected, arguments.runs);
+    if (arguments.cache_layers_3) try benchLargeCache(io, writer, pools, &key_pair, &expected, arguments.runs);
 }
 
 /// --trace: one timeline per signature through a runner that wraps the
 /// pool and stamps every job with the TSC and the thread that ran it.
-const trace_jobs_max = 512;
+const trace_jobs_max = 8192;
 /// Tree jobs, then WOTS+ jobs: the batches of one checked signature.
 const trace_batches_max = 2;
 /// Distinct threads a process may stamp: every worker of every bench pool and the caller.
-const trace_thread_slots_max = 64;
+const trace_thread_slots_max = 1024;
 
 const JobRecord = struct { thread: u32, start: u64, end: u64 };
-const BatchRecord = struct { start: u64, end: u64, job_count: u32, jobs: [trace_jobs_max]JobRecord };
+const BatchRecord = struct { start: u64, end: u64, caller: u32, job_count: u32, jobs: [trace_jobs_max]JobRecord };
 
 var trace_thread_next: std.atomic.Value(u32) = .init(0);
 threadlocal var trace_thread_slot: ?u32 = null;
@@ -400,6 +548,7 @@ const TracingRunner = struct {
         const batch = &self.batches[self.batch_count];
         self.batch_count += 1;
         batch.job_count = job_count;
+        batch.caller = traceThreadSlot();
         const wrapped: Wrapped = .{ .inner = context, .batch = batch };
         batch.start = rdtsc();
         self.pool.run(&wrapped, Wrapped.call, job_count);
@@ -407,10 +556,12 @@ const TracingRunner = struct {
     }
 };
 
-/// Per batch, in TSC cycles: wall, the summed job time, the latest first
-/// job start (worker wake-up), the spread of the threads' last job ends
-/// (imbalance), and the time from the last job end to the batch's return.
-const BatchStats = struct { wall: u64, busy: u64, wake_max: u64, imbalance: u64, tail: u64, threads: u64 };
+/// Per batch, in TSC cycles: wall, the summed job time, the calling
+/// thread's first job start (the cost of opening the batch and waking
+/// workers), the median and latest first job start of the other threads
+/// (worker wake-up), the spread of the threads' last job ends (imbalance),
+/// and the time from the last job end to the batch's return.
+const BatchStats = struct { wall: u64, busy: u64, caller_start: u64, wake_median: u64, wake_max: u64, imbalance: u64, tail: u64, threads: u64 };
 
 fn batchStats(batch: *const BatchRecord) BatchStats {
     var first_start: [trace_thread_slots_max]u64 = @splat(std.math.maxInt(u64));
@@ -423,19 +574,33 @@ fn batchStats(batch: *const BatchRecord) BatchStats {
         first_start[job.thread] = @min(first_start[job.thread], job.start);
         last_end[job.thread] = @max(last_end[job.thread], job.end);
     }
-    var wake_max: u64 = 0;
+    var wakes: [trace_thread_slots_max]u64 = undefined;
+    var wake_count: usize = 0;
     var end_min: u64 = std.math.maxInt(u64);
     var end_max: u64 = 0;
-    for (first_start, last_end) |start, end| {
+    for (first_start, last_end, 0..) |start, end, slot| {
         if (end == 0) continue;
-        wake_max = @max(wake_max, start - batch.start);
         end_min = @min(end_min, end);
         end_max = @max(end_max, end);
+        if (slot == batch.caller) continue;
+        wakes[wake_count] = start - batch.start;
+        wake_count += 1;
     }
-    return .{ .wall = batch.end - batch.start, .busy = busy, .wake_max = wake_max, .imbalance = end_max - end_min, .tail = batch.end - end_max, .threads = threads_seen };
+    std.mem.sort(u64, wakes[0..wake_count], {}, std.sort.asc(u64));
+    const caller_ran = last_end[batch.caller] != 0;
+    return .{
+        .wall = batch.end - batch.start,
+        .busy = busy,
+        .caller_start = if (caller_ran) first_start[batch.caller] - batch.start else 0,
+        .wake_median = if (wake_count > 0) wakes[wake_count / 2] else 0,
+        .wake_max = if (wake_count > 0) wakes[wake_count - 1] else 0,
+        .imbalance = end_max - end_min,
+        .tail = batch.end - end_max,
+        .threads = threads_seen,
+    };
 }
 
-const trace_fields = [_][]const u8{ "total", "before trees", "trees wall", "trees busy/threads", "trees wake max", "trees imbalance", "trees tail", "combine", "wots wall", "wots busy", "after wots", "cpu ns", "idle cpu ns", "cpu with idle ns" };
+const trace_fields = [_][]const u8{ "total", "before trees", "trees wall", "trees busy/threads", "trees caller start", "trees wake median", "trees wake max", "trees imbalance", "trees tail", "combine", "wots wall", "wots busy", "after wots", "cpu ns", "idle cpu ns", "cpu with idle ns" };
 /// Pause after each traced signature: idle workers' CPU in it is spin waste,
 /// and the next signature starts with workers as a sporadic caller finds them.
 const trace_idle_ms_default = 20;
@@ -448,16 +613,19 @@ fn idleCpuNanoseconds(io: Io, idle_ms: u32) !u64 {
     return @intCast(cpu_start.durationTo(Io.Clock.cpu_process.now(io)).nanoseconds);
 }
 
-fn traceSignatures(io: Io, writer: *Io.Writer, bench: *Bench, mode: Mode, threads: u32, arguments: *const Arguments, expected: *const Scheme.Signature) !void {
+fn traceSignatures(io: Io, writer: *Io.Writer, bench: *Bench, mode: Mode, pool_index: u32, arguments: *const Arguments, expected: *const Scheme.Signature) !void {
+    const threads = bench.pools[pool_index].threadCount();
     const runs = arguments.trace_runs;
     var values: [trace_fields.len][runs_max]u64 = undefined;
     var signature: Scheme.Signature = undefined;
     for (0..runs) |run| {
-        var runner: TracingRunner = .{ .pool = &bench.pools[threads - 1] };
+        var runner: TracingRunner = .{ .pool = &bench.pools[pool_index] };
         const timer = Timer.begin(io);
         switch (mode) {
             .uncached => try Uncached.sign(&runner, &bench.uncached_state, {}, &bench.key_pair.secret_key, message, "", null, &signature),
             .cached => try Cached.sign(&runner, &bench.cached_state, bench.cache, &bench.key_pair.secret_key, message, "", null, &signature),
+            .fine3 => try Fine3.sign(&runner, &bench.fine3_state, {}, &bench.key_pair.secret_key, message, "", null, &signature),
+            .cached_fine3 => try CachedFine3.sign(&runner, &bench.cached_fine3_state, bench.cache, &bench.key_pair.secret_key, message, "", null, &signature),
             else => unreachable,
         }
         const sample = timer.end();
@@ -469,6 +637,7 @@ fn traceSignatures(io: Io, writer: *Io.Writer, bench: *Bench, mode: Mode, thread
         const fields = [trace_fields.len]u64{
             sample.cycles,                                                  runner.batches[0].start -% timer.start_cycles,
             trees.wall,                                                     trees.busy / threads,
+            trees.caller_start,                                             trees.wake_median,
             trees.wake_max,                                                 trees.imbalance,
             trees.tail,                                                     runner.batches[1].start - runner.batches[0].end,
             wots.wall,                                                      wots.busy,
