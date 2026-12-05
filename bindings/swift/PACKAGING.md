@@ -82,7 +82,7 @@ is the C ABI version, changed only with the header's `FASTSLHDSA_ABI_VERSION`.
 | x86_64-linux-musl, aarch64-linux-musl | build-native --from-dist | `<prefix>/lib/libfastslhdsa.a` |
 | x86_64-macos, aarch64-macos | build-native --from-dist; xcframework.py | `<prefix>/lib/libfastslhdsa.a`; fat archive in `macos-arm64_x86_64/` |
 | x86_64-windows-gnu, aarch64-windows-gnu | build-native --from-dist | `fastslhdsa_static.lib` as `<prefix>/lib/fastslhdsa.lib` |
-| aarch64-ios, aarch64-ios-simulator, x86_64-ios-simulator | xcframework.py when present (not built by `zig build dist` today) | `ios-arm64/`, `ios-arm64_x86_64-simulator/` |
+| aarch64-ios, aarch64-ios-simulator, x86_64-ios-simulator (static only, iOS 13.0) | xcframework.py | `ios-arm64/`, `ios-arm64_x86_64-simulator/` |
 | wasm32-freestanding | not used | - |
 
 ## XCFramework layout
@@ -116,12 +116,11 @@ Measured with Zig 0.17.1 on Linux (no Apple SDK), `zig build lib -j16
 | aarch64-ios-simulator | builds (platform iOS simulator) | builds |
 | x86_64-ios-simulator | builds (platform iOS simulator) | builds |
 
-The XCFramework needs only the static libraries. For aarch64-ios take
-`libfastslhdsa.a` from the static library's step (today it stays in
-`.zig-cache/o/<hash>/` because the failing dylib stops the install), or add a
-static-only install step for iOS targets to build.zig; then place the three
-iOS targets as `<dist>/<target>/{lib/libfastslhdsa.a,include/fastslhdsa.h}` next
-to the dist tree. With all five static libraries `xcframework.py assemble`
+The XCFramework needs only the static libraries; `zig build dist` now
+builds them static-only for the three iOS targets into
+`zig-out/dist/<target>/{lib/libfastslhdsa.a,include/fastslhdsa.h}`, listed in
+SHA256SUMS, so `xcframework.py assemble --dist zig-out/dist` picks them up.
+With all five static libraries `xcframework.py assemble`
 produced macos-arm64_x86_64, ios-arm64 and ios-arm64_x86_64-simulator slices
 whose Mach-O platforms check as 1, 2 and 7, byte-identical on a rerun. Linking
 the iOS slices into an app (Xcode) has not been tried: no macOS machine here.
