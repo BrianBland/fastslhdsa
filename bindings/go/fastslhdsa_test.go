@@ -33,6 +33,13 @@ func TestVersions(t *testing.T) {
 	if err != nil || !bytes.Equal(header, local) {
 		t.Fatal("fastslhdsa.h differs from include/fastslhdsa.h: run go generate")
 	}
+	for _, license := range []string{"LICENSE-MIT", "LICENSE-APACHE"} {
+		root, rootErr := os.ReadFile(filepath.Join("..", "..", license))
+		copied, copyErr := os.ReadFile(license)
+		if rootErr != nil || copyErr != nil || !bytes.Equal(root, copied) {
+			t.Fatalf("%s differs from the repository's (the module ships its own copy)", license)
+		}
+	}
 }
 
 func TestParameterSets(t *testing.T) {
