@@ -1,0 +1,5 @@
+# Check text out with LF on every system. Windows checkouts would otherwise get CRLF,
+# which the Node build's source check and the tests' byte-exact reads do not expect.
+* text=auto eol=lf
+# Committed with CRLF for cmd.exe; leave as is.
+*.bat -text
