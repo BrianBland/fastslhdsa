@@ -2,7 +2,7 @@
  "platform": "linux-x86_64-xeon-8488c",
  "cpu": "Intel(R) Xeon(R) Platinum 8488C",
  "cores": 192,
- "library_commit": "bc7651d45983",
+ "library_commit": "e2c0e4584e85",
  "os": "Linux",
  "arch": "x86_64",
  "statistic": "median",
@@ -26,14 +26,14 @@
    "runs": 15,
    "cpu_list": "48-95",
    "load_average_before": [
-    10.15,
-    23.94,
-    31.97
+    28.99,
+    39.56,
+    34.79
    ],
    "load_average_after": [
-    2.69,
-    8.19,
-    17.48
+    17.93,
+    23.07,
+    23.96
    ],
    "failed": []
   },
@@ -47,14 +47,14 @@
    "runs": 11,
    "cpu_list": "48-95",
    "load_average_before": [
-    2.69,
-    8.19,
-    17.48
+    17.93,
+    23.07,
+    23.96
    ],
    "load_average_after": [
-    143.67,
-    54.62,
-    32.02
+    75.25,
+    46.9,
+    32.9
    ],
    "failed": []
   },
@@ -67,14 +67,14 @@
    "runs": 15,
    "cpu_list": "48-95,144-191",
    "load_average_before": [
-    143.67,
-    54.62,
-    32.02
+    75.25,
+    46.9,
+    32.9
    ],
    "load_average_after": [
-    130.59,
-    57.41,
-    33.42
+    84.14,
+    50.81,
+    34.49
    ],
    "failed": []
   }
@@ -85,2160 +85,2160 @@
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128f",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 0.069694,
-   "min_ms": 0.069577
+   "median_ms": 0.071249,
+   "min_ms": 0.069325
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128f",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 0.070728,
-   "min_ms": 0.068822
+   "median_ms": 0.06837,
+   "min_ms": 0.06643
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128f",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 3.497515,
-   "min_ms": 3.485783
+   "median_ms": 3.47006,
+   "min_ms": 3.461216
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128f",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 3.39387,
-   "min_ms": 3.387207
+   "median_ms": 3.288658,
+   "min_ms": 3.280274
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128f",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 0.250842,
-   "min_ms": 0.248805
+   "median_ms": 0.251862,
+   "min_ms": 0.248033
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128f",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 0.24867,
-   "min_ms": 0.245161
+   "median_ms": 0.242442,
+   "min_ms": 0.23906
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128f",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 0.866987,
-   "min_ms": 0.859613
+   "median_ms": 0.863408,
+   "min_ms": 0.854412
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128f",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 0.857452,
-   "min_ms": 0.847692
+   "median_ms": 0.83087,
+   "min_ms": 0.823487
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128f",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.113556,
-   "min_ms": 0.10929
+   "median_ms": 0.116366,
+   "min_ms": 0.115568
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128f",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.118247,
-   "min_ms": 0.116712
+   "median_ms": 0.114687,
+   "min_ms": 0.114089
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 75,
-   "median_ms": 3.931344,
-   "min_ms": 3.927014
+   "median_ms": 3.924858,
+   "min_ms": 3.918139
   },
   {
    "language": "C#",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 75,
-   "median_ms": 3.949122,
-   "min_ms": 3.944433
+   "median_ms": 3.944552,
+   "min_ms": 3.935104
   },
   {
    "language": "Go",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 75,
-   "median_ms": 3.87949,
-   "min_ms": 3.875074
+   "median_ms": 3.892623,
+   "min_ms": 3.883605
   },
   {
    "language": "Java",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 75,
-   "median_ms": 3.952289,
-   "min_ms": 3.943427
+   "median_ms": 3.942327,
+   "min_ms": 3.935425
   },
   {
    "language": "Node.js",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 75,
-   "median_ms": 3.951054,
-   "min_ms": 3.947189
+   "median_ms": 3.941518,
+   "min_ms": 3.936234
   },
   {
    "language": "Python",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 75,
-   "median_ms": 3.953503,
-   "min_ms": 3.946937
+   "median_ms": 3.947814,
+   "min_ms": 3.940427
   },
   {
    "language": "Ruby",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 75,
-   "median_ms": 3.951583,
-   "min_ms": 3.946866
+   "median_ms": 3.947568,
+   "min_ms": 3.939939
   },
   {
    "language": "Rust",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 75,
-   "median_ms": 3.869099,
-   "min_ms": 3.861683
+   "median_ms": 3.879944,
+   "min_ms": 3.873188
   },
   {
    "language": "Swift",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 75,
-   "median_ms": 3.870237,
-   "min_ms": 3.864958
+   "median_ms": 3.879597,
+   "min_ms": 3.874028
   },
   {
    "language": "WebAssembly",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 75,
-   "median_ms": 66.421789,
-   "min_ms": 66.223143
+   "median_ms": 66.42813,
+   "min_ms": 66.214328
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 75,
-   "median_ms": 3.897458,
-   "min_ms": 3.893398
+   "median_ms": 3.74204,
+   "min_ms": 3.735109
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 75,
-   "median_ms": 60.212964,
-   "min_ms": 60.144802
+   "median_ms": 59.956409,
+   "min_ms": 59.884951
   },
   {
    "language": "C#",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 75,
-   "median_ms": 60.512114,
-   "min_ms": 60.443956
+   "median_ms": 60.238741,
+   "min_ms": 60.146836
   },
   {
    "language": "Go",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 75,
-   "median_ms": 59.339516,
-   "min_ms": 59.240654
+   "median_ms": 59.346146,
+   "min_ms": 59.261493
   },
   {
    "language": "Java",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 75,
-   "median_ms": 60.48172,
-   "min_ms": 60.434258
+   "median_ms": 60.215648,
+   "min_ms": 60.154491
   },
   {
    "language": "Node.js",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 75,
-   "median_ms": 60.51467,
-   "min_ms": 60.455729
+   "median_ms": 60.257954,
+   "min_ms": 60.146965
   },
   {
    "language": "Python",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 75,
-   "median_ms": 60.47895,
-   "min_ms": 60.394703
+   "median_ms": 60.269262,
+   "min_ms": 60.168319
   },
   {
    "language": "Ruby",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 75,
-   "median_ms": 60.455643,
-   "min_ms": 60.396823
+   "median_ms": 60.237638,
+   "min_ms": 60.168052
   },
   {
    "language": "Rust",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 75,
-   "median_ms": 59.31652,
-   "min_ms": 59.226285
+   "median_ms": 59.318294,
+   "min_ms": 59.227616
   },
   {
    "language": "Swift",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 75,
-   "median_ms": 59.344614,
-   "min_ms": 59.242515
+   "median_ms": 59.321803,
+   "min_ms": 59.250072
   },
   {
    "language": "WebAssembly",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 75,
-   "median_ms": 1016.239434,
-   "min_ms": 1013.604399
+   "median_ms": 1016.65054,
+   "min_ms": 1013.533868
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 75,
-   "median_ms": 55.82921,
-   "min_ms": 55.750377
+   "median_ms": 53.612915,
+   "min_ms": 53.554093
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 75,
-   "median_ms": 45.338269,
-   "min_ms": 45.288151
+   "median_ms": 45.087109,
+   "min_ms": 43.572522
   },
   {
    "language": "C#",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 75,
-   "median_ms": 45.575142,
-   "min_ms": 45.494094
+   "median_ms": 45.316639,
+   "min_ms": 43.828262
   },
   {
    "language": "Go",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 75,
-   "median_ms": 44.721903,
-   "min_ms": 44.637824
+   "median_ms": 44.658589,
+   "min_ms": 44.601034
   },
   {
    "language": "Java",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 75,
-   "median_ms": 45.581093,
-   "min_ms": 45.536173
+   "median_ms": 45.331274,
+   "min_ms": 45.27352
   },
   {
    "language": "Node.js",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 75,
-   "median_ms": 45.589095,
-   "min_ms": 45.529207
+   "median_ms": 45.34701,
+   "min_ms": 45.259752
   },
   {
    "language": "Python",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 75,
-   "median_ms": 45.562055,
-   "min_ms": 45.488289
+   "median_ms": 45.357091,
+   "min_ms": 45.275811
   },
   {
    "language": "Ruby",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 75,
-   "median_ms": 45.535336,
-   "min_ms": 45.492107
+   "median_ms": 45.358788,
+   "min_ms": 45.283612
   },
   {
    "language": "Rust",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 75,
-   "median_ms": 44.700264,
-   "min_ms": 44.620723
+   "median_ms": 44.6412,
+   "min_ms": 44.568541
   },
   {
    "language": "Swift",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 75,
-   "median_ms": 44.691667,
-   "min_ms": 44.64559
+   "median_ms": 44.692423,
+   "min_ms": 44.570655
   },
   {
    "language": "WebAssembly",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 75,
-   "median_ms": 885.766678,
-   "min_ms": 882.255475
+   "median_ms": 887.242528,
+   "min_ms": 884.272845
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 75,
-   "median_ms": 44.954645,
-   "min_ms": 44.915864
+   "median_ms": 43.209573,
+   "min_ms": 43.155715
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_16",
    "runs": 75,
-   "median_ms": 2.898075,
-   "min_ms": 2.893384
+   "median_ms": 2.882834,
+   "min_ms": 2.876778
   },
   {
    "language": "C#",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_16",
    "runs": 75,
-   "median_ms": 2.911149,
-   "min_ms": 2.904459
+   "median_ms": 2.89657,
+   "min_ms": 2.890329
   },
   {
    "language": "Go",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_16",
    "runs": 75,
-   "median_ms": 2.861552,
-   "min_ms": 2.851093
+   "median_ms": 2.853188,
+   "min_ms": 2.84558
   },
   {
    "language": "Java",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_16",
    "runs": 75,
-   "median_ms": 2.9564,
-   "min_ms": 2.946447
+   "median_ms": 2.897214,
+   "min_ms": 2.891286
   },
   {
    "language": "Node.js",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_16",
    "runs": 75,
-   "median_ms": 2.913414,
-   "min_ms": 2.907613
+   "median_ms": 2.899952,
+   "min_ms": 2.892029
   },
   {
    "language": "Python",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_16",
    "runs": 75,
-   "median_ms": 2.911771,
-   "min_ms": 2.9074
+   "median_ms": 2.900387,
+   "min_ms": 2.893455
   },
   {
    "language": "Ruby",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_16",
    "runs": 75,
-   "median_ms": 2.915328,
-   "min_ms": 2.908817
+   "median_ms": 2.901415,
+   "min_ms": 2.896464
   },
   {
    "language": "Rust",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_16",
    "runs": 75,
-   "median_ms": 2.853762,
-   "min_ms": 2.847584
+   "median_ms": 2.850447,
+   "min_ms": 2.843862
   },
   {
    "language": "Swift",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_16",
    "runs": 75,
-   "median_ms": 2.893454,
-   "min_ms": 2.886594
+   "median_ms": 2.851402,
+   "min_ms": 2.84525
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_16",
    "runs": 75,
-   "median_ms": 2.868729,
-   "min_ms": 2.862018
+   "median_ms": 2.760821,
+   "min_ms": 2.754439
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_2",
    "runs": 75,
-   "median_ms": 22.542961,
-   "min_ms": 22.517694
+   "median_ms": 21.691878,
+   "min_ms": 21.649792
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_32",
    "runs": 75,
-   "median_ms": 1.670246,
-   "min_ms": 1.654153
+   "median_ms": 1.609068,
+   "min_ms": 1.588658
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 75,
-   "median_ms": 11.403217,
-   "min_ms": 11.386577
+   "median_ms": 11.345792,
+   "min_ms": 11.28345
   },
   {
    "language": "C#",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 75,
-   "median_ms": 11.455539,
-   "min_ms": 11.441859
+   "median_ms": 11.396113,
+   "min_ms": 11.296521
   },
   {
    "language": "Go",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 75,
-   "median_ms": 11.25244,
-   "min_ms": 11.238859
+   "median_ms": 11.237735,
+   "min_ms": 11.21317
   },
   {
    "language": "Java",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 75,
-   "median_ms": 11.500062,
-   "min_ms": 11.485012
+   "median_ms": 11.393992,
+   "min_ms": 11.301577
   },
   {
    "language": "Node.js",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 75,
-   "median_ms": 11.455797,
-   "min_ms": 11.443148
+   "median_ms": 11.394617,
+   "min_ms": 11.285781
   },
   {
    "language": "Python",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 75,
-   "median_ms": 11.455095,
-   "min_ms": 11.444591
+   "median_ms": 11.398327,
+   "min_ms": 11.383219
   },
   {
    "language": "Ruby",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 75,
-   "median_ms": 11.45903,
-   "min_ms": 11.442472
+   "median_ms": 11.399794,
+   "min_ms": 11.38203
   },
   {
    "language": "Rust",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 75,
-   "median_ms": 11.236221,
-   "min_ms": 11.219256
+   "median_ms": 11.214405,
+   "min_ms": 11.20466
   },
   {
    "language": "Swift",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 75,
-   "median_ms": 11.271136,
-   "min_ms": 11.252005
+   "median_ms": 11.217258,
+   "min_ms": 11.206803
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 75,
-   "median_ms": 11.294467,
-   "min_ms": 11.279876
+   "median_ms": 10.861374,
+   "min_ms": 10.849724
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_48",
    "runs": 75,
-   "median_ms": 1.281456,
-   "min_ms": 1.27139
+   "median_ms": 1.243761,
+   "min_ms": 1.226353
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_64",
    "runs": 75,
-   "median_ms": 1.299906,
-   "min_ms": 1.284535
+   "median_ms": 1.259081,
+   "min_ms": 1.239131
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_8",
    "runs": 75,
-   "median_ms": 5.690493,
-   "min_ms": 5.681536
+   "median_ms": 5.485045,
+   "min_ms": 5.474215
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_96",
    "runs": 75,
-   "median_ms": 1.301438,
-   "min_ms": 1.288025
+   "median_ms": 1.25106,
+   "min_ms": 1.240797
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 750,
-   "median_ms": 0.041562,
-   "min_ms": 0.039665
+   "median_ms": 0.040455,
+   "min_ms": 0.039106
   },
   {
    "language": "C#",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 750,
-   "median_ms": 0.041863,
-   "min_ms": 0.039828
+   "median_ms": 0.041968,
+   "min_ms": 0.040249
   },
   {
    "language": "Go",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 750,
-   "median_ms": 0.041188,
-   "min_ms": 0.038018
+   "median_ms": 0.041027,
+   "min_ms": 0.039627
   },
   {
    "language": "Java",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 750,
-   "median_ms": 0.0416,
-   "min_ms": 0.038619
+   "median_ms": 0.04063,
+   "min_ms": 0.039547
   },
   {
    "language": "Node.js",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 750,
-   "median_ms": 0.040882,
-   "min_ms": 0.039396
+   "median_ms": 0.041944,
+   "min_ms": 0.039679
   },
   {
    "language": "Python",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 750,
-   "median_ms": 0.043342,
-   "min_ms": 0.040627
+   "median_ms": 0.042797,
+   "min_ms": 0.040584
   },
   {
    "language": "Ruby",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 750,
-   "median_ms": 0.044402,
-   "min_ms": 0.043424
+   "median_ms": 0.044396,
+   "min_ms": 0.041364
   },
   {
    "language": "Rust",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 750,
-   "median_ms": 0.040178,
-   "min_ms": 0.037934
+   "median_ms": 0.041639,
+   "min_ms": 0.039236
   },
   {
    "language": "Swift",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 750,
-   "median_ms": 0.040794,
-   "min_ms": 0.040077
+   "median_ms": 0.040166,
+   "min_ms": 0.039062
   },
   {
    "language": "WebAssembly",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 750,
-   "median_ms": 0.501737,
-   "min_ms": 0.473138
+   "median_ms": 0.499055,
+   "min_ms": 0.482438
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 750,
-   "median_ms": 0.041327,
-   "min_ms": 0.038232
+   "median_ms": 0.039516,
+   "min_ms": 0.039336
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192f",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 0.103346,
-   "min_ms": 0.103311
+   "median_ms": 0.099272,
+   "min_ms": 0.099176
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192f",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 0.101556,
-   "min_ms": 0.101466
+   "median_ms": 0.099298,
+   "min_ms": 0.099211
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192f",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 5.955719,
-   "min_ms": 5.949647
+   "median_ms": 5.774638,
+   "min_ms": 5.764114
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192f",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 5.77032,
-   "min_ms": 5.763818
+   "median_ms": 5.659551,
+   "min_ms": 5.65294
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192f",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 0.411949,
-   "min_ms": 0.409389
+   "median_ms": 0.401316,
+   "min_ms": 0.398848
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192f",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 0.406959,
-   "min_ms": 0.404119
+   "median_ms": 0.40337,
+   "min_ms": 0.397873
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192f",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 1.477668,
-   "min_ms": 1.473527
+   "median_ms": 1.438439,
+   "min_ms": 1.427588
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192f",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 1.454181,
-   "min_ms": 1.450812
+   "median_ms": 1.442328,
+   "min_ms": 1.423856
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192f",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.211724,
-   "min_ms": 0.210798
+   "median_ms": 0.209393,
+   "min_ms": 0.206801
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192f",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.208978,
-   "min_ms": 0.205016
+   "median_ms": 0.209326,
+   "min_ms": 0.205082
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192s",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 5.937589,
-   "min_ms": 5.930633
+   "median_ms": 5.74312,
+   "min_ms": 5.740079
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192s",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 5.861455,
-   "min_ms": 5.858884
+   "median_ms": 5.6788,
+   "min_ms": 5.670661
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192s",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 119.935127,
-   "min_ms": 119.824013
+   "median_ms": 117.144313,
+   "min_ms": 117.045429
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192s",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 112.907538,
-   "min_ms": 112.866739
+   "median_ms": 109.998329,
+   "min_ms": 109.91969
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192s",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 6.365072,
-   "min_ms": 6.335702
+   "median_ms": 6.221526,
+   "min_ms": 6.205019
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192s",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 6.307528,
-   "min_ms": 6.27681
+   "median_ms": 6.172347,
+   "min_ms": 6.133252
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192s",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 24.736547,
-   "min_ms": 24.665801
+   "median_ms": 24.209285,
+   "min_ms": 24.145096
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192s",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 24.444687,
-   "min_ms": 24.402216
+   "median_ms": 23.906657,
+   "min_ms": 23.825747
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192s",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.091141,
-   "min_ms": 0.088499
+   "median_ms": 0.089474,
+   "min_ms": 0.08878
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-192s",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.08886,
-   "min_ms": 0.085384
+   "median_ms": 0.08915,
+   "min_ms": 0.086556
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256f",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 0.265782,
-   "min_ms": 0.265531
+   "median_ms": 0.256917,
+   "min_ms": 0.256357
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256f",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 0.263906,
-   "min_ms": 0.263495
+   "median_ms": 0.255316,
+   "min_ms": 0.254974
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256f",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 11.752527,
-   "min_ms": 11.708384
+   "median_ms": 11.419721,
+   "min_ms": 11.405422
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256f",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 11.395563,
-   "min_ms": 11.387955
+   "median_ms": 11.10187,
+   "min_ms": 11.083889
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256f",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 0.75127,
-   "min_ms": 0.745056
+   "median_ms": 0.736237,
+   "min_ms": 0.728716
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256f",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 0.746969,
-   "min_ms": 0.742327
+   "median_ms": 0.730994,
+   "min_ms": 0.724112
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256f",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 2.759676,
-   "min_ms": 2.755609
+   "median_ms": 2.704733,
+   "min_ms": 2.686606
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256f",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 2.744972,
-   "min_ms": 2.739434
+   "median_ms": 2.692044,
+   "min_ms": 2.670639
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256f",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.228508,
-   "min_ms": 0.226613
+   "median_ms": 0.228967,
+   "min_ms": 0.226717
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256f",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.225295,
-   "min_ms": 0.222268
+   "median_ms": 0.228344,
+   "min_ms": 0.227176
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256s",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 3.914773,
-   "min_ms": 3.913198
+   "median_ms": 3.791616,
+   "min_ms": 3.785077
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256s",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 3.890204,
-   "min_ms": 3.888163
+   "median_ms": 3.766645,
+   "min_ms": 3.759314
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256s",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 111.30772,
-   "min_ms": 111.103016
+   "median_ms": 109.430242,
+   "min_ms": 109.370283
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256s",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 106.591377,
-   "min_ms": 106.540248
+   "median_ms": 104.820626,
+   "min_ms": 104.742525
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256s",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 6.366674,
-   "min_ms": 6.357327
+   "median_ms": 6.282665,
+   "min_ms": 6.260384
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256s",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 6.321252,
-   "min_ms": 6.308998
+   "median_ms": 6.234228,
+   "min_ms": 6.218209
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256s",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 24.642711,
-   "min_ms": 24.598313
+   "median_ms": 24.321638,
+   "min_ms": 24.279122
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256s",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 24.486676,
-   "min_ms": 24.408806
+   "median_ms": 24.149997,
+   "min_ms": 24.029847
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256s",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.126725,
-   "min_ms": 0.124777
+   "median_ms": 0.126653,
+   "min_ms": 0.119957
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHA2-256s",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.125114,
-   "min_ms": 0.121307
+   "median_ms": 0.124983,
+   "min_ms": 0.122351
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128f",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 0.175026,
-   "min_ms": 0.174736
+   "median_ms": 0.175082,
+   "min_ms": 0.174854
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128f",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 0.175251,
-   "min_ms": 0.175029
+   "median_ms": 0.175201,
+   "min_ms": 0.174889
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128f",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 8.575627,
-   "min_ms": 8.564718
+   "median_ms": 8.59025,
+   "min_ms": 8.571463
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128f",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 8.404544,
-   "min_ms": 8.389936
+   "median_ms": 8.424484,
+   "min_ms": 8.400679
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128f",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 0.668593,
-   "min_ms": 0.662029
+   "median_ms": 0.676073,
+   "min_ms": 0.628767
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128f",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 0.668659,
-   "min_ms": 0.66211
+   "median_ms": 0.672832,
+   "min_ms": 0.665497
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128f",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 2.194017,
-   "min_ms": 2.135254
+   "median_ms": 2.181101,
+   "min_ms": 2.109777
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128f",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 2.207401,
-   "min_ms": 2.135814
+   "median_ms": 2.20431,
+   "min_ms": 2.143224
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128f",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.343452,
-   "min_ms": 0.339668
+   "median_ms": 0.345946,
+   "min_ms": 0.336607
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128f",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.342898,
-   "min_ms": 0.340413
+   "median_ms": 0.348201,
+   "min_ms": 0.336129
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128s",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 11.140219,
-   "min_ms": 11.129176
+   "median_ms": 11.165894,
+   "min_ms": 11.15247
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128s",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 11.160289,
-   "min_ms": 11.151265
+   "median_ms": 11.175099,
+   "min_ms": 11.159301
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128s",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 169.454876,
-   "min_ms": 169.299347
+   "median_ms": 169.779502,
+   "min_ms": 169.638901
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128s",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 158.596669,
-   "min_ms": 158.517347
+   "median_ms": 158.878805,
+   "min_ms": 158.698915
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128s",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 8.417025,
-   "min_ms": 8.077822
+   "median_ms": 8.348031,
+   "min_ms": 8.118749
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128s",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 8.346852,
-   "min_ms": 8.108488
+   "median_ms": 8.363437,
+   "min_ms": 8.120862
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128s",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 32.337966,
-   "min_ms": 31.814346
+   "median_ms": 32.434401,
+   "min_ms": 31.865
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128s",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 32.481033,
-   "min_ms": 31.852984
+   "median_ms": 32.815564,
+   "min_ms": 31.881359
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128s",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.128694,
-   "min_ms": 0.127395
+   "median_ms": 0.12781,
+   "min_ms": 0.124661
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-128s",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.123326,
-   "min_ms": 0.122544
+   "median_ms": 0.122706,
+   "min_ms": 0.121683
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192f",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 0.253926,
-   "min_ms": 0.253717
+   "median_ms": 0.253913,
+   "min_ms": 0.253685
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192f",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 0.253795,
-   "min_ms": 0.253567
+   "median_ms": 0.253805,
+   "min_ms": 0.253676
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192f",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 13.713926,
-   "min_ms": 13.644228
+   "median_ms": 13.67713,
+   "min_ms": 13.661199
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192f",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 13.396636,
-   "min_ms": 13.377117
+   "median_ms": 13.418767,
+   "min_ms": 13.389962
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192f",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 0.943363,
-   "min_ms": 0.932935
+   "median_ms": 0.95275,
+   "min_ms": 0.939302
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192f",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 0.923899,
-   "min_ms": 0.915705
+   "median_ms": 0.933448,
+   "min_ms": 0.923142
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192f",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 3.432386,
-   "min_ms": 3.358659
+   "median_ms": 3.396805,
+   "min_ms": 3.358787
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192f",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 3.382461,
-   "min_ms": 3.347903
+   "median_ms": 3.383174,
+   "min_ms": 3.347712
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192f",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.476177,
-   "min_ms": 0.469592
+   "median_ms": 0.48504,
+   "min_ms": 0.476726
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192f",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.481447,
-   "min_ms": 0.473285
+   "median_ms": 0.475352,
+   "min_ms": 0.470654
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192s",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 16.189866,
-   "min_ms": 16.183269
+   "median_ms": 16.220624,
+   "min_ms": 16.206286
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192s",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 16.190813,
-   "min_ms": 16.185841
+   "median_ms": 16.212404,
+   "min_ms": 16.205757
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192s",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 292.176037,
-   "min_ms": 291.943376
+   "median_ms": 292.522159,
+   "min_ms": 292.351974
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192s",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 275.649016,
-   "min_ms": 275.497276
+   "median_ms": 276.04376,
+   "min_ms": 275.774677
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192s",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 15.106909,
-   "min_ms": 14.991294
+   "median_ms": 15.185127,
+   "min_ms": 15.052899
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192s",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 15.193084,
-   "min_ms": 15.025536
+   "median_ms": 15.231965,
+   "min_ms": 15.097819
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192s",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 59.289134,
-   "min_ms": 58.907986
+   "median_ms": 59.316954,
+   "min_ms": 58.795903
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192s",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 59.454583,
-   "min_ms": 58.680266
+   "median_ms": 59.376141,
+   "min_ms": 58.203757
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192s",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.174523,
-   "min_ms": 0.173052
+   "median_ms": 0.170101,
+   "min_ms": 0.168038
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-192s",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.174968,
-   "min_ms": 0.171463
+   "median_ms": 0.177769,
+   "min_ms": 0.169983
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256f",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 0.668388,
-   "min_ms": 0.667091
+   "median_ms": 0.669152,
+   "min_ms": 0.667159
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256f",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 0.671549,
-   "min_ms": 0.670463
+   "median_ms": 0.673276,
+   "min_ms": 0.670323
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256f",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 27.417552,
-   "min_ms": 27.401122
+   "median_ms": 27.460098,
+   "min_ms": 27.412662
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256f",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 26.847197,
-   "min_ms": 26.828846
+   "median_ms": 26.886118,
+   "min_ms": 26.854202
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256f",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 1.749393,
-   "min_ms": 1.683873
+   "median_ms": 1.75821,
+   "min_ms": 1.688384
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256f",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 1.738624,
-   "min_ms": 1.699178
+   "median_ms": 1.755957,
+   "min_ms": 1.69719
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256f",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 6.473294,
-   "min_ms": 6.379851
+   "median_ms": 6.472605,
+   "min_ms": 6.385497
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256f",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 6.476883,
-   "min_ms": 6.412483
+   "median_ms": 6.489272,
+   "min_ms": 6.414611
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256f",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.503593,
-   "min_ms": 0.496539
+   "median_ms": 0.500923,
+   "min_ms": 0.484131
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256f",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.502418,
-   "min_ms": 0.497154
+   "median_ms": 0.491545,
+   "min_ms": 0.479032
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256s",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 10.676034,
-   "min_ms": 10.670282
+   "median_ms": 10.688541,
+   "min_ms": 10.671128
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256s",
    "scenario": "keygen",
    "runs": 33,
-   "median_ms": 10.726643,
-   "min_ms": 10.719979
+   "median_ms": 10.745388,
+   "min_ms": 10.727555
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256s",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 255.407288,
-   "min_ms": 255.226325
+   "median_ms": 255.680522,
+   "min_ms": 255.409065
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256s",
    "scenario": "sign",
    "runs": 33,
-   "median_ms": 245.229424,
-   "min_ms": 245.080799
+   "median_ms": 245.650508,
+   "min_ms": 245.330675
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256s",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 14.445996,
-   "min_ms": 14.287855
+   "median_ms": 14.474949,
+   "min_ms": 14.274
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256s",
    "scenario": "signer_16",
    "runs": 33,
-   "median_ms": 14.316121,
-   "min_ms": 14.192634
+   "median_ms": 14.390507,
+   "min_ms": 14.24503
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256s",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 55.909856,
-   "min_ms": 55.214665
+   "median_ms": 55.883974,
+   "min_ms": 55.24311
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256s",
    "scenario": "signer_4",
    "runs": 33,
-   "median_ms": 55.639715,
-   "min_ms": 55.272358
+   "median_ms": 55.73844,
+   "min_ms": 55.254243
   },
   {
    "language": "C",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256s",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.254376,
-   "min_ms": 0.244019
+   "median_ms": 0.249114,
+   "min_ms": 0.246343
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-xeon-8488c",
    "cpu": "Intel(R) Xeon(R) Platinum 8488C",
    "cores": 192,
-   "library_commit": "bc7651d45983",
+   "library_commit": "e2c0e4584e85",
    "parameter_set": "SLH-DSA-SHAKE-256s",
    "scenario": "verify",
    "runs": 330,
-   "median_ms": 0.247797,
-   "min_ms": 0.241084
+   "median_ms": 0.250362,
+   "min_ms": 0.244859
   }
  ]
 }

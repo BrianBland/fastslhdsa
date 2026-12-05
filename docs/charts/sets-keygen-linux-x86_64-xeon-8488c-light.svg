@@ -13,30 +13,30 @@
 <line x1="86.99" y1="70" x2="856" y2="70" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
 <text x="76.99" y="74" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">100</text>
 <text x="36" y="220" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Key generation time (ms, log scale)</text>
-<rect x="172.49" y="175.69" width="48" height="194.31" fill="#4471ed"/>
-<text x="196.49" y="169.69" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">3.90</text>
-<rect x="222.49" y="306.28" width="48" height="63.72" fill="#4471ed"/>
-<text x="246.49" y="300.28" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">0.0707</text>
-<rect x="272.49" y="162.4" width="48" height="207.6" fill="#4471ed"/>
-<text x="296.49" y="156.4" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">5.86</text>
-<rect x="322.49" y="294.5" width="48" height="75.5" fill="#4471ed"/>
-<text x="346.49" y="288.5" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">0.102</text>
-<rect x="372.49" y="175.75" width="48" height="194.25" fill="#4471ed"/>
-<text x="396.49" y="169.75" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">3.89</text>
-<rect x="422.49" y="263.39" width="48" height="106.61" fill="#4471ed"/>
-<text x="446.49" y="257.39" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">0.264</text>
-<rect x="472.49" y="141.42" width="48" height="228.58" fill="#4471ed"/>
-<text x="496.49" y="135.42" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">11.2</text>
+<rect x="172.49" y="177.02" width="48" height="192.98" fill="#4471ed"/>
+<text x="196.49" y="171.02" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">3.74</text>
+<rect x="222.49" y="307.39" width="48" height="62.61" fill="#4471ed"/>
+<text x="246.49" y="301.39" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">0.0684</text>
+<rect x="272.49" y="163.43" width="48" height="206.57" fill="#4471ed"/>
+<text x="296.49" y="157.43" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">5.68</text>
+<rect x="322.49" y="295.23" width="48" height="74.77" fill="#4471ed"/>
+<text x="346.49" y="289.23" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">0.0993</text>
+<rect x="372.49" y="176.8" width="48" height="193.2" fill="#4471ed"/>
+<text x="396.49" y="170.8" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">3.77</text>
+<rect x="422.49" y="264.47" width="48" height="105.53" fill="#4471ed"/>
+<text x="446.49" y="258.47" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">0.255</text>
+<rect x="472.49" y="141.38" width="48" height="228.62" fill="#4471ed"/>
+<text x="496.49" y="135.38" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">11.2</text>
 <rect x="522.49" y="276.73" width="48" height="93.27" fill="#4471ed"/>
 <text x="546.49" y="270.73" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">0.175</text>
-<rect x="572.49" y="129.3" width="48" height="240.7" fill="#4471ed"/>
-<text x="596.49" y="123.3" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">16.2</text>
+<rect x="572.49" y="129.26" width="48" height="240.74" fill="#4471ed"/>
+<text x="596.49" y="123.26" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">16.2</text>
 <rect x="622.49" y="264.66" width="48" height="105.34" fill="#4471ed"/>
 <text x="646.49" y="258.66" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">0.254</text>
-<rect x="672.49" y="142.72" width="48" height="227.28" fill="#4471ed"/>
-<text x="696.49" y="136.72" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">10.7</text>
-<rect x="722.49" y="232.97" width="48" height="137.03" fill="#4471ed"/>
-<text x="746.49" y="226.97" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">0.672</text>
+<rect x="672.49" y="142.66" width="48" height="227.34" fill="#4471ed"/>
+<text x="696.49" y="136.66" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">10.7</text>
+<rect x="722.49" y="232.89" width="48" height="137.11" fill="#4471ed"/>
+<text x="746.49" y="226.89" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">0.673</text>
 <text x="200.49" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 200.49 384)">SHA2-128s</text>
 <text x="250.49" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 250.49 384)">SHA2-128f</text>
 <text x="300.49" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 300.49 384)">SHA2-192s</text>

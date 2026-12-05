@@ -2,54 +2,52 @@
 <title>Verification time by parameter set on Linux, Intel Xeon Platinum 8488C</title>
 <rect x="0.5" y="0.5" width="879" height="493" rx="16" fill="#fff" stroke="#00000014"/>
 <text x="24" y="40" fill="#000" font-size="16" font-weight="500">Verification time by parameter set on Linux, Intel Xeon Platinum 8488C</text>
-<line x1="94.13" y1="370" x2="856" y2="370" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="84.13" y="374" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">20</text>
-<line x1="94.13" y1="299.73" x2="856" y2="299.73" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="84.13" y="303.73" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">50</text>
-<line x1="94.13" y1="246.58" x2="856" y2="246.58" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="84.13" y="250.58" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">100</text>
-<line x1="94.13" y1="193.42" x2="856" y2="193.42" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="84.13" y="197.42" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">200</text>
-<line x1="94.13" y1="123.16" x2="856" y2="123.16" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="84.13" y="127.16" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">500</text>
-<line x1="94.13" y1="70" x2="856" y2="70" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="84.13" y="74" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">1,000</text>
+<line x1="83.42" y1="370" x2="856" y2="370" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="374" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">20</text>
+<line x1="83.42" y1="284.6" x2="856" y2="284.6" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="288.6" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">50</text>
+<line x1="83.42" y1="220" x2="856" y2="220" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="224" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">100</text>
+<line x1="83.42" y1="155.4" x2="856" y2="155.4" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="159.4" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">200</text>
+<line x1="83.42" y1="70" x2="856" y2="70" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="74" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">500</text>
 <text x="36" y="220" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Verification time (µs, log scale)</text>
-<rect x="176.06" y="314.34" width="48" height="55.66" fill="#4471ed"/>
-<text x="200.06" y="308.34" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">41.3</text>
-<rect x="226.06" y="233.72" width="48" height="136.28" fill="#4471ed"/>
-<text x="250.06" y="227.72" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">118</text>
-<rect x="276.06" y="255.63" width="48" height="114.37" fill="#4471ed"/>
-<text x="300.06" y="249.63" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">88.9</text>
-<rect x="326.06" y="190.05" width="48" height="179.95" fill="#4471ed"/>
-<text x="350.06" y="184.05" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">209</text>
-<rect x="376.06" y="229.4" width="48" height="140.6" fill="#4471ed"/>
-<text x="400.06" y="223.4" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">125</text>
-<rect x="426.06" y="184.29" width="48" height="185.71" fill="#4471ed"/>
-<text x="450.06" y="178.29" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">225</text>
-<rect x="476.06" y="230.5" width="48" height="139.5" fill="#4471ed"/>
-<text x="500.06" y="224.5" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">123</text>
-<rect x="526.06" y="152.08" width="48" height="217.92" fill="#4471ed"/>
-<text x="550.06" y="146.08" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">343</text>
-<rect x="576.06" y="203.68" width="48" height="166.32" fill="#4471ed"/>
-<text x="600.06" y="197.68" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">175</text>
-<rect x="626.06" y="126.05" width="48" height="243.95" fill="#4471ed"/>
-<text x="650.06" y="120.05" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">481</text>
-<rect x="676.06" y="176.99" width="48" height="193.01" fill="#4471ed"/>
-<text x="700.06" y="170.99" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">248</text>
-<rect x="726.06" y="122.79" width="48" height="247.21" fill="#4471ed"/>
-<text x="750.06" y="116.79" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">502</text>
-<text x="204.06" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 204.06 384)">SHA2-128s</text>
-<text x="254.06" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 254.06 384)">SHA2-128f</text>
-<text x="304.06" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 304.06 384)">SHA2-192s</text>
-<text x="354.06" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 354.06 384)">SHA2-192f</text>
-<text x="404.06" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 404.06 384)">SHA2-256s</text>
-<text x="454.06" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 454.06 384)">SHA2-256f</text>
-<text x="504.06" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 504.06 384)">SHAKE-128s</text>
-<text x="554.06" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 554.06 384)">SHAKE-128f</text>
-<text x="604.06" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 604.06 384)">SHAKE-192s</text>
-<text x="654.06" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 654.06 384)">SHAKE-192f</text>
-<text x="704.06" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 704.06 384)">SHAKE-256s</text>
-<text x="754.06" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 754.06 384)">SHAKE-256f</text>
-<text x="475.06" y="469.49" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle">Parameter set</text>
+<rect x="170.71" y="306.53" width="48" height="63.47" fill="#4471ed"/>
+<text x="194.71" y="300.53" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">39.5</text>
+<rect x="220.71" y="207.23" width="48" height="162.77" fill="#4471ed"/>
+<text x="244.71" y="201.23" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">115</text>
+<rect x="270.71" y="230.7" width="48" height="139.3" fill="#4471ed"/>
+<text x="294.71" y="224.7" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">89.1</text>
+<rect x="320.71" y="151.15" width="48" height="218.85" fill="#4471ed"/>
+<text x="344.71" y="145.15" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">209</text>
+<rect x="370.71" y="199.22" width="48" height="170.78" fill="#4471ed"/>
+<text x="394.71" y="193.22" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">125</text>
+<rect x="420.71" y="143.05" width="48" height="226.95" fill="#4471ed"/>
+<text x="444.71" y="137.05" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">228</text>
+<rect x="470.71" y="200.93" width="48" height="169.07" fill="#4471ed"/>
+<text x="494.71" y="194.93" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">123</text>
+<rect x="520.71" y="103.72" width="48" height="266.28" fill="#4471ed"/>
+<text x="544.71" y="97.72" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">348</text>
+<rect x="570.71" y="166.38" width="48" height="203.62" fill="#4471ed"/>
+<text x="594.71" y="160.38" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">178</text>
+<rect x="620.71" y="74.71" width="48" height="295.29" fill="#4471ed"/>
+<text x="644.71" y="68.71" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">475</text>
+<rect x="670.71" y="134.47" width="48" height="235.53" fill="#4471ed"/>
+<text x="694.71" y="128.47" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">250</text>
+<rect x="720.71" y="71.59" width="48" height="298.41" fill="#4471ed"/>
+<text x="744.71" y="65.59" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">492</text>
+<text x="198.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 198.71 384)">SHA2-128s</text>
+<text x="248.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 248.71 384)">SHA2-128f</text>
+<text x="298.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 298.71 384)">SHA2-192s</text>
+<text x="348.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 348.71 384)">SHA2-192f</text>
+<text x="398.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 398.71 384)">SHA2-256s</text>
+<text x="448.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 448.71 384)">SHA2-256f</text>
+<text x="498.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 498.71 384)">SHAKE-128s</text>
+<text x="548.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 548.71 384)">SHAKE-128f</text>
+<text x="598.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 598.71 384)">SHAKE-192s</text>
+<text x="648.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 648.71 384)">SHAKE-192f</text>
+<text x="698.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 698.71 384)">SHAKE-256s</text>
+<text x="748.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 748.71 384)">SHAKE-256f</text>
+<text x="469.71" y="469.49" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle">Parameter set</text>
 </svg>
