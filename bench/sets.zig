@@ -1,9 +1,9 @@
 //! zig build bench-sets -Doptimize=ReleaseFast [-Dunsafe_unhardened_bench=true] [-- --set NAME
-//! --runs N --phases --threads T --cached --verify-only]: keygen, sign and verify of every
+//! --runs N --phases --threads T --cached --verify-only --verify-phases]: keygen, sign and verify of every
 //! SLH-DSA-SHA2 parameter set on one thread; with --threads T also scheduled signing on a pool
 //! of T threads ("sched"), and with --cached on the 2-layer key cache ("cached", after its
 //! build); with -Dunsafe_unhardened_bench=true each signing row also runs without its
-//! self-checks ("-unh"); --verify-only times verification alone. Each operation reports the
+//! self-checks ("-unh"); --verify-only times verification alone, --verify-phases its phases. Each operation reports the
 //! median and fastest wall time and TSC cycles, and the median user-mode cycles and
 //! instructions of the calling thread from the kernel's performance counters when the system
 //! grants them.
@@ -128,6 +128,7 @@ fn report(writer: *Io.Writer, set_name: []const u8, operation: []const u8, sampl
 }
 
 fn benchSet(comptime Scheme: type, io: Io, writer: *Io.Writer, counters: *const Counters, arguments: *const Arguments, pool: ?*BenchPool) !void {
+    if (arguments.verify_phases) try benchVerifyPhases(Scheme, io, writer, counters, arguments.runs);
     if (arguments.verify_only) return benchVerify(Scheme, io, writer, counters, arguments.runs);
     const runs = arguments.runs;
     const phases = arguments.phases;
@@ -199,10 +200,110 @@ fn benchVerify(comptime Scheme: type, io: Io, writer: *Io.Writer, counters: *con
     try writer.flush();
 }
 
-const Arguments = struct { set: ?[]const u8, runs: u32, phases: bool, threads: u32, cached: bool, verify_only: bool };
+/// Verification by phase, in median user-mode cycles over runs * verify_runs_factor repetitions
+/// on the signature of benchVerify's key: H_msg, FORS public key recovery, then over all d
+/// layers the WOTS+ chains (wots_pkFromSig without T_len), T_len, and the authentication-path
+/// climbs; the phases sum to about one verification.
+fn benchVerifyPhases(comptime Scheme: type, io: Io, writer: *Io.Writer, counters: *const Counters, runs: u32) !void {
+    const p = Scheme.params;
+    const n = p.n;
+    const X = Scheme.Hypertree.Xmss;
+    const W = X.Wots;
+    var seeds: [3]Scheme.Seed = undefined;
+    for (std.mem.asBytes(&seeds), 0..) |*byte, index| byte.* = @truncate(index *% 151 +% 3);
+    const key_pair = Scheme.keyGenInternal(&seeds[0], &seeds[1], &seeds[2]);
+    const message: [message_bytes]u8 = @splat(0x42);
+    var signature: Scheme.Signature = undefined;
+    try Scheme.sign(&key_pair.secret_key, &message, "", null, &signature);
+    const layout: *const Scheme.SignatureLayout = @ptrCast(&signature);
+    const pk_seed = key_pair.public_key[0..n];
+    const pk_root = key_pair.public_key[n .. 2 * n];
+    const context = Scheme.Hash.init(pk_seed);
+    const parts = fastslhdsa.slhdsa.hash.Message.init(&.{ &[_]u8{ 0, 0 }, &message });
+    var digest: [p.m]u8 = undefined;
+    Scheme.Hash.hashMessage(&layout.randomizer, pk_seed, pk_root, &parts, &digest);
+    const indices = Scheme.splitDigest(&digest);
+    var fors_address: slhdsa.address.Address = .{};
+    fors_address.setTreeAddress(indices.tree_index);
+    fors_address.setTypeAndClear(.fors_tree);
+    fors_address.setKeyPairAddress(indices.leaf_index);
+    var fors_key: [n]u8 = undefined;
+    Scheme.Fors.publicKeyFromSignature(&context, &layout.fors, &indices.md, &fors_address, &fors_key);
+    // Each layer's message, address and leaf from one honest walk up the hypertree.
+    var messages: [p.d][n]u8 = undefined;
+    var addresses: [p.d]slhdsa.address.Address = undefined;
+    var leaves: [p.d]u32 = undefined;
+    var ends: [p.d]W.Signature = undefined;
+    var wots_keys: [p.d][n]u8 = undefined;
+    var node = fors_key;
+    var layer_tree = indices.tree_index;
+    var layer_leaf = indices.leaf_index;
+    for (0..p.d) |layer| {
+        messages[layer] = node;
+        leaves[layer] = layer_leaf;
+        var address: slhdsa.address.Address = .{};
+        address.setLayerAddress(@intCast(layer));
+        address.setTreeAddress(layer_tree);
+        addresses[layer] = address;
+        X.publicKeyFromSignature(&context, layer_leaf, &layout.hypertree[layer], &node, &address, &node);
+        layer_leaf = @intCast(layer_tree & (X.leaf_count - 1));
+        layer_tree >>= @intCast(p.hp);
+    }
+    if (!std.mem.eql(u8, &node, pk_root)) return error.VerifyFailed;
+    const repetitions = @min(runs_max, runs * verify_runs_factor);
+    const phase_names = [_][]const u8{ "v-h_msg", "v-fors", "v-chains", "v-t_len", "v-climb" };
+    const Phase = struct {
+        const h_msg = 0;
+        const fors = 1;
+        const chains = 2;
+        const t_len = 3;
+        const climb = 4;
+    };
+    var samples: [phase_names.len][runs_max]Sample = undefined;
+    for (0..repetitions) |run| {
+        var timer = Timer.begin(io, counters);
+        Scheme.Hash.hashMessage(&layout.randomizer, pk_seed, pk_root, &parts, &digest);
+        samples[Phase.h_msg][run] = timer.end();
+        timer = Timer.begin(io, counters);
+        Scheme.Fors.publicKeyFromSignature(&context, &layout.fors, &indices.md, &fors_address, &fors_key);
+        samples[Phase.fors][run] = timer.end();
+        timer = Timer.begin(io, counters);
+        for (0..p.d) |layer| {
+            var address = addresses[layer];
+            address.setTypeAndClear(.wots_hash);
+            address.setKeyPairAddress(leaves[layer]);
+            var lengths: [W.len]u32 = undefined;
+            W.chainLengths(&messages[layer], &lengths);
+            ends[layer] = layout.hypertree[layer].wots;
+            slhdsa.kernels.WotsOf(p).ends(&context, &lengths, &address, &ends[layer]);
+        }
+        samples[Phase.chains][run] = timer.end();
+        timer = Timer.begin(io, counters);
+        for (0..p.d) |layer| {
+            var address = addresses[layer];
+            address.setTypeAndClear(.wots_pk);
+            address.setKeyPairAddress(leaves[layer]);
+            context.t(&address, std.mem.asBytes(&ends[layer]), &wots_keys[layer]);
+        }
+        samples[Phase.t_len][run] = timer.end();
+        timer = Timer.begin(io, counters);
+        for (0..p.d) |layer| {
+            var address = addresses[layer];
+            address.setTypeAndClear(.tree);
+            var root: [n]u8 = undefined;
+            X.Tree.rootFromAuth(&context, &wots_keys[layer], 0, leaves[layer], &layout.hypertree[layer].auth, &address, &root);
+            std.mem.doNotOptimizeAway(&root);
+        }
+        samples[Phase.climb][run] = timer.end();
+    }
+    for (phase_names, 0..) |phase_name, phase| try report(writer, p.name, phase_name, samples[phase][0..repetitions]);
+    try writer.flush();
+}
+
+const Arguments = struct { set: ?[]const u8, runs: u32, phases: bool, threads: u32, cached: bool, verify_only: bool, verify_phases: bool };
 
 fn parseArguments(args: std.process.Args) !Arguments {
-    var arguments: Arguments = .{ .set = null, .runs = runs_default, .phases = false, .threads = 0, .cached = false, .verify_only = false };
+    var arguments: Arguments = .{ .set = null, .runs = runs_default, .phases = false, .threads = 0, .cached = false, .verify_only = false, .verify_phases = false };
     var iterator = args.iterate();
     _ = iterator.skip();
     while (iterator.next()) |argument| {
@@ -218,6 +319,8 @@ fn parseArguments(args: std.process.Args) !Arguments {
             arguments.cached = true;
         } else if (std.mem.eql(u8, argument, "--verify-only")) {
             arguments.verify_only = true;
+        } else if (std.mem.eql(u8, argument, "--verify-phases")) {
+            arguments.verify_phases = true;
         } else return error.UnknownArgument;
     }
     if (arguments.runs == 0 or arguments.runs > runs_max) return error.RunsOutOfRange;
