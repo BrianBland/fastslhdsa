@@ -14,6 +14,10 @@ your Package.swift:
 // in your target: .product(name: "FastSLHDSA", package: "fastslhdsa")
 ```
 
+On macOS the package needs macOS 10.15 or newer: set
+`platforms: [.macOS(.v10_15)]` (or newer) in your Package.swift, since SwiftPM
+defaults to 10.13 and refuses the dependency otherwise.
+
 A git dependency carries no binaries, so build the native library once from
 the checkout SwiftPM made (needs [Zig](https://ziglang.org/download/) 0.17.1 on
 PATH or in `$ZIG`; nothing is downloaded) and point pkg-config at it:

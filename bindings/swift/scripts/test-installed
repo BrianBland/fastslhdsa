@@ -56,6 +56,8 @@ import PackageDescription
 
 let package = Package(
     name: "KATCheck",
+    // FastSLHDSA needs macOS 10.15; a package that sets no platforms defaults to 10.13.
+    platforms: [.macOS(.v10_15)],
     dependencies: [
         .package(url: "$repo", revision: "$revision"),
     ],
