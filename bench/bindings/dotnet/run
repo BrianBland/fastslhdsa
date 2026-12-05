@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# C# binding benchmark: builds bench/bindings/dotnet (Release) against
+# bindings/dotnet/src/FastSlhDsa (native library from this checkout with Zig)
+# and prints JSON Lines on stdout.
+# Run from the repository root. Needs the .NET 8+ SDK (dotnet on PATH) and Zig 0.17.1 (zig on PATH, or ZIG).
+set -euo pipefail
+
+here="bench/bindings/dotnet"
+[[ -f "$here/Harness.csproj" ]] || { echo "bench/bindings/dotnet/run: run from the repository root" >&2; exit 1; }
+command -v dotnet >/dev/null || { echo "bench/bindings/dotnet/run: dotnet not found on PATH (install the .NET 8 SDK)" >&2; exit 1; }
+
+export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+output="$here/.build/out"
+dotnet build "$here/Harness.csproj" -c Release -nologo -v quiet -o "$output" >&2
+exec dotnet "$output/FastSlhDsa.BenchHarness.dll"

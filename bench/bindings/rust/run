@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Rust binding benchmark: builds bench/bindings/rust (release) against the
+# fastslhdsa crate in this checkout and prints JSON Lines on stdout.
+# Run from the repository root. Needs cargo and Zig 0.17.1 (zig on PATH, or ZIG).
+set -euo pipefail
+
+here="bench/bindings/rust"
+[[ -f "$here/Cargo.toml" ]] || { echo "bench/bindings/rust/run: run from the repository root" >&2; exit 1; }
+command -v cargo >/dev/null || { echo "bench/bindings/rust/run: cargo not found on PATH" >&2; exit 1; }
+if [[ -n "${ZIG:-}" ]]; then
+  export FASTSLHDSA_ZIG="$ZIG"
+fi
+
+export CARGO_TARGET_DIR="$here/.build/target"
+cargo build --release --quiet --manifest-path "$here/Cargo.toml" >&2
+
+binary="$CARGO_TARGET_DIR/release/fastslhdsa-bench-harness"
+if [[ ! -x "$binary" && -x "$binary.exe" ]]; then
+  binary="$binary.exe"
+fi
+exec "$binary"

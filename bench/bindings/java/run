@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Java binding benchmark: builds the binding's jar with its Gradle build
+# (bindings/java, native library from this checkout with Zig), compiles
+# Harness.java against it and prints JSON Lines on stdout.
+# Run from the repository root. Needs a JDK 11+ and Zig 0.17.1 (zig on PATH, or ZIG).
+set -euo pipefail
+
+here="bench/bindings/java"
+[[ -f "$here/Harness.java" ]] || { echo "bench/bindings/java/run: run from the repository root" >&2; exit 1; }
+for tool in java javac; do
+  command -v "$tool" >/dev/null || { echo "bench/bindings/java/run: $tool not found on PATH (install a JDK 11+)" >&2; exit 1; }
+done
+
+(cd bindings/java && ./gradlew --quiet --console=plain jar) >&2
+
+shopt -s nullglob
+jars=()
+for jar in bindings/java/build/libs/fastslhdsa-*.jar; do
+  case "$jar" in *-sources.jar | *-javadoc.jar) ;; *) jars+=("$jar") ;; esac
+done
+if [[ ${#jars[@]} -ne 1 ]]; then
+  echo "bench/bindings/java/run: expected one binding jar in bindings/java/build/libs, found ${#jars[@]}" >&2
+  exit 1
+fi
+
+separator=":"
+case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) separator=";" ;; esac
+
+classes="$here/.build/classes"
+mkdir -p "$classes"
+javac -encoding UTF-8 --release 11 -cp "${jars[0]}" -d "$classes" "$here/Harness.java" >&2
+exec java -cp "${jars[0]}${separator}$classes" Harness

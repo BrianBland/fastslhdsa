@@ -1,0 +1,15 @@
+[package]
+name = "fastslhdsa-bench-harness"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Benchmark harness for the Rust binding (bench/run JSON Lines contract)"
+
+# A standalone crate, outside the binding's workspace.
+[workspace]
+
+[dependencies]
+fastslhdsa = { path = "../../../bindings/rust/fastslhdsa" }
+
+[profile.release]
+debug = false
