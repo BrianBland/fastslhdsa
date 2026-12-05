@@ -2,6 +2,7 @@
   "name": "fastslhdsa",
   "version": "0.1.0",
   "description": "Fast SLH-DSA (FIPS 205) post-quantum signatures: a Node-API addon for Node.js and WebAssembly for browsers, Deno and Bun",
+  "license": "MIT OR Apache-2.0",
   "keywords": [
     "slh-dsa",
     "sphincs+",
@@ -73,7 +74,9 @@
     "scripts/common.mjs",
     "scripts/build.mjs",
     "examples/",
-    "README.md"
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
   ],
   "engines": {
     "node": ">=18"

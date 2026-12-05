@@ -7,3 +7,5 @@
 /lib/wasm.d.mts
 /lib/fastslhdsa.wasm
 *.tgz
+/LICENSE-MIT
+/LICENSE-APACHE

@@ -1,8 +1,9 @@
 // Derives the generated files of the package from their one source:
 //   lib/core.mjs          -> lib/core.cjs
 //   lib/fastslhdsa.d.ts   -> lib/index.d.mts, lib/index.d.cts, lib/wasm.d.mts
+//   ../../LICENSE-MIT, ../../LICENSE-APACHE -> copies in the package (MIT OR Apache-2.0)
 // No compiler, no dependencies. Run by npm run build (and prepack).
-import { readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -21,4 +22,12 @@ writeFileSync(lib('core.cjs'), generated + "core.mjs. Do not edit.\n'use strict'
 const types = readFileSync(lib('fastslhdsa.d.ts'), 'utf8');
 for (const name of ['index.d.mts', 'index.d.cts', 'wasm.d.mts']) {
   writeFileSync(lib(name), generated + 'fastslhdsa.d.ts. Do not edit.\n' + types);
+}
+
+// The repository's license files ship in the package. Outside the source
+// tree (an unpacked tarball) the copies are already there.
+for (const name of ['LICENSE-MIT', 'LICENSE-APACHE']) {
+  const source = path.join(root, '..', '..', name);
+  if (existsSync(source)) copyFileSync(source, path.join(root, name));
+  if (!existsSync(path.join(root, name))) throw new Error('missing ' + name);
 }
