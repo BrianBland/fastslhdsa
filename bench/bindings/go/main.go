@@ -10,7 +10,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	fastslhdsa "github.com/gakonst/fastslhdsa/bindings/go"
 )
@@ -25,6 +24,8 @@ const (
 	messageBytes     = 32
 	cacheLayers      = 2
 	threadsMax       = 16
+	// millisecondsPerSecond converts performance counter ticks on Windows.
+	millisecondsPerSecond = 1000
 )
 
 const signerPrefix = "signer_"
@@ -114,9 +115,12 @@ func measure(runs int, operation func() fastslhdsa.Signature) ([]float64, fastsl
 	times := make([]float64, runs)
 	var result fastslhdsa.Signature
 	for run := range times {
-		started := time.Now()
+		started := clockTicks()
 		result = operation()
-		times[run] = float64(time.Since(started).Nanoseconds()) / float64(time.Millisecond)
+		times[run] = ticksToMilliseconds(clockTicks() - started)
+		if times[run] <= 0 {
+			fail("run %d took %g ms: the clock did not advance", run, times[run])
+		}
 	}
 	sort.Float64s(times)
 	return times, result
