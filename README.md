@@ -147,7 +147,7 @@ Same machine and method, 330 verifications per set.
   <img alt="Signing time by language on Linux, AMD EPYC 9255" src="docs/charts/sign-linux-x86_64-epyc-9255-light.svg" width="880">
 </picture>
 
-AMD EPYC 9255 (Zen 5, 4 virtual CPUs of a machine shared with other work,
+AMD EPYC 9255 (Zen 5, 5 logical CPUs of a machine shared with other work,
 Linux): the fastest of 5 interleaved rounds of 9 runs, since medians there move
 with the load.
 
