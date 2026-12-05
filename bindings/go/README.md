@@ -146,11 +146,9 @@ Go runtime's own threads (its scheduler wakes up around each long cgo call):
 leave one CPU spare, or use fewer threads (`WithThreads`), and the overhead
 disappears.
 
-On AMD Zen 5 the library's own speed depends on where its code lands in the
-executable (the same C benchmark varies from 35 to 98 ms per signature with
-nothing but a padding object placed before the library), so a Go binary can
-sign faster or slower than a C program linking the same library; that is a
-property of the library's code layout, not of the binding.
+On the AMD EPYC 9255 (Zen 5) one-shot signing measures 34.92 ms through the
+C API and 34.51 ms through the binding (minimum of 7 interleaved runs, load
+average 2.3).
 
 ## License
 
