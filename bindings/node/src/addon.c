@@ -68,25 +68,22 @@ static int get_args(napi_env env, napi_callback_info info, size_t expected, napi
     return 1;
 }
 
+/* One N-API call per argument: napi_get_value_int32 itself rejects a
+ * non-number (napi_number_expected) without throwing. */
 static int get_i32(napi_env env, napi_value value, int32_t *out) {
-    napi_valuetype type;
-    if (napi_typeof(env, value, &type) != napi_ok || type != napi_number) {
+    if (napi_get_value_int32(env, value, out) != napi_ok) {
         throw_type(env, "fastslhdsa native: expected an integer");
         return 0;
     }
-    return napi_get_value_int32(env, value, out) == napi_ok;
+    return 1;
 }
 
+/* napi_get_typedarray_info itself rejects a value that is no typed array
+ * (napi_invalid_arg) without throwing, so one call checks and reads it. */
 static int get_bytes(napi_env env, napi_value value, uint8_t **data, size_t *len) {
-    bool is_typed = false;
-    if (napi_is_typedarray(env, value, &is_typed) != napi_ok || !is_typed) {
-        throw_type(env, "fastslhdsa native: expected a Uint8Array");
-        return 0;
-    }
     napi_typedarray_type type;
     void *raw = NULL;
-    if (napi_get_typedarray_info(env, value, &type, len, &raw, NULL, NULL) != napi_ok) return 0;
-    if (type != napi_uint8_array) {
+    if (napi_get_typedarray_info(env, value, &type, len, &raw, NULL, NULL) != napi_ok || type != napi_uint8_array) {
         throw_type(env, "fastslhdsa native: expected a Uint8Array");
         return 0;
     }

@@ -507,25 +507,28 @@ function createApi(backend, backendName) {
 
   // ---------------------------------------------------------- verification
 
-  function verifyArgs(publicKey, message, signature, preHash, options) {
+  // Verification is tens of microseconds, so its argument checks avoid
+  // allocating: no argument arrays, one backend call.
+  function verifyWith(asyncCall, publicKey, message, signature, preHash, options) {
     requirePublicKey(publicKey);
     requireBytes(message, 'message');
     const signatureBytes = signatureBytesOf(signature);
     const context = contextOf(options);
     const prehash = preHash === undefined ? PREHASH_PURE : requirePreHash(preHash);
-    return [ParameterSet.idOf(publicKey.parameterSet), prehash, PublicKey.bytesOf(publicKey), message, context, signatureBytes];
+    const call = asyncCall ? backend.verifyAsync : backend.verify;
+    return call(ParameterSet.idOf(publicKey.parameterSet), prehash, PublicKey.bytesOf(publicKey), message, context, signatureBytes);
   }
 
   /** true for a valid signature, false for an invalid one (any length);
    * throws only for a bad argument such as a context over 255 bytes. */
   const verify = (publicKey, message, signature, options) =>
-    verdict(backend.verify(...verifyArgs(publicKey, message, signature, undefined, options)));
+    verdict(verifyWith(false, publicKey, message, signature, undefined, options));
   const verifyPrehash = (publicKey, message, signature, preHash, options) =>
-    verdict(backend.verify(...verifyArgs(publicKey, message, signature, mustPreHash(preHash), options)));
+    verdict(verifyWith(false, publicKey, message, signature, mustPreHash(preHash), options));
   const verifyAsync = async (publicKey, message, signature, options) =>
-    verdict(await backend.verifyAsync(...verifyArgs(publicKey, message, signature, undefined, options)));
+    verdict(await verifyWith(true, publicKey, message, signature, undefined, options));
   const verifyPrehashAsync = async (publicKey, message, signature, preHash, options) =>
-    verdict(await backend.verifyAsync(...verifyArgs(publicKey, message, signature, mustPreHash(preHash), options)));
+    verdict(await verifyWith(true, publicKey, message, signature, mustPreHash(preHash), options));
 
   // ---------------------------------------------------------- signer
 
