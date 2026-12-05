@@ -332,8 +332,24 @@ pub fn Lanes(comptime lane_count: usize) type {
 
         /// Without ternary logic, reuses b ^ c, which is the previous round's a ^ b.
         inline fn majority(a: Word, b: Word, c: Word, a_xor_b: Word, b_xor_c: Word) Word {
+            if (ternary_logic_comptime and latency_bound) return majorityTernary(a, b, c);
             if (ternary_logic_comptime) return (a & b) | (c & (a | b));
             return b ^ (a_xor_b & b_xor_c);
+        }
+
+        /// The truth table of majority as one ternary-logic instruction: the compiler splits
+        /// (a & b) | (c & (a | b)) into two, which lengthens the round on one register per word.
+        const majority_truth_table = 0xe8;
+
+        inline fn majorityTernary(a: Word, b: Word, c: Word) Word {
+            comptime assert(latency_bound);
+            comptime assert(ternary_logic_comptime);
+            return asm (std.fmt.comptimePrint("vpternlogd ${d}, %[c], %[b], %[a]", .{majority_truth_table})
+                : [out] "=v" (-> Word),
+                : [a] "0" (a),
+                  [b] "v" (b),
+                  [c] "v" (c),
+            );
         }
     };
 }
