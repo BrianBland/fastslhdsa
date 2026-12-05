@@ -454,7 +454,9 @@ fn ffiEntryModule(b: *std.Build, requested: std.Build.ResolvedTarget, config: Ff
         .imports = &.{.{ .name = "fastslhdsa", .module = ffiLibraryModule(b, target, config.optimize) }},
     });
     entry.addOptions("ffi_options", ffi_options);
-    if (os == .windows) entry.linkSystemLibrary("bcrypt", .{});
+    // bcrypt ships with every Windows SDK and MinGW; never ask pkg-config, which on the
+    // GitHub Windows images is a Strawberry Perl shim that fails instead of reporting absence.
+    if (os == .windows) entry.linkSystemLibrary("bcrypt", .{ .use_pkg_config = .no });
     for (names[0..count], cpus[0..count]) |name, cpu| {
         const variant_target = b.resolveTargetQuery(.{
             .cpu_arch = arch,

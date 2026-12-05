@@ -66,7 +66,7 @@
       <Output TaskParameter="ExitCode" PropertyName="_FastSlhDsaZigExit" />
     </Exec>
     <Error Condition="'$(_FastSlhDsaZigExit)' != '0'" Text="Building FastSlhDsa from source needs Zig 0.17.1 (https://ziglang.org/download/): put zig on PATH, set the ZIG environment variable, or pass -p:Zig=/path/to/zig. To use prebuilt libraries instead pass -p:FastSlhDsaNativeDir=&lt;zig-out/dist directory&gt;." />
-    <Exec Command="&quot;$(Zig)&quot; build lib -Doptimize=ReleaseFast --prefix &quot;$(FastSlhDsaZigPrefix.TrimEnd('/'))&quot; $(FastSlhDsaZigBuildArgs)" WorkingDirectory="$(FastSlhDsaRepositoryRoot)" />
+    <Exec Command="&quot;$(Zig)&quot; build lib -Doptimize=ReleaseFast --prefix &quot;$(FastSlhDsaZigPrefix.TrimEnd('/').TrimEnd('\'))&quot; $(FastSlhDsaZigBuildArgs)" WorkingDirectory="$(FastSlhDsaRepositoryRoot)" />
     <PropertyGroup>
       <_FastSlhDsaHostPath>$(FastSlhDsaZigPrefix)lib/$(FastSlhDsaHostFile)</_FastSlhDsaHostPath>
     </PropertyGroup>
