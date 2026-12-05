@@ -17,9 +17,9 @@ the specification, each variant gets the recorded verdict).
       "parameterSet": "SLH-DSA-SHA2-128s",
       "generator": "...",
       "keyGen": [{"tcId", "skSeed", "skPrf", "pkSeed", "sk", "pk"}],
-      "sigGen": [{"tcId", "interface", "preHash", "message", "context",
+      "sigGen": [{"tcId", "interface", "preHash", "preHashDigest", "message", "context",
                   "randomness", "signature" | "error"}],
-      "sigVer": [{"tcId", "interface", "preHash", "message", "context", "pk",
+      "sigVer": [{"tcId", "interface", "preHash", "preHashDigest", "message", "context", "pk",
                   "sigId", "signatureEdit", "valid", "reason"}]
     }
 
@@ -31,6 +31,8 @@ the key of keyGen[0].
   SHA2-384, SHA2-512, SHA2-512/224, SHA2-512/256, SHA3-224, SHA3-256,
   SHA3-384, SHA3-512, SHAKE-128, SHAKE-256; across the twelve files every
   function appears) or "internal" (Algorithm 19/20; context is null).
+- preHashDigest: PH(M) for prehash cases (for APIs that take the digest),
+  null otherwise.
 - randomness: the n-byte opt_rand of hedged signing, or null for
   deterministic signing (opt_rand = PK.seed). An API that draws its own
   randomness can check hedged cases only by verifying.

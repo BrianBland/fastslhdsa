@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Symbolic tests of the verifiers' input validation with halmos
+# (test/SymbolicLengths.t.sol). Needs halmos 0.3 (uv tool install halmos)
+# and forge on PATH.
+set -euo pipefail
+cd "$(dirname "$0")"
+halmos --contract SymbolicLengthsTest --solver-timeout-assertion 0 \
+    --array-lengths 'pk={0,31,32,33,64},sig={0,7855,7856,7857},context={0,1,255,256,300},message={0,1,64},mPrime={0,40},digest={0,27,28,32,33,48,63,64,65}' \
+    "$@"

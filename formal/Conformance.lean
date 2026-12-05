@@ -44,6 +44,7 @@ def verifyWith (p : Params) (pk : Bytes) (c : SignCase) (sig : Bytes) : Bool :=
 def caseJson (id : Nat) (c : SignCase) : List (String × Json) :=
   [("tcId", id), ("interface", c.iface),
    ("preHash", match c.ph with | some ph => Json.str ph.acvpName | none => Json.null),
+   ("preHashDigest", match c.ph with | some ph => hex (ph.digest c.msg) | none => Json.null),
    ("message", hex c.msg), ("context", if c.iface == "internal" then Json.null else hex c.ctx)]
 
 def main (args : List String) : IO UInt32 := do

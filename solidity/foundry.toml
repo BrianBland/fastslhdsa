@@ -12,6 +12,7 @@ via_ir = false
 # The ACVP vectors and the fixtures are read by the tests.
 fs_permissions = [
     { access = "read", path = "../vectors/acvp/sigVer" },
+    { access = "read", path = "../vectors/formal" },
     { access = "read", path = "./test/fixtures" },
 ]
 gas_limit = "18446744073709551615"
