@@ -13,33 +13,33 @@
 <line x1="83.42" y1="70" x2="856" y2="70" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
 <text x="73.42" y="74" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">100</text>
 <text x="36" y="220" fill="#ffffffa3" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Signing time (ms)</text>
-<rect x="86.42" y="105.35" width="25.28" height="264.65" fill="#7498fb"/>
-<rect x="113.7" y="74.01" width="25.28" height="295.99" fill="#7498fb"/>
-<rect x="140.98" y="74.95" width="25.28" height="295.05" fill="#7498fb"/>
-<rect x="168.26" y="73.86" width="25.28" height="296.14" fill="#7498fb"/>
-<rect x="195.54" y="74.03" width="25.28" height="295.97" fill="#7498fb"/>
-<rect x="222.82" y="73.47" width="25.28" height="296.53" fill="#7498fb"/>
-<rect x="250.1" y="73.8" width="25.28" height="296.2" fill="#7498fb"/>
-<rect x="277.38" y="74.73" width="25.28" height="295.27" fill="#7498fb"/>
-<rect x="304.66" y="73.58" width="25.28" height="296.42" fill="#7498fb"/>
-<rect x="347.94" y="158.1" width="25.28" height="211.9" fill="#48cce6"/>
-<rect x="375.23" y="148.23" width="25.28" height="221.77" fill="#48cce6"/>
-<rect x="402.51" y="148.71" width="25.28" height="221.29" fill="#48cce6"/>
-<rect x="429.79" y="148.01" width="25.28" height="221.99" fill="#48cce6"/>
+<rect x="86.42" y="105.34" width="25.28" height="264.66" fill="#7498fb"/>
+<rect x="113.7" y="73.98" width="25.28" height="296.02" fill="#7498fb"/>
+<rect x="140.98" y="75" width="25.28" height="295" fill="#7498fb"/>
+<rect x="168.26" y="73.83" width="25.28" height="296.17" fill="#7498fb"/>
+<rect x="195.54" y="74.01" width="25.28" height="295.99" fill="#7498fb"/>
+<rect x="222.82" y="73.54" width="25.28" height="296.46" fill="#7498fb"/>
+<rect x="250.1" y="73.81" width="25.28" height="296.19" fill="#7498fb"/>
+<rect x="277.38" y="74.58" width="25.28" height="295.42" fill="#7498fb"/>
+<rect x="304.66" y="73.55" width="25.28" height="296.45" fill="#7498fb"/>
+<rect x="347.94" y="158.09" width="25.28" height="211.91" fill="#48cce6"/>
+<rect x="375.23" y="148.2" width="25.28" height="221.8" fill="#48cce6"/>
+<rect x="402.51" y="148.7" width="25.28" height="221.3" fill="#48cce6"/>
+<rect x="429.79" y="148" width="25.28" height="222" fill="#48cce6"/>
 <rect x="457.07" y="148.22" width="25.28" height="221.78" fill="#48cce6"/>
-<rect x="484.35" y="147.87" width="25.28" height="222.13" fill="#48cce6"/>
+<rect x="484.35" y="147.68" width="25.28" height="222.32" fill="#48cce6"/>
 <rect x="511.63" y="148.03" width="25.28" height="221.97" fill="#48cce6"/>
-<rect x="538.91" y="148.65" width="25.28" height="221.35" fill="#48cce6"/>
-<rect x="566.19" y="147.73" width="25.28" height="222.27" fill="#48cce6"/>
-<rect x="609.47" y="316.62" width="25.28" height="53.38" fill="#9877f1"/>
-<rect x="636.75" y="314.18" width="25.28" height="55.82" fill="#9877f1"/>
-<rect x="664.03" y="314.31" width="25.28" height="55.69" fill="#9877f1"/>
-<rect x="691.31" y="314.18" width="25.28" height="55.82" fill="#9877f1"/>
-<rect x="718.6" y="314.17" width="25.28" height="55.83" fill="#9877f1"/>
+<rect x="538.91" y="148.5" width="25.28" height="221.5" fill="#48cce6"/>
+<rect x="566.19" y="147.87" width="25.28" height="222.13" fill="#48cce6"/>
+<rect x="609.47" y="316.63" width="25.28" height="53.37" fill="#9877f1"/>
+<rect x="636.75" y="314.15" width="25.28" height="55.85" fill="#9877f1"/>
+<rect x="664.03" y="314.3" width="25.28" height="55.7" fill="#9877f1"/>
+<rect x="691.31" y="314.16" width="25.28" height="55.84" fill="#9877f1"/>
+<rect x="718.6" y="314.15" width="25.28" height="55.85" fill="#9877f1"/>
 <rect x="745.88" y="314.05" width="25.28" height="55.95" fill="#9877f1"/>
-<rect x="773.16" y="314.16" width="25.28" height="55.84" fill="#9877f1"/>
-<rect x="800.44" y="314.25" width="25.28" height="55.75" fill="#9877f1"/>
-<rect x="827.72" y="314.02" width="25.28" height="55.98" fill="#9877f1"/>
+<rect x="773.16" y="314.13" width="25.28" height="55.87" fill="#9877f1"/>
+<rect x="800.44" y="314.26" width="25.28" height="55.74" fill="#9877f1"/>
+<rect x="827.72" y="313.99" width="25.28" height="56.01" fill="#9877f1"/>
 <text x="103.06" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 103.06 384)">Zig</text>
 <text x="130.34" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 130.34 384)">Rust</text>
 <text x="157.62" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 157.62 384)">Go</text>

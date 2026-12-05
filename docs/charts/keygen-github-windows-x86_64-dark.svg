@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="444" viewBox="0 0 880 444" role="img" aria-label="Key generation time by language on Windows, AMD EPYC 7763" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif">
+<title>Key generation time by language on Windows, AMD EPYC 7763</title>
+<rect x="0.5" y="0.5" width="879" height="443" rx="16" fill="#1a1a1a" stroke="#ffffff14"/>
+<text x="24" y="40" fill="#fff" font-size="16" font-weight="500">Key generation time by language on Windows, AMD EPYC 7763</text>
+<line x1="69.14" y1="370" x2="856" y2="370" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="59.14" y="374" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">0</text>
+<line x1="69.14" y1="295" x2="856" y2="295" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="59.14" y="299" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">2</text>
+<line x1="69.14" y1="220" x2="856" y2="220" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="59.14" y="224" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">4</text>
+<line x1="69.14" y1="145" x2="856" y2="145" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="59.14" y="149" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">6</text>
+<line x1="69.14" y1="70" x2="856" y2="70" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="59.14" y="74" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">8</text>
+<text x="36" y="220" fill="#ffffffa3" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Key generation time (ms)</text>
+<rect x="238.57" y="134.03" width="48" height="235.97" fill="#7498fb"/>
+<text x="262.57" y="128.03" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">6.29</text>
+<rect x="288.57" y="118.87" width="48" height="251.13" fill="#7498fb"/>
+<text x="312.57" y="112.87" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">6.70</text>
+<rect x="338.57" y="117.44" width="48" height="252.56" fill="#7498fb"/>
+<text x="362.57" y="111.44" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">6.74</text>
+<rect x="388.57" y="117.44" width="48" height="252.56" fill="#7498fb"/>
+<text x="412.57" y="111.44" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">6.73</text>
+<rect x="438.57" y="116.98" width="48" height="253.02" fill="#7498fb"/>
+<text x="462.57" y="110.98" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">6.75</text>
+<rect x="488.57" y="117.73" width="48" height="252.27" fill="#7498fb"/>
+<text x="512.57" y="111.73" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">6.73</text>
+<rect x="538.57" y="118.72" width="48" height="251.28" fill="#7498fb"/>
+<text x="562.57" y="112.72" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">6.70</text>
+<rect x="588.57" y="118.45" width="48" height="251.55" fill="#7498fb"/>
+<text x="612.57" y="112.45" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">6.71</text>
+<rect x="638.57" y="118.49" width="48" height="251.51" fill="#7498fb"/>
+<text x="662.57" y="112.49" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">6.71</text>
+<text x="262.57" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Zig</text>
+<text x="312.57" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Rust</text>
+<text x="362.57" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Go</text>
+<text x="412.57" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">C</text>
+<text x="462.57" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Java</text>
+<text x="512.57" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Ruby</text>
+<text x="562.57" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">C#</text>
+<text x="612.57" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Node.js</text>
+<text x="662.57" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Python</text>
+<text x="462.57" y="420" fill="#ffffffa3" font-size="12" font-weight="500" text-anchor="middle">Language</text>
+</svg>

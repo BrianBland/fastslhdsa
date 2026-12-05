@@ -11,36 +11,36 @@
 <line x1="83.42" y1="70" x2="856" y2="70" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
 <text x="73.42" y="74" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">150</text>
 <text x="36" y="220" fill="#ffffffa3" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Signing time (ms)</text>
-<rect x="86.42" y="192.17" width="22.55" height="177.83" fill="#7498fb"/>
-<rect x="110.97" y="168.19" width="22.55" height="201.81" fill="#7498fb"/>
-<rect x="135.52" y="165.06" width="22.55" height="204.94" fill="#7498fb"/>
-<rect x="160.08" y="164.82" width="22.55" height="205.18" fill="#7498fb"/>
-<rect x="184.63" y="166.03" width="22.55" height="203.97" fill="#7498fb"/>
-<rect x="209.18" y="161.16" width="22.55" height="208.84" fill="#7498fb"/>
-<rect x="233.73" y="164.3" width="22.55" height="205.7" fill="#7498fb"/>
-<rect x="258.29" y="161.47" width="22.55" height="208.53" fill="#7498fb"/>
-<rect x="282.84" y="166.22" width="22.55" height="203.78" fill="#7498fb"/>
-<rect x="307.39" y="164.9" width="22.55" height="205.1" fill="#7498fb"/>
-<rect x="347.94" y="215.43" width="22.55" height="154.57" fill="#48cce6"/>
-<rect x="372.5" y="214.41" width="22.55" height="155.59" fill="#48cce6"/>
-<rect x="397.05" y="216.2" width="22.55" height="153.8" fill="#48cce6"/>
-<rect x="421.6" y="213.22" width="22.55" height="156.78" fill="#48cce6"/>
-<rect x="446.16" y="215.98" width="22.55" height="154.02" fill="#48cce6"/>
-<rect x="470.71" y="216.29" width="22.55" height="153.71" fill="#48cce6"/>
-<rect x="495.26" y="222.61" width="22.55" height="147.39" fill="#48cce6"/>
-<rect x="519.81" y="210.23" width="22.55" height="159.77" fill="#48cce6"/>
-<rect x="544.37" y="216.03" width="22.55" height="153.97" fill="#48cce6"/>
-<rect x="568.92" y="215.61" width="22.55" height="154.39" fill="#48cce6"/>
-<rect x="609.47" y="314.03" width="22.55" height="55.97" fill="#9877f1"/>
-<rect x="634.03" y="312.36" width="22.55" height="57.64" fill="#9877f1"/>
-<rect x="658.58" y="308.22" width="22.55" height="61.78" fill="#9877f1"/>
-<rect x="683.13" y="310.48" width="22.55" height="59.52" fill="#9877f1"/>
-<rect x="707.68" y="319.06" width="22.55" height="50.94" fill="#9877f1"/>
-<rect x="732.24" y="314.88" width="22.55" height="55.12" fill="#9877f1"/>
-<rect x="756.79" y="314.54" width="22.55" height="55.46" fill="#9877f1"/>
-<rect x="781.34" y="308.64" width="22.55" height="61.36" fill="#9877f1"/>
-<rect x="805.89" y="316.78" width="22.55" height="53.22" fill="#9877f1"/>
-<rect x="830.45" y="313.5" width="22.55" height="56.5" fill="#9877f1"/>
+<rect x="86.42" y="179.59" width="22.55" height="190.41" fill="#7498fb"/>
+<rect x="110.97" y="162.67" width="22.55" height="207.33" fill="#7498fb"/>
+<rect x="135.52" y="161.87" width="22.55" height="208.13" fill="#7498fb"/>
+<rect x="160.08" y="168.09" width="22.55" height="201.91" fill="#7498fb"/>
+<rect x="184.63" y="164.26" width="22.55" height="205.74" fill="#7498fb"/>
+<rect x="209.18" y="170.47" width="22.55" height="199.53" fill="#7498fb"/>
+<rect x="233.73" y="166.25" width="22.55" height="203.75" fill="#7498fb"/>
+<rect x="258.29" y="166.06" width="22.55" height="203.94" fill="#7498fb"/>
+<rect x="282.84" y="167.79" width="22.55" height="202.21" fill="#7498fb"/>
+<rect x="307.39" y="161.37" width="22.55" height="208.63" fill="#7498fb"/>
+<rect x="347.94" y="216.72" width="22.55" height="153.28" fill="#48cce6"/>
+<rect x="372.5" y="218.09" width="22.55" height="151.91" fill="#48cce6"/>
+<rect x="397.05" y="219.92" width="22.55" height="150.08" fill="#48cce6"/>
+<rect x="421.6" y="212.36" width="22.55" height="157.64" fill="#48cce6"/>
+<rect x="446.16" y="215.12" width="22.55" height="154.88" fill="#48cce6"/>
+<rect x="470.71" y="217.77" width="22.55" height="152.23" fill="#48cce6"/>
+<rect x="495.26" y="221.49" width="22.55" height="148.51" fill="#48cce6"/>
+<rect x="519.81" y="219.33" width="22.55" height="150.67" fill="#48cce6"/>
+<rect x="544.37" y="220.79" width="22.55" height="149.21" fill="#48cce6"/>
+<rect x="568.92" y="218.25" width="22.55" height="151.75" fill="#48cce6"/>
+<rect x="609.47" y="319.12" width="22.55" height="50.88" fill="#9877f1"/>
+<rect x="634.03" y="317.82" width="22.55" height="52.18" fill="#9877f1"/>
+<rect x="658.58" y="319.04" width="22.55" height="50.96" fill="#9877f1"/>
+<rect x="683.13" y="316.85" width="22.55" height="53.15" fill="#9877f1"/>
+<rect x="707.68" y="315.35" width="22.55" height="54.65" fill="#9877f1"/>
+<rect x="732.24" y="318.29" width="22.55" height="51.71" fill="#9877f1"/>
+<rect x="756.79" y="318.71" width="22.55" height="51.29" fill="#9877f1"/>
+<rect x="781.34" y="317.89" width="22.55" height="52.11" fill="#9877f1"/>
+<rect x="805.89" y="313.26" width="22.55" height="56.74" fill="#9877f1"/>
+<rect x="830.45" y="318.54" width="22.55" height="51.46" fill="#9877f1"/>
 <text x="101.69" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 101.69 384)">Zig</text>
 <text x="126.25" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 126.25 384)">Rust</text>
 <text x="150.8" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 150.8 384)">Swift</text>

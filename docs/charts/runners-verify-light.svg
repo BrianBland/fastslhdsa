@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="513" viewBox="0 0 880 513" role="img" aria-label="Zig verification time by GitHub runner" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif">
+<title>Zig verification time by GitHub runner</title>
+<rect x="0.5" y="0.5" width="879" height="512" rx="16" fill="#fff" stroke="#00000014"/>
+<text x="24" y="40" fill="#000" font-size="16" font-weight="500">Zig verification time by GitHub runner</text>
+<line x1="83.42" y1="370" x2="856" y2="370" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="374" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">20</text>
+<line x1="83.42" y1="284.6" x2="856" y2="284.6" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="288.6" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">50</text>
+<line x1="83.42" y1="220" x2="856" y2="220" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="224" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">100</text>
+<line x1="83.42" y1="155.4" x2="856" y2="155.4" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="159.4" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">200</text>
+<line x1="83.42" y1="70" x2="856" y2="70" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="74" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">500</text>
+<text x="36" y="220" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Verification time (µs, log scale)</text>
+<rect x="320.71" y="305.63" width="48" height="64.37" fill="#4471ed"/>
+<text x="344.71" y="299.63" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">39.9</text>
+<rect x="370.71" y="266.18" width="48" height="103.82" fill="#4471ed"/>
+<text x="394.71" y="260.18" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">60.9</text>
+<rect x="420.71" y="217.63" width="48" height="152.37" fill="#4471ed"/>
+<text x="444.71" y="211.63" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">103</text>
+<rect x="470.71" y="273" width="48" height="97" fill="#4471ed"/>
+<text x="494.71" y="267" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">56.6</text>
+<rect x="520.71" y="273.05" width="48" height="96.95" fill="#4471ed"/>
+<text x="544.71" y="267.05" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">56.6</text>
+<rect x="570.71" y="74.23" width="48" height="295.77" fill="#4471ed"/>
+<text x="594.71" y="68.23" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">478</text>
+<text x="348.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 348.71 384)">Linux x86_64</text>
+<text x="398.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 398.71 384)">Linux aarch64</text>
+<text x="448.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 448.71 384)">macOS x86_64</text>
+<text x="498.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 498.71 384)">macOS aarch64</text>
+<text x="548.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 548.71 384)">Windows x86_64</text>
+<text x="598.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 598.71 384)">Windows aarch64</text>
+<text x="469.71" y="488.15" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle">Runner</text>
+</svg>

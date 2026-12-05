@@ -53,6 +53,8 @@ LINEAR_RANGE_MAX = 10
 # when they span at most two decades; wider ones end on decades and label only decades.
 LOG_FACTORS = (1, 2, 5)
 LOG_DETAILED_DECADES = 2
+# A log axis starts at least this factor below its smallest value, so that bar stays visible.
+LOG_SMALLEST_BAR_RATIO = 1.5
 # Bar labels turn 45 degrees when wider than their bar, and upright when even that
 # would make neighbours overlap.
 DIAGONAL = 45
@@ -164,7 +166,7 @@ class Scale:
             steps = [float("%.12g" % (factor * 10.0 ** exponent))
                      for exponent in range(math.floor(math.log10(min(everything))) - 1, math.ceil(math.log10(max(everything))) + 1)
                      for factor in LOG_FACTORS]
-            self.low = max(step for step in steps if step <= min(everything))
+            self.low = max(step for step in steps if step <= min(everything) / LOG_SMALLEST_BAR_RATIO)
             self.high = min(step for step in steps if step >= max(everything))
             if math.log10(self.high / self.low) > LOG_DETAILED_DECADES:
                 # Wide axes end on decades so every tick is a power of ten.
@@ -497,6 +499,40 @@ def native_charts(slug, document):
     return charts
 
 
+RUNNER_PREFIX = "github-"
+RUNNER_OS_ORDER = ("Linux", "Darwin", "Windows")
+RUNNER_ARCH_ORDER = ("x86_64", "aarch64")
+RUNNER_SIGN_SCENARIOS = (("sign", "One-shot", "blue"), ("signer_4", "Signer, 4 threads", "violet"))
+
+
+def runner_label(document):
+    return "%s %s" % (OS_NAMES.get(document["os"], document["os"]), document["arch"])
+
+
+def runner_charts(documents):
+    """Zig on every GitHub-hosted runner side by side: one group per runner, log axes when they spread."""
+    runners = [(slug, document) for slug, document in documents if slug.startswith(RUNNER_PREFIX)]
+    if not runners:
+        return []
+    runners.sort(key=lambda entry: (RUNNER_OS_ORDER.index(entry[1]["os"]), RUNNER_ARCH_ORDER.index(entry[1]["arch"])))
+    tables = [(runner_label(document), rows_of(document, language="Zig"), statistic_of(document))
+              for _, document in runners]
+    for label, table, _ in tables:
+        for scenario, _, _ in RUNNER_SIGN_SCENARIOS + (("verify", "", ""),):
+            assert ("Zig", MAIN_SET, scenario) in table, "charts: %s lacks Zig %s" % (label, scenario)
+    groups = [(label, [Bar("", table[("Zig", MAIN_SET, scenario)][statistic], color)
+                       for scenario, _, color in RUNNER_SIGN_SCENARIOS]) for label, table, statistic in tables]
+    log = needs_log([bar.value for _, bars in groups for bar in bars])
+    charts = [Chart("runners-sign", "Zig signing time by GitHub runner", "Signing time (ms%s)" % (", log scale" if log else ""),
+                    "Runner", groups, log=log, legend=[(label, color) for _, label, color in RUNNER_SIGN_SCENARIOS])]
+    bars, unit = time_bars([(label, table[("Zig", MAIN_SET, "verify")][statistic]) for label, table, statistic in tables],
+                           "blue")
+    log = needs_log([bar.value for bar in bars])
+    charts.append(Chart("runners-verify", "Zig verification time by GitHub runner",
+                        "Verification time (%s%s)" % (unit, ", log scale" if log else ""), "Runner", [("", bars)], log=log))
+    return charts
+
+
 COMPARE_LEGEND = (("fastslhdsa", "blue"), ("fastslhdsa without self-checks, benchmark build only", "cyan"),
                   ("Other libraries", "muted"))
 
@@ -655,6 +691,7 @@ def all_outputs():
     for slug, document in documents:
         charts += language_charts(slug, document, order)
         charts += native_charts(slug, document)
+    charts += runner_charts(documents)
     for path in sorted(RESULTS.glob("compare-*.json")):
         charts += compare_charts(json.loads(path.read_text()))
     if (RESULTS / "gas.json").exists():

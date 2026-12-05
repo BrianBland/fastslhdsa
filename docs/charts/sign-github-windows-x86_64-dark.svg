@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="499" viewBox="0 0 880 499" role="img" aria-label="Signing time by language on Windows, AMD EPYC 7763" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif">
+<title>Signing time by language on Windows, AMD EPYC 7763</title>
+<rect x="0.5" y="0.5" width="879" height="498" rx="16" fill="#1a1a1a" stroke="#ffffff14"/>
+<text x="24" y="40" fill="#fff" font-size="16" font-weight="500">Signing time by language on Windows, AMD EPYC 7763</text>
+<line x1="83.42" y1="370" x2="856" y2="370" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="374" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">0</text>
+<line x1="83.42" y1="270" x2="856" y2="270" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="274" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">50</text>
+<line x1="83.42" y1="170" x2="856" y2="170" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="174" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">100</text>
+<line x1="83.42" y1="70" x2="856" y2="70" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="74" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">150</text>
+<text x="36" y="220" fill="#ffffffa3" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Signing time (ms)</text>
+<rect x="86.42" y="189.2" width="25.28" height="180.8" fill="#7498fb"/>
+<rect x="113.7" y="163.3" width="25.28" height="206.7" fill="#7498fb"/>
+<rect x="140.98" y="161.83" width="25.28" height="208.17" fill="#7498fb"/>
+<rect x="168.26" y="163.33" width="25.28" height="206.67" fill="#7498fb"/>
+<rect x="195.54" y="163.11" width="25.28" height="206.89" fill="#7498fb"/>
+<rect x="222.82" y="163.6" width="25.28" height="206.4" fill="#7498fb"/>
+<rect x="250.1" y="163.89" width="25.28" height="206.11" fill="#7498fb"/>
+<rect x="277.38" y="163.1" width="25.28" height="206.9" fill="#7498fb"/>
+<rect x="304.66" y="163.71" width="25.28" height="206.29" fill="#7498fb"/>
+<rect x="347.94" y="225.33" width="25.28" height="144.67" fill="#48cce6"/>
+<rect x="375.23" y="215.03" width="25.28" height="154.97" fill="#48cce6"/>
+<rect x="402.51" y="213.16" width="25.28" height="156.84" fill="#48cce6"/>
+<rect x="429.79" y="215.41" width="25.28" height="154.59" fill="#48cce6"/>
+<rect x="457.07" y="215.24" width="25.28" height="154.76" fill="#48cce6"/>
+<rect x="484.35" y="215.6" width="25.28" height="154.4" fill="#48cce6"/>
+<rect x="511.63" y="215.83" width="25.28" height="154.17" fill="#48cce6"/>
+<rect x="538.91" y="214.9" width="25.28" height="155.1" fill="#48cce6"/>
+<rect x="566.19" y="215.74" width="25.28" height="154.26" fill="#48cce6"/>
+<rect x="609.47" y="303.52" width="25.28" height="66.48" fill="#9877f1"/>
+<rect x="636.75" y="295.21" width="25.28" height="74.79" fill="#9877f1"/>
+<rect x="664.03" y="294.73" width="25.28" height="75.27" fill="#9877f1"/>
+<rect x="691.31" y="295.31" width="25.28" height="74.69" fill="#9877f1"/>
+<rect x="718.6" y="295.23" width="25.28" height="74.77" fill="#9877f1"/>
+<rect x="745.88" y="295.26" width="25.28" height="74.74" fill="#9877f1"/>
+<rect x="773.16" y="295.23" width="25.28" height="74.77" fill="#9877f1"/>
+<rect x="800.44" y="295.18" width="25.28" height="74.82" fill="#9877f1"/>
+<rect x="827.72" y="295.25" width="25.28" height="74.75" fill="#9877f1"/>
+<text x="103.06" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 103.06 384)">Zig</text>
+<text x="130.34" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 130.34 384)">Rust</text>
+<text x="157.62" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 157.62 384)">Go</text>
+<text x="184.9" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 184.9 384)">C</text>
+<text x="212.18" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 212.18 384)">Java</text>
+<text x="239.46" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 239.46 384)">Ruby</text>
+<text x="266.74" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 266.74 384)">C#</text>
+<text x="294.02" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 294.02 384)">Node.js</text>
+<text x="321.3" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 321.3 384)">Python</text>
+<text x="364.59" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 364.59 384)">Zig</text>
+<text x="391.87" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 391.87 384)">Rust</text>
+<text x="419.15" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 419.15 384)">Go</text>
+<text x="446.43" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 446.43 384)">C</text>
+<text x="473.71" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 473.71 384)">Java</text>
+<text x="500.99" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 500.99 384)">Ruby</text>
+<text x="528.27" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 528.27 384)">C#</text>
+<text x="555.55" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 555.55 384)">Node.js</text>
+<text x="582.83" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 582.83 384)">Python</text>
+<text x="626.11" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 626.11 384)">Zig</text>
+<text x="653.39" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 653.39 384)">Rust</text>
+<text x="680.67" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 680.67 384)">Go</text>
+<text x="707.96" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 707.96 384)">C</text>
+<text x="735.24" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 735.24 384)">Java</text>
+<text x="762.52" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 762.52 384)">Ruby</text>
+<text x="789.8" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 789.8 384)">C#</text>
+<text x="817.08" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 817.08 384)">Node.js</text>
+<text x="844.36" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 844.36 384)">Python</text>
+<text x="208.18" y="442.78" fill="#ffffffa3" font-size="12" text-anchor="middle">One-shot</text>
+<text x="469.71" y="442.78" fill="#ffffffa3" font-size="12" text-anchor="middle">Signer, 1 thread</text>
+<text x="731.24" y="442.78" fill="#ffffffa3" font-size="12" text-anchor="middle">Signer, 4 threads</text>
+<text x="469.71" y="474.78" fill="#ffffffa3" font-size="12" font-weight="500" text-anchor="middle">Language</text>
+</svg>

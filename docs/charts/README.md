@@ -115,32 +115,32 @@ the repository README shows a selection.
   <img alt="WebAssembly and Zig time by operation on Linux, Neoverse-N2" src="wasm-github-linux-aarch64-light.svg" width="880">
 </picture>
 
-## Signing time by language on Linux, AMD EPYC 7763
+## Signing time by language on Linux, Intel Xeon 6975P-C
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="sign-github-linux-x86_64-dark.svg">
-  <img alt="Signing time by language on Linux, AMD EPYC 7763" src="sign-github-linux-x86_64-light.svg" width="880">
+  <img alt="Signing time by language on Linux, Intel Xeon 6975P-C" src="sign-github-linux-x86_64-light.svg" width="880">
 </picture>
 
-## Verification time by language on Linux, AMD EPYC 7763
+## Verification time by language on Linux, Intel Xeon 6975P-C
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="verify-github-linux-x86_64-dark.svg">
-  <img alt="Verification time by language on Linux, AMD EPYC 7763" src="verify-github-linux-x86_64-light.svg" width="880">
+  <img alt="Verification time by language on Linux, Intel Xeon 6975P-C" src="verify-github-linux-x86_64-light.svg" width="880">
 </picture>
 
-## Key generation time by language on Linux, AMD EPYC 7763
+## Key generation time by language on Linux, Intel Xeon 6975P-C
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="keygen-github-linux-x86_64-dark.svg">
-  <img alt="Key generation time by language on Linux, AMD EPYC 7763" src="keygen-github-linux-x86_64-light.svg" width="880">
+  <img alt="Key generation time by language on Linux, Intel Xeon 6975P-C" src="keygen-github-linux-x86_64-light.svg" width="880">
 </picture>
 
-## WebAssembly and Zig time by operation on Linux, AMD EPYC 7763
+## WebAssembly and Zig time by operation on Linux, Intel Xeon 6975P-C
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="wasm-github-linux-x86_64-dark.svg">
-  <img alt="WebAssembly and Zig time by operation on Linux, AMD EPYC 7763" src="wasm-github-linux-x86_64-light.svg" width="880">
+  <img alt="WebAssembly and Zig time by operation on Linux, Intel Xeon 6975P-C" src="wasm-github-linux-x86_64-light.svg" width="880">
 </picture>
 
 ## Signing time by language on macOS, Intel Core i7-8700B
@@ -171,6 +171,62 @@ the repository README shows a selection.
   <img alt="WebAssembly and Zig time by operation on macOS, Intel Core i7-8700B" src="wasm-github-macos-x86_64-light.svg" width="880">
 </picture>
 
+## Signing time by language on Windows, Cobalt 100
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="sign-github-windows-aarch64-dark.svg">
+  <img alt="Signing time by language on Windows, Cobalt 100" src="sign-github-windows-aarch64-light.svg" width="880">
+</picture>
+
+## Verification time by language on Windows, Cobalt 100
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="verify-github-windows-aarch64-dark.svg">
+  <img alt="Verification time by language on Windows, Cobalt 100" src="verify-github-windows-aarch64-light.svg" width="880">
+</picture>
+
+## Key generation time by language on Windows, Cobalt 100
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="keygen-github-windows-aarch64-dark.svg">
+  <img alt="Key generation time by language on Windows, Cobalt 100" src="keygen-github-windows-aarch64-light.svg" width="880">
+</picture>
+
+## WebAssembly and Zig time by operation on Windows, Cobalt 100
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="wasm-github-windows-aarch64-dark.svg">
+  <img alt="WebAssembly and Zig time by operation on Windows, Cobalt 100" src="wasm-github-windows-aarch64-light.svg" width="880">
+</picture>
+
+## Signing time by language on Windows, AMD EPYC 7763
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="sign-github-windows-x86_64-dark.svg">
+  <img alt="Signing time by language on Windows, AMD EPYC 7763" src="sign-github-windows-x86_64-light.svg" width="880">
+</picture>
+
+## Verification time by language on Windows, AMD EPYC 7763
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="verify-github-windows-x86_64-dark.svg">
+  <img alt="Verification time by language on Windows, AMD EPYC 7763" src="verify-github-windows-x86_64-light.svg" width="880">
+</picture>
+
+## Key generation time by language on Windows, AMD EPYC 7763
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="keygen-github-windows-x86_64-dark.svg">
+  <img alt="Key generation time by language on Windows, AMD EPYC 7763" src="keygen-github-windows-x86_64-light.svg" width="880">
+</picture>
+
+## WebAssembly and Zig time by operation on Windows, AMD EPYC 7763
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="wasm-github-windows-x86_64-dark.svg">
+  <img alt="WebAssembly and Zig time by operation on Windows, AMD EPYC 7763" src="wasm-github-windows-x86_64-light.svg" width="880">
+</picture>
+
 ## Signing time by language on macOS, Apple M1 (Virtual)
 
 <picture>
@@ -197,6 +253,20 @@ the repository README shows a selection.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="wasm-github-macos-aarch64-dark.svg">
   <img alt="WebAssembly and Zig time by operation on macOS, Apple M1 (Virtual)" src="wasm-github-macos-aarch64-light.svg" width="880">
+</picture>
+
+## Zig signing time by GitHub runner
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="runners-sign-dark.svg">
+  <img alt="Zig signing time by GitHub runner" src="runners-sign-light.svg" width="880">
+</picture>
+
+## Zig verification time by GitHub runner
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="runners-verify-dark.svg">
+  <img alt="Zig verification time by GitHub runner" src="runners-verify-light.svg" width="880">
 </picture>
 
 ## Signing time of SLH-DSA libraries on Linux, Intel Xeon Platinum 8488C

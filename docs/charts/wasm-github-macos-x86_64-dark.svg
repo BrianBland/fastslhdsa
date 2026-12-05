@@ -3,26 +3,28 @@
 <rect x="0.5" y="0.5" width="879" height="465" rx="16" fill="#1a1a1a" stroke="#ffffff14"/>
 <text x="24" y="40" fill="#fff" font-size="16" font-weight="500">WebAssembly and Zig time by operation on macOS, Intel Core i7-8700B</text>
 <line x1="101.26" y1="370" x2="856" y2="370" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="91.26" y="374" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">0.1</text>
-<line x1="101.26" y1="310" x2="856" y2="310" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="91.26" y="314" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">1</text>
-<line x1="101.26" y1="250" x2="856" y2="250" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="91.26" y="254" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">10</text>
-<line x1="101.26" y1="190" x2="856" y2="190" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="91.26" y="194" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">100</text>
-<line x1="101.26" y1="130" x2="856" y2="130" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="91.26" y="134" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">1,000</text>
+<text x="91.26" y="374" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">0.01</text>
+<line x1="101.26" y1="320" x2="856" y2="320" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="91.26" y="324" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">0.1</text>
+<line x1="101.26" y1="270" x2="856" y2="270" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="91.26" y="274" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">1</text>
+<line x1="101.26" y1="220" x2="856" y2="220" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="91.26" y="224" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">10</text>
+<line x1="101.26" y1="170" x2="856" y2="170" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="91.26" y="174" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">100</text>
+<line x1="101.26" y1="120" x2="856" y2="120" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="91.26" y="124" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">1,000</text>
 <line x1="101.26" y1="70" x2="856" y2="70" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
 <text x="91.26" y="74" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">10,000</text>
 <text x="36" y="220" fill="#ffffffa3" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Time (ms, log scale)</text>
-<rect x="255.63" y="184.45" width="48" height="185.55" fill="#9877f1"/>
-<rect x="305.63" y="240.39" width="48" height="129.61" fill="#7498fb"/>
-<rect x="371.63" y="114.02" width="48" height="255.98" fill="#9877f1"/>
-<rect x="421.63" y="173.94" width="48" height="196.06" fill="#7498fb"/>
-<rect x="487.63" y="117.29" width="48" height="252.71" fill="#9877f1"/>
-<rect x="537.63" y="181.59" width="48" height="188.41" fill="#7498fb"/>
-<rect x="603.63" y="313.83" width="48" height="56.17" fill="#9877f1"/>
-<rect x="653.63" y="361.32" width="48" height="8.68" fill="#7498fb"/>
+<rect x="255.63" y="174.67" width="48" height="195.33" fill="#9877f1"/>
+<rect x="305.63" y="219.99" width="48" height="150.01" fill="#7498fb"/>
+<rect x="371.63" y="115.17" width="48" height="254.83" fill="#9877f1"/>
+<rect x="421.63" y="161.8" width="48" height="208.2" fill="#7498fb"/>
+<rect x="487.63" y="118.09" width="48" height="251.91" fill="#9877f1"/>
+<rect x="537.63" y="167.58" width="48" height="202.42" fill="#7498fb"/>
+<rect x="603.63" y="279.96" width="48" height="90.04" fill="#9877f1"/>
+<rect x="653.63" y="319.45" width="48" height="50.55" fill="#7498fb"/>
 <text x="304.63" y="390" fill="#ffffffa3" font-size="12" text-anchor="middle">Key generation</text>
 <text x="420.63" y="390" fill="#ffffffa3" font-size="12" text-anchor="middle">Signing</text>
 <text x="536.63" y="390" fill="#ffffffa3" font-size="12" text-anchor="middle">Signer, 1 thread</text>

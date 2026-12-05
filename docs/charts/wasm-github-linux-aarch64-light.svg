@@ -23,8 +23,8 @@
 <rect x="421.63" y="172.72" width="48" height="197.28" fill="#4471ed"/>
 <rect x="487.63" y="121.67" width="48" height="248.33" fill="#7e59e4"/>
 <rect x="537.63" y="177.55" width="48" height="192.45" fill="#4471ed"/>
-<rect x="603.63" y="283.53" width="48" height="86.47" fill="#7e59e4"/>
-<rect x="653.63" y="330.66" width="48" height="39.34" fill="#4471ed"/>
+<rect x="603.63" y="283.48" width="48" height="86.52" fill="#7e59e4"/>
+<rect x="653.63" y="330.76" width="48" height="39.24" fill="#4471ed"/>
 <text x="304.63" y="390" fill="#0000008f" font-size="12" text-anchor="middle">Key generation</text>
 <text x="420.63" y="390" fill="#0000008f" font-size="12" text-anchor="middle">Signing</text>
 <text x="536.63" y="390" fill="#0000008f" font-size="12" text-anchor="middle">Signer, 1 thread</text>

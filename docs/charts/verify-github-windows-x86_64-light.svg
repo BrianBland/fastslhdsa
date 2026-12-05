@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="444" viewBox="0 0 880 444" role="img" aria-label="Verification time by language on Windows, AMD EPYC 7763" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif">
+<title>Verification time by language on Windows, AMD EPYC 7763</title>
+<rect x="0.5" y="0.5" width="879" height="443" rx="16" fill="#fff" stroke="#00000014"/>
+<text x="24" y="40" fill="#000" font-size="16" font-weight="500">Verification time by language on Windows, AMD EPYC 7763</text>
+<line x1="76.28" y1="370" x2="856" y2="370" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="66.28" y="374" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">0</text>
+<line x1="76.28" y1="295" x2="856" y2="295" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="66.28" y="299" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">20</text>
+<line x1="76.28" y1="220" x2="856" y2="220" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="66.28" y="224" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">40</text>
+<line x1="76.28" y1="145" x2="856" y2="145" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="66.28" y="149" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">60</text>
+<line x1="76.28" y1="70" x2="856" y2="70" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="66.28" y="74" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">80</text>
+<text x="36" y="220" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Verification time (µs)</text>
+<rect x="267.14" y="157.75" width="48" height="212.25" fill="#4471ed"/>
+<text x="291.14" y="151.75" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">56.6</text>
+<rect x="317.14" y="148" width="48" height="222" fill="#4471ed"/>
+<text x="341.14" y="142" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">59.2</text>
+<rect x="367.14" y="151.75" width="48" height="218.25" fill="#4471ed"/>
+<text x="391.14" y="145.75" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">58.2</text>
+<rect x="417.14" y="146.88" width="48" height="223.12" fill="#4471ed"/>
+<text x="441.14" y="140.88" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">59.5</text>
+<rect x="467.14" y="128.12" width="48" height="241.88" fill="#4471ed"/>
+<text x="491.14" y="122.12" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">64.5</text>
+<rect x="517.14" y="150.25" width="48" height="219.75" fill="#4471ed"/>
+<text x="541.14" y="144.25" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">58.6</text>
+<rect x="567.14" y="148.75" width="48" height="221.25" fill="#4471ed"/>
+<text x="591.14" y="142.75" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">59.0</text>
+<rect x="617.14" y="139.75" width="48" height="230.25" fill="#4471ed"/>
+<text x="641.14" y="133.75" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">61.4</text>
+<text x="291.14" y="392" fill="#00000066" font-size="12" text-anchor="middle">Zig</text>
+<text x="341.14" y="392" fill="#00000066" font-size="12" text-anchor="middle">Rust</text>
+<text x="391.14" y="392" fill="#00000066" font-size="12" text-anchor="middle">C</text>
+<text x="441.14" y="392" fill="#00000066" font-size="12" text-anchor="middle">Java</text>
+<text x="491.14" y="392" fill="#00000066" font-size="12" text-anchor="middle">Ruby</text>
+<text x="541.14" y="392" fill="#00000066" font-size="12" text-anchor="middle">C#</text>
+<text x="591.14" y="392" fill="#00000066" font-size="12" text-anchor="middle">Node.js</text>
+<text x="641.14" y="392" fill="#00000066" font-size="12" text-anchor="middle">Python</text>
+<text x="466.14" y="420" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle">Language</text>
+</svg>

@@ -17,14 +17,14 @@
 <line x1="101.26" y1="70" x2="856" y2="70" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
 <text x="91.26" y="74" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">10,000</text>
 <text x="36" y="220" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Time (ms, log scale)</text>
-<rect x="255.63" y="172.03" width="48" height="197.97" fill="#7e59e4"/>
-<rect x="305.63" y="230.35" width="48" height="139.65" fill="#4471ed"/>
-<rect x="371.63" y="113.06" width="48" height="256.94" fill="#7e59e4"/>
-<rect x="421.63" y="172.55" width="48" height="197.45" fill="#4471ed"/>
-<rect x="487.63" y="115.81" width="48" height="254.19" fill="#7e59e4"/>
-<rect x="537.63" y="175.6" width="48" height="194.4" fill="#4471ed"/>
-<rect x="603.63" y="277.74" width="48" height="92.26" fill="#7e59e4"/>
-<rect x="653.63" y="332.24" width="48" height="37.76" fill="#4471ed"/>
+<rect x="255.63" y="173.44" width="48" height="196.56" fill="#7e59e4"/>
+<rect x="305.63" y="229.83" width="48" height="140.17" fill="#4471ed"/>
+<rect x="371.63" y="113.09" width="48" height="256.91" fill="#7e59e4"/>
+<rect x="421.63" y="171.07" width="48" height="198.93" fill="#4471ed"/>
+<rect x="487.63" y="115.9" width="48" height="254.1" fill="#7e59e4"/>
+<rect x="537.63" y="175.78" width="48" height="194.22" fill="#4471ed"/>
+<rect x="603.63" y="278.39" width="48" height="91.61" fill="#7e59e4"/>
+<rect x="653.63" y="332.35" width="48" height="37.65" fill="#4471ed"/>
 <text x="304.63" y="390" fill="#0000008f" font-size="12" text-anchor="middle">Key generation</text>
 <text x="420.63" y="390" fill="#0000008f" font-size="12" text-anchor="middle">Signing</text>
 <text x="536.63" y="390" fill="#0000008f" font-size="12" text-anchor="middle">Signer, 1 thread</text>

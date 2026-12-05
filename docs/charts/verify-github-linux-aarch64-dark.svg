@@ -13,24 +13,24 @@
 <line x1="76.28" y1="70" x2="856" y2="70" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
 <text x="66.28" y="74" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">80</text>
 <text x="36" y="220" fill="#ffffffa3" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Verification time (µs)</text>
-<rect x="242.14" y="140.43" width="48" height="229.57" fill="#7498fb"/>
-<text x="266.14" y="134.43" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">61.2</text>
-<rect x="292.14" y="142.32" width="48" height="227.68" fill="#7498fb"/>
-<text x="316.14" y="136.32" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">60.7</text>
-<rect x="342.14" y="129.12" width="48" height="240.88" fill="#7498fb"/>
-<text x="366.14" y="123.12" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">64.2</text>
-<rect x="392.14" y="134.79" width="48" height="235.21" fill="#7498fb"/>
-<text x="416.14" y="128.79" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">62.7</text>
-<rect x="442.14" y="138.39" width="48" height="231.61" fill="#7498fb"/>
-<text x="466.14" y="132.39" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">61.8</text>
-<rect x="492.14" y="116.46" width="48" height="253.54" fill="#7498fb"/>
-<text x="516.14" y="110.46" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">67.6</text>
-<rect x="542.14" y="138.24" width="48" height="231.76" fill="#7498fb"/>
-<text x="566.14" y="132.24" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">61.8</text>
-<rect x="592.14" y="134.67" width="48" height="235.33" fill="#7498fb"/>
-<text x="616.14" y="128.67" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">62.8</text>
-<rect x="642.14" y="126.03" width="48" height="243.97" fill="#7498fb"/>
-<text x="666.14" y="120.03" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">65.1</text>
+<rect x="242.14" y="141.53" width="48" height="228.47" fill="#7498fb"/>
+<text x="266.14" y="135.53" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">60.9</text>
+<rect x="292.14" y="131.31" width="48" height="238.69" fill="#7498fb"/>
+<text x="316.14" y="125.31" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">63.7</text>
+<rect x="342.14" y="140.39" width="48" height="229.61" fill="#7498fb"/>
+<text x="366.14" y="134.39" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">61.2</text>
+<rect x="392.14" y="140.66" width="48" height="229.34" fill="#7498fb"/>
+<text x="416.14" y="134.66" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">61.2</text>
+<rect x="442.14" y="133.53" width="48" height="236.47" fill="#7498fb"/>
+<text x="466.14" y="127.53" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">63.1</text>
+<rect x="492.14" y="119.12" width="48" height="250.88" fill="#7498fb"/>
+<text x="516.14" y="113.12" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">66.9</text>
+<rect x="542.14" y="133.7" width="48" height="236.3" fill="#7498fb"/>
+<text x="566.14" y="127.7" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">63.0</text>
+<rect x="592.14" y="140.63" width="48" height="229.37" fill="#7498fb"/>
+<text x="616.14" y="134.63" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">61.2</text>
+<rect x="642.14" y="125.34" width="48" height="244.66" fill="#7498fb"/>
+<text x="666.14" y="119.34" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">65.2</text>
 <text x="266.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Zig</text>
 <text x="316.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Rust</text>
 <text x="366.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Go</text>

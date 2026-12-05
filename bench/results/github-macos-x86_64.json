@@ -2,7 +2,7 @@
  "platform": "github-macos-x86_64",
  "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
  "cores": 4,
- "library_commit": "1396968bb2c0",
+ "library_commit": "d9ba8f45466c",
  "os": "Darwin",
  "arch": "x86_64",
  "statistic": "median",
@@ -26,14 +26,14 @@
    "runs": 15,
    "cpu_list": "",
    "load_average_before": [
-    8.48,
-    8.32,
-    8.62
+    5.88,
+    3.35,
+    4.52
    ],
    "load_average_after": [
-    3.52,
-    2.96,
-    2.81
+    2.66,
+    2.74,
+    2.84
    ],
    "failed": []
   }
@@ -44,648 +44,648 @@
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 135,
-   "median_ms": 14.009,
-   "min_ms": 13.351
+   "median_ms": 10.785,
+   "min_ms": 9.306
   },
   {
    "language": "C#",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 135,
-   "median_ms": 15.532295,
-   "min_ms": 12.543448
+   "median_ms": 10.131581,
+   "min_ms": 9.315418
   },
   {
    "language": "Go",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 135,
-   "median_ms": 14.215813,
-   "min_ms": 12.974115
+   "median_ms": 10.330184,
+   "min_ms": 9.341139
   },
   {
    "language": "Java",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 135,
-   "median_ms": 14.800355,
-   "min_ms": 12.15706
+   "median_ms": 9.783512,
+   "min_ms": 9.328279
   },
   {
    "language": "Node.js",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 135,
-   "median_ms": 15.292646,
-   "min_ms": 12.530968
+   "median_ms": 9.822877,
+   "min_ms": 9.328331
   },
   {
    "language": "Python",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 135,
-   "median_ms": 14.954159,
-   "min_ms": 10.315019
+   "median_ms": 9.937246,
+   "min_ms": 9.353531
   },
   {
    "language": "Ruby",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 135,
-   "median_ms": 14.917,
-   "min_ms": 12.55
+   "median_ms": 10.296,
+   "min_ms": 9.342
   },
   {
    "language": "Rust",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 135,
-   "median_ms": 15.348841,
-   "min_ms": 13.339705
+   "median_ms": 10.303384,
+   "min_ms": 9.046698
   },
   {
    "language": "Swift",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 135,
-   "median_ms": 13.973197,
-   "min_ms": 12.547809
+   "median_ms": 10.04471,
+   "min_ms": 9.308799
   },
   {
    "language": "WebAssembly",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 135,
-   "median_ms": 123.749109,
-   "min_ms": 88.200202
+   "median_ms": 80.657612,
+   "min_ms": 78.937352
   },
   {
    "language": "Zig",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
    "runs": 135,
-   "median_ms": 14.460509,
-   "min_ms": 10.303891
+   "median_ms": 10.00649,
+   "min_ms": 9.325148
   },
   {
    "language": "C",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 135,
-   "median_ms": 196.033,
-   "min_ms": 167.566
+   "median_ms": 153.13,
+   "min_ms": 142.564
   },
   {
    "language": "C#",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 135,
-   "median_ms": 206.430604,
-   "min_ms": 157.576928
+   "median_ms": 148.446808,
+   "min_ms": 142.29204
   },
   {
    "language": "Go",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 135,
-   "median_ms": 219.204096,
-   "min_ms": 170.474948
+   "median_ms": 151.837489,
+   "min_ms": 141.696174
   },
   {
    "language": "Java",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 135,
-   "median_ms": 198.765603,
-   "min_ms": 153.2308
+   "median_ms": 149.851522,
+   "min_ms": 141.250117
   },
   {
    "language": "Node.js",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 135,
-   "median_ms": 223.036238,
-   "min_ms": 158.051471
+   "median_ms": 147.314101,
+   "min_ms": 141.838245
   },
   {
    "language": "Python",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 135,
-   "median_ms": 218.62086,
-   "min_ms": 161.103138
+   "median_ms": 145.686121,
+   "min_ms": 141.796942
   },
   {
    "language": "Ruby",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 135,
-   "median_ms": 223.746,
-   "min_ms": 165.414
+   "median_ms": 148.145,
+   "min_ms": 140.778
   },
   {
    "language": "Rust",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 135,
-   "median_ms": 209.395124,
-   "min_ms": 166.100025
+   "median_ms": 149.498009,
+   "min_ms": 141.268386
   },
   {
    "language": "Swift",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 135,
-   "median_ms": 206.188614,
-   "min_ms": 166.009751
+   "median_ms": 149.17268,
+   "min_ms": 141.773436
   },
   {
    "language": "WebAssembly",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 135,
-   "median_ms": 1846.138292,
-   "min_ms": 1337.794784
+   "median_ms": 1249.083821,
+   "min_ms": 1224.229924
   },
   {
    "language": "Zig",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
    "runs": 135,
-   "median_ms": 185.232098,
-   "min_ms": 147.635791
+   "median_ms": 145.875942,
+   "min_ms": 131.719031
   },
   {
    "language": "C",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 135,
-   "median_ms": 132.129,
-   "min_ms": 117.15
+   "median_ms": 111.078,
+   "min_ms": 106.148
   },
   {
    "language": "C#",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 135,
-   "median_ms": 148.415532,
-   "min_ms": 120.673055
+   "median_ms": 110.829982,
+   "min_ms": 105.292359
   },
   {
    "language": "Go",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 135,
-   "median_ms": 153.209767,
-   "min_ms": 117.334173
+   "median_ms": 113.668024,
+   "min_ms": 106.421513
   },
   {
    "language": "Java",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 135,
-   "median_ms": 180.779841,
-   "min_ms": 120.499075
+   "median_ms": 109.763518,
+   "min_ms": 105.746975
   },
   {
    "language": "Node.js",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 135,
-   "median_ms": 163.635436,
-   "min_ms": 118.157155
+   "median_ms": 109.951768,
+   "min_ms": 105.590373
   },
   {
    "language": "Python",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 135,
-   "median_ms": 163.073474,
-   "min_ms": 117.249643
+   "median_ms": 109.354111,
+   "min_ms": 104.933202
   },
   {
    "language": "Ruby",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 135,
-   "median_ms": 153.745,
-   "min_ms": 118.969
+   "median_ms": 114.975,
+   "min_ms": 106.098
   },
   {
    "language": "Rust",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 135,
-   "median_ms": 159.610065,
-   "min_ms": 120.309089
+   "median_ms": 112.271952,
+   "min_ms": 104.749356
   },
   {
    "language": "Swift",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 135,
-   "median_ms": 135.601856,
-   "min_ms": 117.193246
+   "median_ms": 115.095502,
+   "min_ms": 105.949207
   },
   {
    "language": "WebAssembly",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 135,
-   "median_ms": 1628.779946,
-   "min_ms": 1181.935948
+   "median_ms": 1091.988407,
+   "min_ms": 1070.709757
   },
   {
    "language": "Zig",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
    "runs": 135,
-   "median_ms": 138.116242,
-   "min_ms": 115.932363
+   "median_ms": 111.789166,
+   "min_ms": 105.953599
   },
   {
    "language": "C",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 135,
-   "median_ms": 51.435,
-   "min_ms": 38.306
+   "median_ms": 33.45,
+   "min_ms": 27.221
   },
   {
    "language": "C#",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 135,
-   "median_ms": 61.041392,
-   "min_ms": 38.387784
+   "median_ms": 33.627107,
+   "min_ms": 27.624989
   },
   {
    "language": "Go",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 135,
-   "median_ms": 53.209739,
-   "min_ms": 37.256585
+   "median_ms": 32.361473,
+   "min_ms": 27.578329
   },
   {
    "language": "Java",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 135,
-   "median_ms": 60.646453,
-   "min_ms": 39.914957
+   "median_ms": 30.955991,
+   "min_ms": 27.093952
   },
   {
    "language": "Node.js",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 135,
-   "median_ms": 62.216421,
-   "min_ms": 39.872508
+   "median_ms": 32.399628,
+   "min_ms": 28.105467
   },
   {
    "language": "Python",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 135,
-   "median_ms": 59.016303,
-   "min_ms": 36.129
+   "median_ms": 29.980997,
+   "min_ms": 27.193045
   },
   {
    "language": "Ruby",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 135,
-   "median_ms": 46.126,
-   "min_ms": 38.421
+   "median_ms": 34.336,
+   "min_ms": 27.948
   },
   {
    "language": "Rust",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 135,
-   "median_ms": 59.843031,
-   "min_ms": 37.164234
+   "median_ms": 31.412893,
+   "min_ms": 28.32779
   },
   {
    "language": "Swift",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 135,
-   "median_ms": 57.9234,
-   "min_ms": 37.189779
+   "median_ms": 31.675295,
+   "min_ms": 27.634677
   },
   {
    "language": "Zig",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
    "runs": 135,
-   "median_ms": 54.922317,
-   "min_ms": 38.510874
+   "median_ms": 34.030247,
+   "min_ms": 27.486047
   },
   {
    "language": "C",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 1350,
-   "median_ms": 0.145,
-   "min_ms": 0.112
+   "median_ms": 0.105,
+   "min_ms": 0.099
   },
   {
    "language": "C#",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 1350,
-   "median_ms": 0.13675,
-   "min_ms": 0.118076
+   "median_ms": 0.105053,
+   "min_ms": 0.096869
   },
   {
    "language": "Go",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 1350,
-   "median_ms": 0.151719,
-   "min_ms": 0.11132
+   "median_ms": 0.114172,
+   "min_ms": 0.095289
   },
   {
    "language": "Java",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 1350,
-   "median_ms": 0.150005,
-   "min_ms": 0.115846
+   "median_ms": 0.107054,
+   "min_ms": 0.097661
   },
   {
    "language": "Node.js",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 1350,
-   "median_ms": 0.151535,
-   "min_ms": 0.110374
+   "median_ms": 0.102975,
+   "min_ms": 0.098142
   },
   {
    "language": "Python",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 1350,
-   "median_ms": 0.155894,
-   "min_ms": 0.12497
+   "median_ms": 0.111408,
+   "min_ms": 0.101524
   },
   {
    "language": "Ruby",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 1350,
-   "median_ms": 0.149,
-   "min_ms": 0.125
+   "median_ms": 0.117,
+   "min_ms": 0.107
   },
   {
    "language": "Rust",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 1350,
-   "median_ms": 0.145673,
-   "min_ms": 0.12492
+   "median_ms": 0.103814,
+   "min_ms": 0.099567
   },
   {
    "language": "Swift",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 1350,
-   "median_ms": 0.143474,
-   "min_ms": 0.112711
+   "median_ms": 0.104769,
+   "min_ms": 0.098953
   },
   {
    "language": "WebAssembly",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 1350,
-   "median_ms": 0.863204,
-   "min_ms": 0.652489
+   "median_ms": 0.632019,
+   "min_ms": 0.579877
   },
   {
    "language": "Zig",
    "platform": "github-macos-x86_64",
    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
    "cores": 4,
-   "library_commit": "1396968bb2c0",
+   "library_commit": "d9ba8f45466c",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
    "runs": 1350,
-   "median_ms": 0.139526,
-   "min_ms": 0.112403
+   "median_ms": 0.102577,
+   "min_ms": 0.100276
   }
  ]
 }

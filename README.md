@@ -159,6 +159,29 @@ with the load.
 
 Same machine and method.
 
+### GitHub runners
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/runners-sign-dark.svg">
+  <img alt="Zig signing time by GitHub runner" src="docs/charts/runners-sign-light.svg" width="880">
+</picture>
+
+The six GitHub-hosted runners of [bench.yml](.github/workflows/bench.yml), each
+with the CPU model the job reported: ubuntu-24.04 (Intel Xeon 6975P-C), ubuntu-24.04-arm
+(Neoverse-N2), macos-15 (Apple M1, virtual), macos-15-intel (Intel Core i7-8700B),
+windows-2025 (AMD EPYC 7763) and windows-11-arm (Cobalt 100), with 3 or 4 vCPUs;
+medians of 9 interleaved rounds of 15 runs on shared runners, which are noisy and
+change hardware between runs. On windows-11-arm the native Zig build is about 9 times
+slower than the other languages there, which call the C library (98 ms per one-shot
+signature); [docs/charts](docs/charts/README.md) shows every language on each runner.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/charts/runners-verify-dark.svg">
+  <img alt="Zig verification time by GitHub runner" src="docs/charts/runners-verify-light.svg" width="880">
+</picture>
+
+Same runners and method.
+
 ### Other SLH-DSA implementations
 
 <picture>
