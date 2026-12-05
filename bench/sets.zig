@@ -1,7 +1,11 @@
-//! zig build bench-sets -Doptimize=ReleaseFast [-- --set NAME --runs N --phases]: keygen, sign and
-//! verify of every SLH-DSA-SHA2 parameter set on one thread. Each operation reports the
-//! median and fastest wall time and TSC cycles, and the median user-mode cycles and
-//! instructions from the kernel's performance counters when the system grants them.
+//! zig build bench-sets -Doptimize=ReleaseFast [-Dunsafe_unhardened_bench=true] [-- --set NAME
+//! --runs N --phases --threads T --cached]: keygen, sign and verify of every SLH-DSA-SHA2
+//! parameter set on one thread; with --threads T also scheduled signing on a pool of T
+//! threads ("sched"), and with --cached on the 2-layer key cache ("cached", after its build);
+//! with -Dunsafe_unhardened_bench=true each signing row also runs without its self-checks
+//! ("-unh"). Each operation reports the median and fastest wall time and TSC cycles, and the
+//! median user-mode cycles and instructions of the calling thread from the kernel's
+//! performance counters when the system grants them.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -15,6 +19,11 @@ const sets = .{
     slhdsa.SlhDsaSha2_128s, slhdsa.SlhDsaSha2_128f, slhdsa.SlhDsaSha2_192s,
     slhdsa.SlhDsaSha2_192f, slhdsa.SlhDsaSha2_256s, slhdsa.SlhDsaSha2_256f,
 };
+/// Every logical core of a two-socket server.
+const workers_max = 191;
+const BenchPool = slhdsa.Pool(workers_max);
+const cached_layers = 2;
+const unhardened_available = slhdsa.hardening.unhardened_available;
 const runs_default = 9;
 const runs_max = 401;
 const verify_runs_factor = 10;
@@ -117,7 +126,9 @@ fn report(writer: *Io.Writer, set_name: []const u8, operation: []const u8, sampl
     });
 }
 
-fn benchSet(comptime Scheme: type, io: Io, writer: *Io.Writer, counters: *const Counters, runs: u32, phases: bool) !void {
+fn benchSet(comptime Scheme: type, io: Io, writer: *Io.Writer, counters: *const Counters, arguments: *const Arguments, pool: ?*BenchPool) !void {
+    const runs = arguments.runs;
+    const phases = arguments.phases;
     const name = Scheme.params.name;
     var samples: [runs_max]Sample = undefined;
     var seeds: [3]Scheme.Seed = undefined;
@@ -141,6 +152,18 @@ fn benchSet(comptime Scheme: type, io: Io, writer: *Io.Writer, counters: *const 
         std.mem.doNotOptimizeAway(&signature);
     }
     try report(writer, name, "sign", samples[0..runs]);
+    if (unhardened_available) {
+        var unhardened: Scheme.Signature = undefined;
+        for (samples[0..runs], 0..) |*sample, run| {
+            message[0] = @truncate(run);
+            const timer = Timer.begin(io, counters);
+            try Scheme.Unhardened.sign(&key_pair.secret_key, &message, "", null, &unhardened);
+            sample.* = timer.end();
+            std.mem.doNotOptimizeAway(&unhardened);
+        }
+        try report(writer, name, "sign-unh", samples[0..runs]);
+    }
+    if (pool) |runner| try benchScheduled(Scheme, io, writer, counters, arguments, runner, &key_pair.secret_key);
     const verify_runs = @min(runs_max, runs * verify_runs_factor);
     for (samples[0..verify_runs]) |*sample| {
         const timer = Timer.begin(io, counters);
@@ -154,10 +177,10 @@ fn benchSet(comptime Scheme: type, io: Io, writer: *Io.Writer, counters: *const 
     if (phases) try benchKernels(Scheme, io, writer, &key_pair.secret_key);
 }
 
-const Arguments = struct { set: ?[]const u8, runs: u32, phases: bool };
+const Arguments = struct { set: ?[]const u8, runs: u32, phases: bool, threads: u32, cached: bool };
 
 fn parseArguments(args: std.process.Args) !Arguments {
-    var arguments: Arguments = .{ .set = null, .runs = runs_default, .phases = false };
+    var arguments: Arguments = .{ .set = null, .runs = runs_default, .phases = false, .threads = 0, .cached = false };
     var iterator = args.iterate();
     _ = iterator.skip();
     while (iterator.next()) |argument| {
@@ -167,9 +190,15 @@ fn parseArguments(args: std.process.Args) !Arguments {
             arguments.runs = try std.fmt.parseInt(u32, iterator.next() orelse return error.MissingValue, 10);
         } else if (std.mem.eql(u8, argument, "--phases")) {
             arguments.phases = true;
+        } else if (std.mem.eql(u8, argument, "--threads")) {
+            arguments.threads = try std.fmt.parseInt(u32, iterator.next() orelse return error.MissingValue, 10);
+        } else if (std.mem.eql(u8, argument, "--cached")) {
+            arguments.cached = true;
         } else return error.UnknownArgument;
     }
     if (arguments.runs == 0 or arguments.runs > runs_max) return error.RunsOutOfRange;
+    if (arguments.threads > BenchPool.threads_max) return error.ThreadsOutOfRange;
+    if (arguments.cached and arguments.threads == 0) return error.CachedNeedsThreads;
     return arguments;
 }
 
@@ -183,16 +212,82 @@ pub fn main(init: std.process.Init) !void {
     try writer.print("target {s} {s}, optimize {s}, kernels {s}, user counters {}\n", .{
         @tagName(builtin.cpu.arch), builtin.cpu.model.name, @tagName(builtin.mode), @tagName(slhdsa.kernels.backend.selected), counters.cycles.fd != null,
     });
+    var pool_storage: BenchPool = undefined;
+    const pool: ?*BenchPool = if (arguments.threads > 0) &pool_storage else null;
+    if (pool) |runner| try runner.init(io, arguments.threads - 1);
+    defer if (pool) |runner| runner.deinit();
     var matched = false;
     inline for (sets) |Scheme| {
         const selected = if (arguments.set) |wanted| std.mem.eql(u8, wanted, Scheme.params.name) else true;
         if (selected) {
             matched = true;
-            try benchSet(Scheme, io, writer, &counters, arguments.runs, arguments.phases);
+            try benchSet(Scheme, io, writer, &counters, &arguments, pool);
         }
     }
     if (!matched) return error.UnknownSet;
     try writer.flush();
+}
+
+/// Scheduled signing on the pool ("sched"), and with --cached on the 2-layer key cache
+/// after timing its build ("cached"); every signature equals the sequential one.
+fn benchScheduled(comptime Scheme: type, io: Io, writer: *Io.Writer, counters: *const Counters, arguments: *const Arguments, pool: *BenchPool, secret_key: *const Scheme.SecretKey) !void {
+    const name = Scheme.params.name;
+    const runs = arguments.runs;
+    const message: [message_bytes]u8 = @splat(0x24);
+    var expected: Scheme.Signature = undefined;
+    try Scheme.sign(secret_key, &message, "", null, &expected);
+    var samples: [runs_max]Sample = undefined;
+    const Uncached = Scheme.Scheduled(0);
+    var state: Uncached.State = .init;
+    try timeScheduled(Uncached, .hardened, io, counters, pool, &state, {}, secret_key, &message, &expected, samples[0..runs]);
+    try report(writer, name, "sched", samples[0..runs]);
+    if (unhardened_available) {
+        try timeScheduled(Uncached, .unhardened, io, counters, pool, &state, {}, secret_key, &message, &expected, samples[0..runs]);
+        try report(writer, name, "sched-unh", samples[0..runs]);
+    }
+    if (arguments.cached) {
+        const Cached = Scheme.Scheduled(cached_layers);
+        const cache = try std.heap.page_allocator.create(Cached.Cache);
+        defer std.heap.page_allocator.destroy(cache);
+        defer cache.zeroize();
+        const build_timer = Timer.begin(io, counters);
+        try cache.build(pool, secret_key);
+        samples[0] = build_timer.end();
+        try report(writer, name, "cache", samples[0..1]);
+        var cached_state: Cached.State = .init;
+        try timeScheduled(Cached, .hardened, io, counters, pool, &cached_state, cache, secret_key, &message, &expected, samples[0..runs]);
+        try report(writer, name, "cached", samples[0..runs]);
+        if (unhardened_available) {
+            try timeScheduled(Cached, .unhardened, io, counters, pool, &cached_state, cache, secret_key, &message, &expected, samples[0..runs]);
+            try report(writer, name, "cached-unh", samples[0..runs]);
+        }
+    }
+    try writer.flush();
+}
+
+fn timeScheduled(
+    comptime Signer: type,
+    comptime mode: slhdsa.hardening.Mode,
+    io: Io,
+    counters: *const Counters,
+    pool: *BenchPool,
+    state: *Signer.State,
+    cache: Signer.CachePointer,
+    secret_key: anytype,
+    message: []const u8,
+    expected: anytype,
+    samples: []Sample,
+) !void {
+    var signature: @TypeOf(expected.*) = undefined;
+    for (samples) |*sample| {
+        const timer = Timer.begin(io, counters);
+        switch (mode) {
+            .hardened => try Signer.sign(pool, state, cache, secret_key, message, "", null, &signature),
+            .unhardened => if (comptime unhardened_available) try Signer.Unhardened.sign(pool, state, cache, secret_key, message, "", null, &signature) else unreachable,
+        }
+        sample.* = timer.end();
+        if (!std.mem.eql(u8, &signature, expected)) return error.SignatureMismatch;
+    }
 }
 
 /// Times one FORS signature, one FORS public key and one XMSS layer signature of the key

@@ -5,7 +5,9 @@
 //! fastest wall time, TSC cycles, and the user-mode cycles and instructions of the calling
 //! thread from the kernel's performance counters when they are readable (on one thread
 //! these are the whole cost). Every signature is checked against the first one. --samples 1
-//! also prints every run, so interleaved invocations of two builds can be pooled.
+//! also prints every run, so interleaved invocations of two builds can be pooled. With
+//! -Dunsafe_unhardened_bench=true each signing operation also runs without its self-checks
+//! (sign_unh, scheduled_unh, cached_unh).
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -16,7 +18,9 @@ const params = slhdsa.params;
 const linux = std.os.linux;
 const Io = std.Io;
 
-const workers_max = 7;
+/// Every logical core of a two-socket server.
+const workers_max = 191;
+const unhardened_available = slhdsa.hardening.unhardened_available;
 const BenchPool = slhdsa.Pool(workers_max);
 const runs_max = 401;
 const runs_default = 9;
@@ -31,7 +35,7 @@ const shake_sets = [_]params.Params{
 };
 const set_names = [_][]const u8{ "128s", "128f", "192s", "192f", "256s", "256f" };
 
-const Operation = enum { keygen, sign, scheduled, cached, verify };
+const Operation = enum { keygen, sign, scheduled, cached, verify, sign_unh, scheduled_unh, cached_unh };
 
 const Sample = struct { nanoseconds: u64, tsc: u64, cycles: u64, instructions: u64 };
 
@@ -204,6 +208,15 @@ fn benchSet(comptime p: params.Params, comptime set_name: []const u8, io: Io, wr
             if (!std.mem.eql(u8, &signature, &expected)) return error.SignatureMismatch;
         }
         try report(writer, set_name, .sign, 1, samples[0..runs], arguments.print_samples);
+        if (unhardened_available) {
+            for (samples[0..runs]) |*sample| {
+                const timer = Timer.begin(io, counters);
+                try Scheme.Unhardened.sign(&key_pair.secret_key, message, "", null, &signature);
+                sample.* = timer.end();
+                if (!std.mem.eql(u8, &signature, &expected)) return error.SignatureMismatch;
+            }
+            try report(writer, set_name, .sign_unh, 1, samples[0..runs], arguments.print_samples);
+        }
     }
     if (wanted(arguments, .scheduled)) try benchScheduled(p, set_name, io, writer, arguments, pool, counters, &key_pair.secret_key, &expected);
     if (wanted(arguments, .cached)) try benchCached(p, set_name, io, writer, arguments, pool, counters, &key_pair.secret_key, &expected);
@@ -232,6 +245,14 @@ fn benchScheduled(comptime p: params.Params, comptime set_name: []const u8, io: 
         if (!std.mem.eql(u8, &signature, expected)) return error.SignatureMismatch;
     }
     try report(writer, set_name, .scheduled, pool.threadCount(), samples[0..arguments.runs], arguments.print_samples);
+    if (!unhardened_available) return;
+    for (samples[0..arguments.runs]) |*sample| {
+        const timer = Timer.begin(io, counters);
+        try Uncached.Unhardened.sign(pool, &state, {}, secret_key, message, "", null, &signature);
+        sample.* = timer.end();
+        if (!std.mem.eql(u8, &signature, expected)) return error.SignatureMismatch;
+    }
+    try report(writer, set_name, .scheduled_unh, pool.threadCount(), samples[0..arguments.runs], arguments.print_samples);
 }
 
 fn benchCached(comptime p: params.Params, comptime set_name: []const u8, io: Io, writer: *Io.Writer, arguments: *const Arguments, pool: *BenchPool, counters: *const Counters, secret_key: *const slhdsa.SlhDsa(p).SecretKey, expected: *const slhdsa.SlhDsa(p).Signature) !void {
@@ -253,6 +274,14 @@ fn benchCached(comptime p: params.Params, comptime set_name: []const u8, io: Io,
         if (!std.mem.eql(u8, &signature, expected)) return error.SignatureMismatch;
     }
     try report(writer, set_name, .cached, pool.threadCount(), samples[0..arguments.runs], arguments.print_samples);
+    if (!unhardened_available) return;
+    for (samples[0..arguments.runs]) |*sample| {
+        const timer = Timer.begin(io, counters);
+        try Cached.Unhardened.sign(pool, &state, cache, secret_key, message, "", null, &signature);
+        sample.* = timer.end();
+        if (!std.mem.eql(u8, &signature, expected)) return error.SignatureMismatch;
+    }
+    try report(writer, set_name, .cached_unh, pool.threadCount(), samples[0..arguments.runs], arguments.print_samples);
 }
 
 pub fn main(init: std.process.Init) !void {
