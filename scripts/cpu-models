@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Runtime CPU dispatch on older and narrower x86_64 CPUs, under qemu-x86_64 CPU models.
+#
+#   scripts/cpu-models [--jobs N]
+#
+# Builds, for the baseline x86_64 CPU, the C ABI test binary (static, dispatched library,
+# quick round trips and KATs), the C ABI unit tests, and the Zig unit and KAT tests; runs
+# each under every model below and requires the C ABI library to pick the variant listed
+# for it. The models cover the portable path, AVX2 without SHA-NI, SHA-NI without AVX
+# and SHA-NI with AVX2. qemu's TCG emulates no AVX-512 (through qemu 9), so models with
+# AVX-512 pick an AVX2 or SHA-NI variant here; the AVX-512 variants run natively in
+# scripts/check. Needs qemu-x86_64 (Debian/Ubuntu: qemu-user; checked with qemu 8.2). Takes about
+# 25 minutes with a core per model.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ZIG="${ZIG:-zig}"
+jobs=8
+while [ $# -gt 0 ]; do
+    case "$1" in
+    --jobs) jobs="$2"; shift 2 ;;
+    *) echo "usage: $0 [--jobs N]" >&2; exit 2 ;;
+    esac
+done
+command -v qemu-x86_64 >/dev/null || { echo "cpu-models: qemu-x86_64 not on PATH" >&2; exit 1; }
+# Model, then the variant the dispatched library must pick on it.
+models=(
+    "Nehalem portable"
+    "SandyBridge portable"
+    "Haswell avx2"
+    "Skylake-Server avx2"
+    "Snowridge sha_ni"
+    "EPYC-Rome sha_ni"
+    "SapphireRapids sha_ni"
+)
+out="$(pwd)/output/cpu-models"
+rm -rf "$out/logs"
+mkdir -p "$out/logs"
+# Private caches: the binaries are the only ones of their names there. The shared C ABI
+# test needs a musl loader to run on a glibc host, so only the static one is used.
+"$ZIG" build test-ffi -Dtarget=x86_64-linux-musl -Dffi-quick=true --cache-dir "$out/ffi-cache" >"$out/logs/ffi-build.log" 2>&1 || true
+"$ZIG" build test -Doptimize=ReleaseSafe -Dtarget=x86_64-linux -Dcpu=x86_64 --cache-dir "$out/zig-cache" >"$out/logs/zig-build.log" 2>&1 || {
+    echo "cpu-models: zig build test for the baseline CPU failed" >&2
+    tail -n 40 "$out/logs/zig-build.log" >&2
+    exit 1
+}
+newest() { find "$1" -type f -name "$2" -perm -u+x -printf '%T@ %p\n' | sort -n | tail -n 1 | cut -d' ' -f2-; }
+ffi_static="$(newest "$out/ffi-cache" test-ffi-static)"
+ffi_unit="$(newest "$out/ffi-cache" ffi-unit)"
+ffi_kat="$(find "$out/ffi-cache" -type f -name ffi-kat.txt | head -n 1)"
+zig_unit="$(newest "$out/zig-cache" test)"
+zig_kat="$(newest "$out/zig-cache" kat)"
+for binary in "$ffi_static" "$ffi_unit" "$ffi_kat" "$zig_unit" "$zig_kat"; do
+    if [ ! -f "$binary" ]; then
+        echo "cpu-models: a test binary did not build; see $out/logs/*-build.log" >&2
+        exit 1
+    fi
+done
+
+# shellcheck disable=SC2329 # runs through xargs
+run_model() {
+    local model="$1" expected="$2" log="$out/logs/$1.log" start failed=0 picked
+    start=$(date +%s)
+    {
+        qemu-x86_64 -cpu "$model" "$ffi_static" "$ffi_kat" quick "variant=$expected" || failed=$((failed + 1))
+        qemu-x86_64 -cpu "$model" "$ffi_unit" || failed=$((failed + 1))
+        qemu-x86_64 -cpu "$model" "$zig_unit" || failed=$((failed + 1))
+        qemu-x86_64 -cpu "$model" "$zig_kat" || failed=$((failed + 1))
+        echo "failed binaries: $failed"
+    } >"$log" 2>&1
+    picked="$(grep -m 1 '^cpu variant:' "$log" | cut -d' ' -f3)"
+    failed="$(grep -m 1 '^failed binaries:' "$log" | cut -d' ' -f3)"
+    printf '%-5s %-16s picked %-10s (want %-10s) %s of 4 binaries failed  %ss\n' \
+        "$([ "$failed" = 0 ] && echo green || echo red)" "$model" "$picked" "$expected" "$failed" "$(($(date +%s) - start))"
+    [ "$failed" = 0 ]
+}
+export -f run_model
+export out ffi_static ffi_unit ffi_kat zig_unit zig_kat
+
+status=0
+printf '%s\n' "${models[@]}" | xargs -P "$jobs" -L 1 bash -c 'run_model "$1" "$2"' _ || status=1
+if [ "$status" -ne 0 ]; then echo "cpu-models: failures; logs in $out/logs"; fi
+exit "$status"
