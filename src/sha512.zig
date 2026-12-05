@@ -7,6 +7,7 @@ const assert = std.debug.assert;
 
 pub const multi = @import("sha512/multi.zig");
 pub const aarch64 = @import("sha512/aarch64.zig");
+pub const scheduled = @import("sha512/scheduled.zig");
 
 pub const block_bytes = 128;
 pub const digest_bytes = 64;
@@ -55,6 +56,13 @@ pub const round_constants = [rounds_count]u64{
 pub fn compress(state: *State, block: *const [block_bytes]u8) void {
     if (aarch64.enabled_comptime) return aarch64.compress(state, block);
     compressPortable(state, block);
+}
+
+/// Compresses whole blocks in order: on x86_64 with AVX-512 or AVX2 with the schedules of
+/// several blocks computed together (sha512/scheduled.zig), else block by block.
+pub fn compressBlocks(state: *State, blocks: []const [block_bytes]u8) void {
+    if (!aarch64.enabled_comptime and scheduled.enabled_comptime) return scheduled.compressBlocks(state, blocks);
+    for (blocks) |*block| compress(state, block);
 }
 
 inline fn rotr(x: u64, comptime bits: u6) u64 {
@@ -149,9 +157,10 @@ pub const Streaming = struct {
             compress(&self.state, &self.buffer);
             self.buffered_bytes = 0;
         }
-        while (rest.len >= block_bytes) {
-            compress(&self.state, rest[0..block_bytes]);
-            rest = rest[block_bytes..];
+        const full_bytes = rest.len - rest.len % block_bytes;
+        if (full_bytes > 0) {
+            compressBlocks(&self.state, @ptrCast(rest[0..full_bytes]));
+            rest = rest[full_bytes..];
         }
         @memcpy(self.buffer[0..rest.len], rest);
         self.buffered_bytes = @intCast(rest.len);
@@ -247,4 +256,5 @@ test "portable and selected compression agree" {
 test {
     _ = multi;
     _ = aarch64;
+    _ = scheduled;
 }
