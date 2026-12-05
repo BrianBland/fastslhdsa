@@ -67,6 +67,19 @@ signer's threads. Creating one with a cache costs more than one signature; keep 
 - The native library's ABI version is checked at load; an unsupported platform or a missing
   library is a clear `SlhDsaLibraryException`. Nothing is downloaded.
 
+## Overhead
+
+The binding adds no copies: inputs are pinned spans, outputs are written in place. Measured
+with `scripts/bench.sh 9` (SLH-DSA-SHA2-128s, C and .NET runs interleaved on the same shared
+library, median of 9 run medians, Xeon Platinum 8488C, `avx512_sha` path, pinned cores):
+
+| operation | C | .NET | overhead |
+| --- | --- | --- | --- |
+| sign, one-shot (1 thread) | 60,501 µs | 60,510 µs | +0.01% |
+| Signer, 1 thread, 2 cached layers | 45,568 µs | 45,576 µs | +0.02% |
+| Signer, 4 threads, 2 cached layers | 11,493 µs | 11,498 µs | +0.05% |
+| verify | 42.7 µs | 43.3 µs | +1.4% |
+
 ## Tests and benchmarks
 
 ```sh
