@@ -332,26 +332,51 @@ pub fn Lanes(comptime lane_count: usize) type {
 
         /// Without ternary logic, reuses b ^ c, which is the previous round's a ^ b.
         inline fn majority(a: Word, b: Word, c: Word, a_xor_b: Word, b_xor_c: Word) Word {
-            if (ternary_logic_comptime and latency_bound) return majorityTernary(a, b, c);
+            if (ternary_logic_comptime and lane_count >= ternary_lanes_min) return majorityTernary(lane_count, a, b, c);
             if (ternary_logic_comptime) return (a & b) | (c & (a | b));
             return b ^ (a_xor_b & b_xor_c);
         }
-
-        /// The truth table of majority as one ternary-logic instruction: the compiler splits
-        /// (a & b) | (c & (a | b)) into two, which lengthens the round on one register per word.
-        const majority_truth_table = 0xe8;
-
-        inline fn majorityTernary(a: Word, b: Word, c: Word) Word {
-            comptime assert(latency_bound);
-            comptime assert(ternary_logic_comptime);
-            return asm (std.fmt.comptimePrint("vpternlogd ${d}, %[c], %[b], %[a]", .{majority_truth_table})
-                : [out] "=v" (-> Word),
-                : [a] "0" (a),
-                  [b] "v" (b),
-                  [c] "v" (c),
-            );
-        }
     };
+}
+
+/// The truth table of majority as one ternary-logic instruction: the compiler splits
+/// (a & b) | (c & (a | b)) into two, which lengthens the round on one register per word and
+/// costs an instruction (and a register copy) per register and round on wider words.
+const majority_truth_table = 0xe8;
+/// Fewest lanes given to the ternary-logic instruction: one 128-bit register.
+const ternary_lanes_min = 4;
+const majority_assembly = std.fmt.comptimePrint("vpternlogd ${d}, %[c], %[b], %[a]", .{majority_truth_table});
+
+/// Majority of words of count lanes, one vpternlogd per native register.
+inline fn majorityTernary(comptime count: usize, a: @Vector(count, u32), b: @Vector(count, u32), c: @Vector(count, u32)) @Vector(count, u32) {
+    comptime assert(ternary_logic_comptime);
+    comptime assert(count >= ternary_lanes_min);
+    if (count * word_bits <= native_vector_bits) {
+        return asm (majority_assembly
+            : [out] "=v" (-> @Vector(count, u32)),
+            : [a] "0" (a),
+              [b] "v" (b),
+              [c] "v" (c),
+        );
+    }
+    const half = count / 2;
+    const low_lanes = comptime halfMask(half, 0);
+    const high_lanes = comptime halfMask(half, half);
+    const low = majorityTernary(half, @shuffle(u32, a, undefined, low_lanes), @shuffle(u32, b, undefined, low_lanes), @shuffle(u32, c, undefined, low_lanes));
+    const high = majorityTernary(half, @shuffle(u32, a, undefined, high_lanes), @shuffle(u32, b, undefined, high_lanes), @shuffle(u32, c, undefined, high_lanes));
+    return @shuffle(u32, low, high, concatMask(half));
+}
+
+fn halfMask(comptime half: usize, comptime first: usize) [half]i32 {
+    var mask: [half]i32 = undefined;
+    for (&mask, 0..) |*lane, index| lane.* = @intCast(first + index);
+    return mask;
+}
+
+fn concatMask(comptime half: usize) [2 * half]i32 {
+    var mask: [2 * half]i32 = undefined;
+    for (&mask, 0..) |*lane, index| lane.* = if (index < half) @intCast(index) else ~@as(i32, @intCast(index - half));
+    return mask;
 }
 
 const test_seed: u64 = 0x5a256_0004;
