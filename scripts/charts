@@ -41,6 +41,7 @@ GROUP_GAP = 24
 VALUE_LABEL_SLOT_MIN = 34
 LINE_STROKE = 2
 POINT_RADIUS = 3.5
+POINT_LABEL_OFFSET = 7
 GRID_DASH = "2 4"
 REFERENCE_DASH = "6 4"
 REFERENCE_SWATCH = 16
@@ -249,7 +250,9 @@ class Chart:
     def layout(self, plot_left, plot_right):
         bars = len(self.bars())
         gaps = (len(self.groups) - 1) * GROUP_GAP
-        slot = min((plot_right - plot_left - gaps - 2 * BAR_GAP) / bars, BAR_WIDTH_MAX + BAR_GAP)
+        slot = (plot_right - plot_left - gaps - 2 * BAR_GAP) / bars
+        if not self.line:
+            slot = min(slot, BAR_WIDTH_MAX + BAR_GAP)
         used = slot * bars + gaps
         x = plot_left + (plot_right - plot_left - used) / 2
         slots = []
@@ -275,7 +278,9 @@ class Chart:
                 svg.circle(x + width / 2, top, bar.color)
             else:
                 svg.rect(x + BAR_GAP / 2, top, width - BAR_GAP, plot_bottom - top, bar.color)
-            if self.values and width >= VALUE_LABEL_SLOT_MIN:
+            if self.values and width >= VALUE_LABEL_SLOT_MIN and self.line:
+                svg.text(x + width / 2 + POINT_LABEL_OFFSET, top - POINT_LABEL_OFFSET, self.value_format(bar.value), "secondary", numeric=True)
+            elif self.values and width >= VALUE_LABEL_SLOT_MIN:
                 svg.text(x + width / 2, top - 6, self.value_format(bar.value), "secondary", anchor="middle", numeric=True)
         widest = max(text_width(bar.label, LABEL_SIZE) for bar, _, _ in bar_slots)
         label_top = plot_bottom + TICK_GAP
@@ -291,9 +296,16 @@ class Chart:
                 svg.text(anchor_x, anchor_y, bar.label, "tertiary", anchor="end", rotate=-45)
             bottom = label_top + widest * math.sqrt(0.5) + LABEL_SIZE
         if len(group_slots) > 1 or group_slots[0][0]:
-            for label, x, width in group_slots:
-                svg.text(x + width / 2, bottom + AXIS_NAME_GAP + LABEL_SIZE - 4, label, "secondary", anchor="middle")
-            bottom += AXIS_NAME_GAP + LABEL_LINE
+            widest_group = max(text_width(label, LABEL_SIZE) for label, _, _ in group_slots)
+            if all(text_width(label, LABEL_SIZE) <= width + GROUP_GAP - 8 for label, _, width in group_slots):
+                for label, x, width in group_slots:
+                    svg.text(x + width / 2, bottom + AXIS_NAME_GAP + LABEL_SIZE - 4, label, "secondary", anchor="middle")
+                bottom += AXIS_NAME_GAP + LABEL_LINE
+            else:
+                top = bottom + (AXIS_NAME_GAP if bottom > plot_bottom else TICK_GAP)
+                for label, x, width in group_slots:
+                    svg.text(x + width / 2 + 4, top + 4, label, "secondary", anchor="end", rotate=-45)
+                bottom = top + widest_group * math.sqrt(0.5) + LABEL_SIZE
         return bottom
 
     def draw_legend(self, svg, left, baseline):
@@ -345,7 +357,14 @@ def rows_of(document, language=None, parameter_set=MAIN_SET):
     return table
 
 
+def statistic_of(document):
+    """The row field the charts of a machine show: the median, or the minimum on a machine
+    shared with other work (bench/run --statistic min)."""
+    return document.get("statistic", "median") + "_ms"
+
+
 def language_charts(slug, document, order):
+    statistic = statistic_of(document)
     table = rows_of(document)
     present = [language for language in order if any(key[0] == language for key in table)]
     where = machine(document)
@@ -353,7 +372,7 @@ def language_charts(slug, document, order):
     groups = []
     legend = []
     for scenario, label, color in SIGN_SCENARIOS:
-        bars = [Bar(language, table[(language, MAIN_SET, scenario)]["median_ms"], color)
+        bars = [Bar(language, table[(language, MAIN_SET, scenario)][statistic], color)
                 for language in present if (language, MAIN_SET, scenario) in table]
         if bars:
             groups.append((label, bars))
@@ -362,7 +381,7 @@ def language_charts(slug, document, order):
         charts.append(Chart("sign-" + slug, "Signing time by language on " + where, "Signing time (ms)", "Language",
                             groups, values=False))
     for scenario, noun, name in (("verify", "Verification", "verify"), ("keygen", "Key generation", "keygen")):
-        entries = [(language, table[(language, MAIN_SET, scenario)]["median_ms"])
+        entries = [(language, table[(language, MAIN_SET, scenario)][statistic])
                    for language in present if (language, MAIN_SET, scenario) in table]
         if entries:
             bars, unit = time_bars(entries, "blue")
@@ -376,13 +395,14 @@ def short_set(name):
 
 
 def native_charts(slug, document):
+    statistic = statistic_of(document)
     table = rows_of(document, language="Zig", parameter_set=None)
     where = machine(document)
     charts = []
     complete = [name for name in SETS if (("Zig", name, "sign") in table and ("Zig", name, "verify") in table)]
     if len(complete) == len(SETS):
         scenarios = [entry for entry in SIGN_SCENARIOS if all(("Zig", name, entry[0]) in table for name in SETS)]
-        groups = [(short_set(name), [Bar(label, table[("Zig", name, scenario)]["median_ms"], color)
+        groups = [(short_set(name), [Bar(label, table[("Zig", name, scenario)][statistic], color)
                                      for scenario, label, color in scenarios]) for name in SETS]
         charts.append(Chart("sets-sign-" + slug, "Signing time by parameter set on " + where, "Signing time (ms, log scale)",
                             "Parameter set", [(label, bars) for label, bars in groups], log=True, values=False,
@@ -390,14 +410,14 @@ def native_charts(slug, document):
         charts[-1].groups = [(label, [Bar("", bar.value, bar.color) for bar in bars]) for label, bars in charts[-1].groups]
         for scenario, noun, name in (("verify", "Verification", "verify"), ("keygen", "Key generation", "keygen")):
             if all(("Zig", set_name, scenario) in table for set_name in SETS):
-                bars, unit = time_bars([(short_set(set_name), table[("Zig", set_name, scenario)]["median_ms"])
+                bars, unit = time_bars([(short_set(set_name), table[("Zig", set_name, scenario)][statistic])
                                         for set_name in SETS], "blue")
                 charts.append(Chart("sets-%s-%s" % (name, slug), "%s time by parameter set on %s" % (noun, where),
                                     "%s time (%s)" % (noun, unit), "Parameter set", [("", bars)]))
     threads = sorted(int(scenario.split("_")[1]) for language, set_name, scenario in table
                      if set_name == MAIN_SET and re.fullmatch(r"signer_\d+", scenario))
     if len(threads) >= 5:
-        bars = [Bar(str(count), table[("Zig", MAIN_SET, "signer_%d" % count)]["median_ms"], "blue") for count in threads]
+        bars = [Bar(str(count), table[("Zig", MAIN_SET, "signer_%d" % count)][statistic], "blue") for count in threads]
         charts.append(Chart("threads-" + slug, "Signing time by thread count on " + where, "Signing time (ms)",
                             "Threads", [("", bars)], line=True))
     return charts

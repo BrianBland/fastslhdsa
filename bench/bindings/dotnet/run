@@ -15,5 +15,7 @@ build_arguments=(-c Release -nologo -v quiet -o "$output")
 if [[ -n "${FASTSLHDSA_BENCH_BUILD_JOBS:-}" ]]; then
   build_arguments+=("-p:FastSlhDsaZigBuildArgs=-j$FASTSLHDSA_BENCH_BUILD_JOBS")
 fi
-dotnet build "$here/Harness.csproj" "${build_arguments[@]}" >&2
+if [ "${FASTSLHDSA_BENCH_SKIP_BUILD:-0}" != 1 ]; then
+  dotnet build "$here/Harness.csproj" "${build_arguments[@]}" >&2
+fi
 exec dotnet "$output/FastSlhDsa.BenchHarness.dll"

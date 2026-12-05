@@ -7,5 +7,7 @@ ZIG="${ZIG:-zig}"
 jobs=()
 if [ -n "${FASTSLHDSA_BENCH_BUILD_JOBS:-}" ]; then jobs=("-j${FASTSLHDSA_BENCH_BUILD_JOBS}"); fi
 here="bench/bindings/zig"
-(cd "$here" && "$ZIG" build "${jobs[@]}" -Doptimize=ReleaseFast --prefix .build/out --cache-dir .build/cache) >&2
+if [ "${FASTSLHDSA_BENCH_SKIP_BUILD:-0}" != 1 ]; then
+    (cd "$here" && "$ZIG" build "${jobs[@]}" -Doptimize=ReleaseFast --prefix .build/out --cache-dir .build/cache) >&2
+fi
 exec "$here/.build/out/bin/bench-zig"

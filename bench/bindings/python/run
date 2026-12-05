@@ -13,13 +13,18 @@ python=python3
 command -v "$python" >/dev/null || python=python
 command -v "$python" >/dev/null || { echo "python harness: neither python3 nor python is on PATH" >&2; exit 1; }
 
-{
+if [ "${FASTSLHDSA_BENCH_SKIP_BUILD:-0}" != 1 ]; then
   mkdir -p "$build"
-  [ -d "$build/venv" ] || "$python" -m venv "$build/venv"
-  venv_python="$build/venv/bin/python"
-  [ -x "$venv_python" ] || venv_python="$build/venv/Scripts/python.exe"
-  FASTSLHDSA_ZIG="$zig" FASTSLHDSA_ZIG_CACHE_DIR="$PWD/$build/zig-cache" \
-    "$venv_python" -m pip install --quiet --disable-pip-version-check --force-reinstall --no-deps ./bindings/python
-} >&2
+  [ -d "$build/venv" ] || "$python" -m venv "$build/venv" >&2
+fi
+# The virtual environment's interpreter: bin/python, or Scripts/python.exe on Windows.
+venv_python="$build/venv/bin/python"
+[ -x "$venv_python" ] || venv_python="$build/venv/Scripts/python.exe"
+if [ "${FASTSLHDSA_BENCH_SKIP_BUILD:-0}" != 1 ]; then
+  {
+    FASTSLHDSA_ZIG="$zig" FASTSLHDSA_ZIG_CACHE_DIR="$PWD/$build/zig-cache" \
+      "$venv_python" -m pip install --quiet --disable-pip-version-check --force-reinstall --no-deps ./bindings/python
+  } >&2
+fi
 
 "$venv_python" "$here/harness.py"

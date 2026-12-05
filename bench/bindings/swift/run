@@ -15,9 +15,13 @@ fi
 # A native Windows path under Git Bash (pwd -W), else the plain working directory.
 root="$(pwd -W 2>/dev/null || pwd)"
 native="$root/$here/.build/native"
-sh bindings/swift/scripts/build-native --prefix "$native" >&2
+if [ "${FASTSLHDSA_BENCH_SKIP_BUILD:-0}" != 1 ]; then
+  sh bindings/swift/scripts/build-native --prefix "$native" >&2
+fi
 export PKG_CONFIG_PATH="$native/lib/pkgconfig"
 
-swift build -c release --package-path "$here" --scratch-path "$here/.build/swift" >&2
+if [ "${FASTSLHDSA_BENCH_SKIP_BUILD:-0}" != 1 ]; then
+  swift build -c release --package-path "$here" --scratch-path "$here/.build/swift" >&2
+fi
 binary="$(swift build -c release --package-path "$here" --scratch-path "$here/.build/swift" --show-bin-path)/FastSLHDSABenchHarness"
 exec "$binary"

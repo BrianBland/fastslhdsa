@@ -9,9 +9,13 @@ jobs=()
 if [ -n "${FASTSLHDSA_BENCH_BUILD_JOBS:-}" ]; then jobs=("-j${FASTSLHDSA_BENCH_BUILD_JOBS}"); fi
 here="bench/bindings/c"
 build="$here/.build"
-"$ZIG" build lib "${jobs[@]}" --prefix "$build/out" >&2
+if [ "${FASTSLHDSA_BENCH_SKIP_BUILD:-0}" != 1 ]; then
+    "$ZIG" build lib "${jobs[@]}" --prefix "$build/out" >&2
+fi
 library="$build/out/lib/libfastslhdsa.a"
 # Windows names the static library fastslhdsa_static.lib (fastslhdsa.lib imports the DLL).
 if [ ! -f "$library" ]; then library="$build/out/lib/fastslhdsa_static.lib"; fi
-"$ZIG" cc -std=c11 -O2 -Wall -Wextra -Werror -DFASTSLHDSA_STATIC -I include "$here/bench.c" "$library" -o "$build/bench-c" >&2
+if [ "${FASTSLHDSA_BENCH_SKIP_BUILD:-0}" != 1 ]; then
+    "$ZIG" cc -std=c11 -O2 -Wall -Wextra -Werror -DFASTSLHDSA_STATIC -I include "$here/bench.c" "$library" -o "$build/bench-c" >&2
+fi
 exec "$build/bench-c"

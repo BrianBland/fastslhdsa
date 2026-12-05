@@ -13,7 +13,7 @@ project="$build/project"
 command -v node >/dev/null || { echo "wasm harness: node is not on PATH" >&2; exit 1; }
 command -v npm >/dev/null || { echo "wasm harness: npm is not on PATH" >&2; exit 1; }
 
-{
+if [ "${FASTSLHDSA_BENCH_SKIP_BUILD:-0}" != 1 ]; then {
   mkdir -p "$project"
   node bindings/node/scripts/build-native.mjs
   rm -f "$build"/fastslhdsa-*.tgz
@@ -23,6 +23,6 @@ command -v npm >/dev/null || { echo "wasm harness: npm is not on PATH" >&2; exit
   printf '{"private":true,"type":"module"}\n' >"$project/package.json"
   (cd "$project" && npm install --no-save --no-audit --no-fund --silent "../$(basename "${tarballs[0]}")")
   cp bench/bindings/node/harness.mjs "$project/harness.mjs"
-} >&2
+} >&2; fi
 
 node "$project/harness.mjs" wasm

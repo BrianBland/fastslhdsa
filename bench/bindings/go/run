@@ -11,9 +11,9 @@ command -v go >/dev/null || { echo "go harness: go is not on PATH" >&2; exit 1; 
 [ "$(go env CGO_ENABLED)" = 1 ] || { echo "go harness: cgo is disabled (CGO_ENABLED=1 and a C compiler are required)" >&2; exit 1; }
 executable="$PWD/$here/.build/harness$(go env GOEXE)"
 
-{
+if [ "${FASTSLHDSA_BENCH_SKIP_BUILD:-0}" != 1 ]; then {
   (cd bindings/go && go generate)
   (cd "$here" && go build -o "$executable" .)
-} >&2
+} >&2; fi
 
 "$executable"

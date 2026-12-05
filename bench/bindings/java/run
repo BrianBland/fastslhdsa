@@ -15,7 +15,9 @@ gradle_arguments=(--quiet --console=plain)
 if [[ -n "${FASTSLHDSA_BENCH_BUILD_JOBS:-}" ]]; then
   gradle_arguments+=("-Pfastslhdsa.zigJobs=$FASTSLHDSA_BENCH_BUILD_JOBS")
 fi
-(cd bindings/java && ./gradlew "${gradle_arguments[@]}" jar) >&2
+if [ "${FASTSLHDSA_BENCH_SKIP_BUILD:-0}" != 1 ]; then
+  (cd bindings/java && ./gradlew "${gradle_arguments[@]}" jar) >&2
+fi
 
 shopt -s nullglob
 jars=()
@@ -32,5 +34,7 @@ case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) separator=";" ;; esac
 
 classes="$here/.build/classes"
 mkdir -p "$classes"
-javac -encoding UTF-8 --release 11 -cp "${jars[0]}" -d "$classes" "$here/Harness.java" >&2
+if [ "${FASTSLHDSA_BENCH_SKIP_BUILD:-0}" != 1 ]; then
+  javac -encoding UTF-8 --release 11 -cp "${jars[0]}" -d "$classes" "$here/Harness.java" >&2
+fi
 exec java -cp "${jars[0]}${separator}$classes" Harness

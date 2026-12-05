@@ -9,6 +9,8 @@ here=bench/bindings/ruby
 command -v ruby >/dev/null || { echo "ruby harness: ruby is not on PATH" >&2; exit 1; }
 
 # ruby -S runs rake with this ruby, whatever interpreter rake's shebang names.
-FASTSLHDSA_REBUILD=1 ruby -S rake -f bindings/ruby/Rakefile native >&2
+if [ "${FASTSLHDSA_BENCH_SKIP_BUILD:-0}" != 1 ]; then
+  FASTSLHDSA_REBUILD=1 ruby -S rake -f bindings/ruby/Rakefile native >&2
+fi
 
 ruby -I bindings/ruby/lib "$here/harness.rb"

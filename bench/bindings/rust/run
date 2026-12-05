@@ -15,7 +15,9 @@ if [[ -n "${FASTSLHDSA_BENCH_BUILD_JOBS:-}" ]]; then
 fi
 
 export CARGO_TARGET_DIR="$here/.build/target"
-cargo build --release --quiet --manifest-path "$here/Cargo.toml" >&2
+if [ "${FASTSLHDSA_BENCH_SKIP_BUILD:-0}" != 1 ]; then
+  cargo build --release --quiet --manifest-path "$here/Cargo.toml" >&2
+fi
 
 binary="$CARGO_TARGET_DIR/release/fastslhdsa-bench-harness"
 if [[ ! -x "$binary" && -x "$binary.exe" ]]; then

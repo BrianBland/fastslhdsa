@@ -27,6 +27,7 @@ Inputs (environment):
 | `FASTSLHDSA_BENCH_THREADS_ALL` | threads of `signer_all` | none |
 | `FASTSLHDSA_BENCH_PLATFORM`, `_CPU`, `_CORES`, `_COMMIT` | copied into every row | `unknown`, `0` |
 | `FASTSLHDSA_BENCH_BUILD_JOBS` | limits zig build jobs | all cores |
+| `FASTSLHDSA_BENCH_SKIP_BUILD` | `1`: run what an earlier run built, build nothing | `0` |
 
 Method, the same in every language:
 
