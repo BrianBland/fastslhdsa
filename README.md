@@ -80,9 +80,10 @@ with fastslhdsa.Signer(secret_key, threads=4) as signer:  # threads and a key ca
 Every number here is measured on this repository's code by one command,
 `bench/run`, which drives a small harness per language
 ([bench/bindings](bench/bindings/README.md)) through that language's public
-API; `scripts/charts` draws the charts from `bench/results/`, and
+API; `scripts/charts` draws the charts from `bench/results/`,
 [docs/charts/results.md](docs/charts/results.md) lists every value with its
-minimum. Timings are for SLH-DSA-SHA2-128s and a 32-byte message unless a
+minimum, and [docs/charts](docs/charts/README.md) shows every chart of every
+machine measured. Timings are for SLH-DSA-SHA2-128s and a 32-byte message unless a
 chart names another parameter set. Signing is always hardened
 ([docs/HARDENING.md](docs/HARDENING.md)): every signature timed here was
 checked before it was released.
