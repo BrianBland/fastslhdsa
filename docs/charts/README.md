@@ -24,6 +24,13 @@ the repository README shows a selection.
   <img alt="Key generation time by language on Linux, Intel Xeon Platinum 8488C" src="keygen-linux-x86_64-xeon-8488c-light.svg" width="880">
 </picture>
 
+## WebAssembly and Zig time by operation on Linux, Intel Xeon Platinum 8488C
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="wasm-linux-x86_64-xeon-8488c-dark.svg">
+  <img alt="WebAssembly and Zig time by operation on Linux, Intel Xeon Platinum 8488C" src="wasm-linux-x86_64-xeon-8488c-light.svg" width="880">
+</picture>
+
 ## Signing time by parameter set on Linux, Intel Xeon Platinum 8488C
 
 <picture>
@@ -71,6 +78,13 @@ the repository README shows a selection.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="keygen-linux-x86_64-epyc-9255-dark.svg">
   <img alt="Key generation time by language on Linux, AMD EPYC 9255" src="keygen-linux-x86_64-epyc-9255-light.svg" width="880">
+</picture>
+
+## WebAssembly and Zig time by operation on Linux, AMD EPYC 9255
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="wasm-linux-x86_64-epyc-9255-dark.svg">
+  <img alt="WebAssembly and Zig time by operation on Linux, AMD EPYC 9255" src="wasm-linux-x86_64-epyc-9255-light.svg" width="880">
 </picture>
 
 ## Signing time of SLH-DSA libraries on Linux, Intel Xeon Platinum 8488C

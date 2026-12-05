@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="466" viewBox="0 0 880 466" role="img" aria-label="WebAssembly and Zig time by operation on Linux, AMD EPYC 9255" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif">
+<title>WebAssembly and Zig time by operation on Linux, AMD EPYC 9255</title>
+<rect x="0.5" y="0.5" width="879" height="465" rx="16" fill="#1a1a1a" stroke="#ffffff14"/>
+<text x="24" y="40" fill="#fff" font-size="16" font-weight="500">WebAssembly and Zig time by operation on Linux, AMD EPYC 9255</text>
+<line x1="94.13" y1="370" x2="856" y2="370" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="84.13" y="374" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">0.01</text>
+<line x1="94.13" y1="310" x2="856" y2="310" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="84.13" y="314" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">0.1</text>
+<line x1="94.13" y1="250" x2="856" y2="250" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="84.13" y="254" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">1</text>
+<line x1="94.13" y1="190" x2="856" y2="190" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="84.13" y="194" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">10</text>
+<line x1="94.13" y1="130" x2="856" y2="130" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="84.13" y="134" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">100</text>
+<line x1="94.13" y1="70" x2="856" y2="70" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="84.13" y="74" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">1,000</text>
+<text x="36" y="220" fill="#ffffffa3" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Time (ms, log scale)</text>
+<rect x="252.06" y="144.11" width="48" height="225.89" fill="#9877f1"/>
+<rect x="302.06" y="232.03" width="48" height="137.97" fill="#7498fb"/>
+<rect x="368.06" y="72.54" width="48" height="297.46" fill="#9877f1"/>
+<rect x="418.06" y="162.36" width="48" height="207.64" fill="#7498fb"/>
+<rect x="484.06" y="76.56" width="48" height="293.44" fill="#9877f1"/>
+<rect x="534.06" y="168.13" width="48" height="201.87" fill="#7498fb"/>
+<rect x="600.06" y="272.42" width="48" height="97.58" fill="#9877f1"/>
+<rect x="650.06" y="343.97" width="48" height="26.03" fill="#7498fb"/>
+<text x="301.06" y="390" fill="#ffffffa3" font-size="12" text-anchor="middle">Key generation</text>
+<text x="417.06" y="390" fill="#ffffffa3" font-size="12" text-anchor="middle">Signing</text>
+<text x="533.06" y="390" fill="#ffffffa3" font-size="12" text-anchor="middle">Signer, 1 thread</text>
+<text x="649.06" y="390" fill="#ffffffa3" font-size="12" text-anchor="middle">Verification</text>
+<text x="475.06" y="422" fill="#ffffffa3" font-size="12" font-weight="500" text-anchor="middle">Operation</text>
+<rect x="94.13" y="434" width="8" height="8" rx="2" fill="#9877f1"/>
+<text x="108.13" y="442" fill="#ffffffa3" font-size="12">WebAssembly</text>
+<rect x="206.17" y="434" width="8" height="8" rx="2" fill="#7498fb"/>
+<text x="220.17" y="442" fill="#ffffffa3" font-size="12">Zig</text>
+</svg>

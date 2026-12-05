@@ -49,8 +49,8 @@ VALUE_HEADROOM = 1.08
 MICROSECONDS_PER_MILLISECOND = 1000
 LINEAR_INTERVALS = 4
 LINEAR_RANGE_MAX = 10
-# Log axes end at the 1, 2 or 5 step around the data, with every such step labelled
-# when they span at most two decades and only the decades (and both ends) beyond.
+# Log axes end at the 1, 2 or 5 step around the data, with every such step labelled,
+# when they span at most two decades; wider ones end on decades and label only decades.
 LOG_FACTORS = (1, 2, 5)
 LOG_DETAILED_DECADES = 2
 # Bar labels turn 45 degrees when wider than their bar, and upright when even that
@@ -90,6 +90,10 @@ SETS = ("SLH-DSA-SHA2-128s", "SLH-DSA-SHA2-128f", "SLH-DSA-SHA2-192s", "SLH-DSA-
         "SLH-DSA-SHA2-256s", "SLH-DSA-SHA2-256f", "SLH-DSA-SHAKE-128s", "SLH-DSA-SHAKE-128f",
         "SLH-DSA-SHAKE-192s", "SLH-DSA-SHAKE-192f", "SLH-DSA-SHAKE-256s", "SLH-DSA-SHAKE-256f")
 MAIN_SET = "SLH-DSA-SHA2-128s"
+WEBASSEMBLY = "WebAssembly"
+WEBASSEMBLY_SERIES = ((WEBASSEMBLY, "violet"), ("Zig", "blue"))
+WEBASSEMBLY_SCENARIOS = (("keygen", "Key generation"), ("sign", "Signing"), ("signer_1", "Signer, 1 thread"),
+                         ("verify", "Verification"))
 # Shorter chart labels of the comparison's library names (docs/charts/results.md keeps the full names).
 LIBRARY_LABELS = {
     "fastslhdsa Signer (2 cached layers)": "fastslhdsa Signer",
@@ -162,11 +166,16 @@ class Scale:
                      for factor in LOG_FACTORS]
             self.low = max(step for step in steps if step <= min(everything))
             self.high = min(step for step in steps if step >= max(everything))
+            if math.log10(self.high / self.low) > LOG_DETAILED_DECADES:
+                # Wide axes end on decades so every tick is a power of ten.
+                self.low = max(step for step in steps if step <= self.low and is_decade(step))
+                self.high = min(step for step in steps if step >= self.high and is_decade(step))
             inside = [step for step in steps if self.low <= step <= self.high]
             if math.log10(self.high / self.low) <= LOG_DETAILED_DECADES:
                 self.ticks = inside
             else:
-                self.ticks = [step for step in inside if step in (self.low, self.high) or is_decade(step)]
+                self.ticks = [step for step in inside if is_decade(step)]
+            assert self.ticks[0] == self.low and self.ticks[-1] == self.high, "charts: log axis ends off a tick"
         else:
             step = nice_step(max(everything) / LINEAR_INTERVALS)
             count = math.ceil(max(everything) / step - 1e-9)
@@ -409,34 +418,48 @@ def statistic_of(document):
 
 
 def language_charts(slug, document, order):
+    """Native languages on linear axes; WebAssembly, an order of magnitude slower, has its own chart."""
     statistic = statistic_of(document)
     table = rows_of(document)
-    present = [language for language in order if any(key[0] == language for key in table)]
+    present = [language for language in order
+               if language != WEBASSEMBLY and any(key[0] == language for key in table)]
     where = machine(document)
     charts = []
     groups = []
-    legend = []
     for scenario, label, color in SIGN_SCENARIOS:
         bars = [Bar(language, table[(language, MAIN_SET, scenario)][statistic], color)
                 for language in present if (language, MAIN_SET, scenario) in table]
         if bars:
             groups.append((label, bars))
-            legend.append((label, color))
     if groups:
-        log = needs_log([bar.value for _, bars in groups for bar in bars])
-        charts.append(Chart("sign-" + slug, "Signing time by language on " + where,
-                            "Signing time (ms, log scale)" if log else "Signing time (ms)", "Language", groups,
-                            values=False, log=log))
+        charts.append(Chart("sign-" + slug, "Signing time by language on " + where, "Signing time (ms)", "Language",
+                            groups, values=False))
     for scenario, noun, name in (("verify", "Verification", "verify"), ("keygen", "Key generation", "keygen")):
         entries = [(language, table[(language, MAIN_SET, scenario)][statistic])
                    for language in present if (language, MAIN_SET, scenario) in table]
         if entries:
             bars, unit = time_bars(entries, "blue")
-            log = needs_log([bar.value for bar in bars])
             charts.append(Chart("%s-%s" % (name, slug), "%s time by language on %s" % (noun, where),
-                                "%s time (%s%s)" % (noun, unit, ", log scale" if log else ""), "Language", [("", bars)],
-                                log=log))
+                                "%s time (%s)" % (noun, unit), "Language", [("", bars)]))
+    chart = webassembly_chart(slug, table, statistic, where)
+    if chart:
+        charts.append(chart)
     return charts
+
+
+def webassembly_chart(slug, table, statistic, where):
+    """WebAssembly next to native Zig for each operation; the operations span four decades, hence log."""
+    groups = []
+    for scenario, label in WEBASSEMBLY_SCENARIOS:
+        pair = [(language, color) for language, color in WEBASSEMBLY_SERIES if (language, MAIN_SET, scenario) in table]
+        if len(pair) == len(WEBASSEMBLY_SERIES):
+            groups.append((label, [Bar("", table[(language, MAIN_SET, scenario)][statistic], color)
+                                   for language, color in pair]))
+    if not groups:
+        return None
+    assert len(groups) == len(WEBASSEMBLY_SCENARIOS), "charts: %s lacks WebAssembly or Zig rows" % slug
+    return Chart("wasm-" + slug, "WebAssembly and Zig time by operation on " + where, "Time (ms, log scale)",
+                 "Operation", groups, legend=list(WEBASSEMBLY_SERIES), log=True, values=False)
 
 
 def short_set(name):
