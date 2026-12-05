@@ -126,17 +126,17 @@ The example: `go run ./example`.
 
 The binding adds one cgo call per operation and copies nothing but the
 signature it returns. `bench/ab.sh` runs the C API (`testdata/bench.c`) and
-the binding on the same static library, rounds interleaved. SHA2-128s on an
-AMD EPYC 9255 (Zen 5) shared with other jobs (load average 4 to 10, niced),
-pinned to two CPUs except the 4-thread Signer, minimum of 15 rounds (9 for
-the 4-thread Signer):
+the binding on the same static library, rounds interleaved. SHA2-128s, 11
+rounds, Intel Xeon Platinum 8488C shared with other jobs (load average 119 to
+161), one-thread runs pinned to two CPUs, the 4-thread Signer to four:
 
-| Operation | C API | Go binding | Overhead |
+| Operation | C API min / median | Go binding min / median | Overhead (min) |
 | --- | --- | --- | --- |
-| Sign, one-shot | 33.57 ms | 34.13 ms | +1.7% |
-| Signer.SignMessage, 1 thread | 26.48 ms | 26.44 ms | -0.2% |
-| Signer.SignMessage, 4 threads | 13.42 ms | 13.14 ms | -2.1% |
-| Verify | 41.7 us | 42.4 us | +1.7% |
+| Sign, one-shot | 59.32 / 59.47 ms | 59.36 / 59.40 ms | +0.1% |
+| Signer.SignMessage, 1 thread | 44.69 / 44.96 ms | 44.68 / 44.75 ms | 0.0% |
+| Signer.SignMessage, 4 threads | 11.28 / 11.33 ms | 11.67 / 12.92 ms | +3.5% |
+| Verify | 39.8 / 42.8 us | 41.1 / 43.6 us | +3.3% |
 
-Medians on the loaded machine scatter by more than these differences; the
-absolute times are slower than on an idle machine.
+With the 4-thread Signer on exactly four CPUs the Go runtime's own threads
+compete with the signer's workers; leave a spare CPU for the lowest latency.
+The machine was heavily loaded, so absolute times are slower than idle.

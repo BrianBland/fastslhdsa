@@ -17,7 +17,10 @@ declare -A gobench=([sign]=BenchmarkSign$ [signer1]=BenchmarkSignerSign/threads=
 echo "load: $(cut -d' ' -f1-3 /proc/loadavg)  cpu: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
 for op in ${FASTSLHDSA_BENCH_OPS:-sign signer1 signer4 verify}; do
   pin=(taskset -c "$cpu_single")
-  [[ $op == signer4 ]] && pin=()
+  if [[ $op == signer4 ]]; then
+    pin=()
+    [[ -n "${FASTSLHDSA_BENCH_CPUS4:-}" ]] && pin=(taskset -c "$FASTSLHDSA_BENCH_CPUS4")
+  fi
   : > "$work/c.$op"; : > "$work/go.$op"
   for ((round = 0; round < rounds; round++)); do
     "${pin[@]}" "$work/cbench" "$op" "${iterations[$op]}" | awk '{print $2}' >> "$work/c.$op"
