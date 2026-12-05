@@ -1,103 +1,117 @@
 #!/usr/bin/env bash
+# The gate for every commit. The reference build runs first (the dst sweeps simulate
+# against it); every other step is independent and runs concurrently, at most CHECK_JOBS
+# at once, each with its own log and install prefix. A line prints as each step
+# finishes, then the table in step order with the tail of every red step's log.
+#
+#   CHECK_JOBS=N scripts/check
+#
+# CHECK_JOBS defaults to a quarter of the cores, at least 2 (each step is a zig build
+# that compiles in parallel itself); CHECK_JOBS=1 runs the steps one after another.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+repo="$(pwd)"
 ZIG="${ZIG:-zig}"
 # aarch64 tests run under qemu-aarch64 user mode (zig build -fqemu). A static build lives in
 # $HOME/.local/bin: extract usr/bin/qemu-aarch64 from Debian's qemu-user .deb with dpkg-deb -x.
 QEMU_DIR="${QEMU_DIR:-$HOME/.local/bin}"
 export PATH="$QEMU_DIR:$PATH"
-status=0
+cores="$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
+jobs_default=$(((cores + 3) / 4))
+if [ "$jobs_default" -lt 2 ]; then jobs_default=2; fi
+CHECK_JOBS="${CHECK_JOBS:-$jobs_default}"
+work="$(mktemp -d "${TMPDIR:-/tmp}/fastslhdsa-check.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+step_count=0
+
+# Queues a step: its name and command.
 step() {
     local name="$1"
     shift
-    local start end
-    start=$(date +%s)
-    if "$@" >/tmp/fastslhdsa-check-$$.log 2>&1; then
-        end=$(date +%s)
-        printf 'green %-48s %ss\n' "$name" "$((end - start))"
-    else
-        end=$(date +%s)
-        printf 'red   %-48s %ss\n' "$name" "$((end - start))"
-        tail -n 40 /tmp/fastslhdsa-check-$$.log
-        status=1
-    fi
-    rm -f /tmp/fastslhdsa-check-$$.log
+    printf '%s\n' "$name" >"$work/$step_count.name"
+    printf 'cd %q && exec' "$repo" >"$work/$step_count.command"
+    printf ' %q' "$@" >>"$work/$step_count.command"
+    step_count=$((step_count + 1))
 }
-background_pids=()
-background_names=()
-background_logs=()
-# Independent cross-target test runs go to the background so the gate stays fast. The
-# x86_64_v3-sha test also covers the runtime-detected (cpuid) SHA-NI path on SHA-NI hosts.
-background_step() {
+
+# A zig build that installs: its own prefix, so concurrent installs never share files.
+build_step() {
     local name="$1"
     shift
-    local log
-    log=$(mktemp /tmp/fastslhdsa-check-background.XXXXXX)
-    (
-        start=$(date +%s)
-        if "$@" >"$log" 2>&1; then
-            echo "green $(($(date +%s) - start))" >"$log.status"
-        else
-            echo "red $(($(date +%s) - start))" >"$log.status"
-        fi
-    ) &
-    background_pids+=("$!")
-    background_names+=("$name")
-    background_logs+=("$log")
+    step "$name" "$ZIG" build --prefix "$work/prefix-$step_count" "$@"
 }
-wait_background_steps() {
-    local index color seconds log
-    for index in "${!background_pids[@]}"; do
-        wait "${background_pids[$index]}" || true
-        log="${background_logs[$index]}"
-        read -r color seconds <"$log.status"
-        if [ "$color" = green ]; then
-            printf 'green %-48s %ss\n' "${background_names[$index]}" "$seconds"
-        else
-            printf 'red   %-48s %ss\n' "${background_names[$index]}" "$seconds"
-            tail -n 40 "$log"
-            status=1
-        fi
-        rm -f "$log" "$log.status"
-    done
+
+run_step() {
+    local index="$1" start color seconds
+    start=$(date +%s)
+    if bash "$work/$index.command" >"$work/$index.log" 2>&1; then color=green; else color=red; fi
+    seconds=$(($(date +%s) - start))
+    echo "$color $seconds" >"$work/$index.status"
+    printf '%-5s %-60s %ss\n' "$color" "$(cat "$work/$index.name")" "$seconds"
 }
+export -f run_step
+export work
+
+if [ -d src/slhdsa ]; then step "build reference (tools/ref)" tools/ref/build.sh; fi
+prerequisites=$step_count
 step "versions agree (scripts/set-version --check)" scripts/set-version --check
-background_step "test x86_64_v4 (avx-512, no sha-ni) ReleaseSafe" "$ZIG" build test -Doptimize=ReleaseSafe -Dtarget=x86_64-linux -Dcpu=x86_64_v4
-background_step "test aarch64 sha2 (qemu) ReleaseSafe" "$ZIG" build test -fqemu -Doptimize=ReleaseSafe -Dtarget=aarch64-linux -Dcpu=generic+sha2
-background_step "test aarch64 no-sha2 (qemu) ReleaseSafe" "$ZIG" build test -fqemu -Doptimize=ReleaseSafe -Dtarget=aarch64-linux -Dcpu=generic-sha2
+step "fmt" "$ZIG" fmt --check build.zig src dst tools/ffi
+# Longest first, so the slowest start at once on a big machine: emulated and full-KAT runs.
+step "test aarch64 sha2 (qemu) ReleaseSafe" "$ZIG" build test -fqemu -Doptimize=ReleaseSafe -Dtarget=aarch64-linux -Dcpu=generic+sha2
+step "test aarch64 no-sha2 (qemu) ReleaseSafe" "$ZIG" build test -fqemu -Doptimize=ReleaseSafe -Dtarget=aarch64-linux -Dcpu=generic-sha2
+step "test native ReleaseFast, every ACVP vector (-Dkat=full)" "$ZIG" build test -Doptimize=ReleaseFast -Dkat=full
 # C ABI on aarch64 (static musl test binaries under qemu): the dispatched library
 # (sha2 under qemu) and its portable variant.
-background_step "test-ffi aarch64 (qemu)" "$ZIG" build test-ffi -fqemu -Dtarget=aarch64-linux-musl
-background_step "test-ffi aarch64 portable variant (qemu)" "$ZIG" build test-ffi -fqemu -Dtarget=aarch64-linux-musl -Dlib-variant=portable
-for optimize in ReleaseSafe ReleaseFast; do
-    step "test native $optimize" "$ZIG" build test -Doptimize="$optimize"
-    step "test x86_64 baseline (no sha-ni) $optimize" "$ZIG" build test -Doptimize="$optimize" -Dtarget=x86_64-linux -Dcpu=x86_64_v3-sha
-    step "build x86_64 sha-ni $optimize" "$ZIG" build -Doptimize="$optimize" -Dtarget=x86_64-linux -Dcpu=x86_64_v3+sha
-    step "build x86_64 avx512 $optimize" "$ZIG" build -Doptimize="$optimize" -Dtarget=x86_64-linux -Dcpu=x86_64_v4+sha
-    step "build aarch64 $optimize" "$ZIG" build -Doptimize="$optimize" -Dtarget=aarch64-linux -Dcpu=generic+sha2
-    step "build aarch64 no-sha2 $optimize" "$ZIG" build -Doptimize="$optimize" -Dtarget=aarch64-linux -Dcpu=generic-sha2
-done
-# Native tests with each other SLH-DSA hash backend forced (auto is avx512 or sha_ni here).
-for backend in portable sha_ni avx2; do
-    step "test native sha256_backend=$backend ReleaseFast" "$ZIG" build test -Doptimize=ReleaseFast -Dsha256_backend="$backend"
-done
-step "build reference (tools/ref)" tools/ref/build.sh
+step "test-ffi aarch64 (qemu)" "$ZIG" build test-ffi -fqemu -Dtarget=aarch64-linux-musl
+step "test-ffi aarch64 portable variant (qemu)" "$ZIG" build test-ffi -fqemu -Dtarget=aarch64-linux-musl -Dlib-variant=portable
 if [ -d src/slhdsa ]; then
     step "dst sweep (library native, 4 seeds)" env ZIG="$ZIG" scripts/dst-sweep --seeds 4 -- --cases 1 --faults 2 --require-ref
     step "dst sweep (library no sha-ni, 2 seeds)" env ZIG="$ZIG" scripts/dst-sweep --seeds 2 --build-arg -Dtarget=x86_64-linux --build-arg -Dcpu=x86_64_v3-sha -- --cases 1 --faults 0 --require-ref
 else
     step "dst sweep (reference self-test)" env ZIG="$ZIG" scripts/dst-sweep --seeds 4 -- --cases 1 --require-ref --subject reference
 fi
+# The x86_64_v3-sha test also covers the runtime-detected (cpuid) SHA-NI path on SHA-NI hosts.
+for optimize in ReleaseSafe ReleaseFast; do
+    step "test native $optimize" "$ZIG" build test -Doptimize="$optimize"
+    step "test x86_64 baseline (no sha-ni) $optimize" "$ZIG" build test -Doptimize="$optimize" -Dtarget=x86_64-linux -Dcpu=x86_64_v3-sha
+done
+step "test x86_64_v4 (avx-512, no sha-ni) ReleaseSafe" "$ZIG" build test -Doptimize=ReleaseSafe -Dtarget=x86_64-linux -Dcpu=x86_64_v4
+# Native tests with each other SLH-DSA hash backend forced (auto is avx512 or sha_ni here).
+for backend in portable sha_ni avx2; do
+    step "test native sha256_backend=$backend ReleaseFast" "$ZIG" build test -Doptimize=ReleaseFast -Dsha256_backend="$backend"
+done
 # C ABI: native dispatched library (ReleaseFast) and tests, every x86_64 variant forced
 # on this host (each must run here: the gate host has AVX-512 and SHA-NI), the
 # ReleaseSafe library, the wasm32 module under node, and every release target.
 step "test-ffi native" "$ZIG" build test-ffi
 step "test-ffi native ReleaseSafe library" "$ZIG" build test-ffi -Dlib-optimize=safe -Dffi-quick=true
-for variant in avx512 sha_ni avx2 portable; do
+for variant in avx512_sha avx512 sha_ni avx2 portable; do
     step "test-ffi native lib-variant=$variant" "$ZIG" build test-ffi -Dlib-variant="$variant" -Dffi-quick=true
 done
 step "test-ffi wasm32 (node)" "$ZIG" build test-ffi -Dtarget=wasm32-freestanding
-step "dist (every C ABI target)" "$ZIG" build dist
-step "fmt" "$ZIG" fmt --check build.zig src dst tools/ffi
-wait_background_steps
+build_step "dist (every C ABI target)" dist
+for optimize in ReleaseSafe ReleaseFast; do
+    build_step "build x86_64 sha-ni $optimize" -Doptimize="$optimize" -Dtarget=x86_64-linux -Dcpu=x86_64_v3+sha
+    build_step "build x86_64 avx512 $optimize" -Doptimize="$optimize" -Dtarget=x86_64-linux -Dcpu=x86_64_v4+sha
+    build_step "build aarch64 $optimize" -Doptimize="$optimize" -Dtarget=aarch64-linux -Dcpu=generic+sha2
+    build_step "build aarch64 no-sha2 $optimize" -Doptimize="$optimize" -Dtarget=aarch64-linux -Dcpu=generic-sha2
+done
+
+echo "scripts/check: $step_count steps, $CHECK_JOBS at once"
+start=$(date +%s)
+for index in $(seq 0 $((prerequisites - 1))); do run_step "$index"; done
+seq "$prerequisites" $((step_count - 1)) | xargs -P "$CHECK_JOBS" -I{} bash -c 'run_step "$1"' _ {} || true
+status=0
+echo
+for index in $(seq 0 $((step_count - 1))); do
+    color=red
+    seconds=0
+    if [ -f "$work/$index.status" ]; then read -r color seconds <"$work/$index.status"; fi
+    printf '%-5s %-60s %ss\n' "$color" "$(cat "$work/$index.name")" "$seconds"
+    if [ "$color" != green ]; then
+        tail -n 40 "$work/$index.log" 2>/dev/null | sed 's/^/      /'
+        status=1
+    fi
+done
+echo "scripts/check: $(($(date +%s) - start))s, $step_count steps, CHECK_JOBS=$CHECK_JOBS"
 exit "$status"
