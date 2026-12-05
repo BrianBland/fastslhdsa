@@ -3,7 +3,8 @@
 
   bench/run [--languages zig,c,...] [--rounds 5] [--runs 15] [--sets SLH-DSA-SHA2-128s]
             [--scenarios keygen,sign,signer_1,signer_4,verify] [--threads-all N]
-            [--cpu-list 2-47,96-143] [--platform NAME] [--merge] [--output PATH]
+            [--cpu-list 48-63] [--build-cpu-list 0-47] [--lock PATH] [--platform NAME]
+            [--merge] [--output PATH]
 
 Each round runs every language once, in an order rotated by one each round, so load
 drift on a shared machine hits every language alike. Within a language the
@@ -11,6 +12,11 @@ single-threaded scenarios run in one process pinned to the first CPU of --cpu-li
 (Linux, taskset) and each signer_T scenario in its own process pinned to the first T
 CPUs of the list. A row's median is the median of its rounds' medians and its
 minimum the minimum over all runs. The harness contract is bench/bindings/README.md.
+
+Before the rounds every harness runs once untimed (its build), pinned to
+--build-cpu-list when given, so the timed runs find their builds done. With --lock,
+each timed harness run holds that file's lock (flock), so benchmarks of several
+people on one machine never overlap.
 """
 
 import argparse
@@ -86,7 +92,7 @@ def pin_prefix(cpus, count):
     return ["taskset", "-c", ",".join(str(cpu) for cpu in cpus[:count])]
 
 
-def run_harness(language, scenarios, labels, arguments, cpus, count):
+def run_harness(language, scenarios, labels, arguments, cpus, count, timed=True):
     environment = dict(os.environ)
     environment.update({
         "FASTSLHDSA_BENCH_SCENARIOS": ",".join(scenarios),
@@ -99,6 +105,8 @@ def run_harness(language, scenarios, labels, arguments, cpus, count):
         "FASTSLHDSA_BENCH_COMMIT": labels["library_commit"],
     })
     command = pin_prefix(cpus, count) + ["bash", "bench/bindings/%s/run" % language]
+    if timed and arguments.lock:
+        command = ["flock", arguments.lock] + command
     completed = subprocess.run(command, cwd=ROOT, env=environment, stdout=subprocess.PIPE, text=True)
     if completed.returncode != 0:
         sys.exit("bench/run: %s harness failed (exit %d)" % (language, completed.returncode))
@@ -161,6 +169,8 @@ def parse_arguments():
     parser.add_argument("--scenarios", default=SCENARIOS_DEFAULT)
     parser.add_argument("--threads-all", type=int, default=0)
     parser.add_argument("--cpu-list", default="")
+    parser.add_argument("--build-cpu-list", default="")
+    parser.add_argument("--lock", default="")
     parser.add_argument("--platform", default="")
     parser.add_argument("--merge", action="store_true")
     parser.add_argument("--output", default="")
@@ -179,12 +189,20 @@ def main():
         if not (ROOT / "bench" / "bindings" / language / "run").is_file():
             sys.exit("bench/run: no harness bench/bindings/%s/run" % language)
     cpus = parse_cpu_list(arguments.cpu_list) if arguments.cpu_list else []
-    if cpus and not shutil.which("taskset"):
-        sys.exit("bench/run: --cpu-list needs taskset")
+    if (cpus or arguments.build_cpu_list) and not shutil.which("taskset"):
+        sys.exit("bench/run: --cpu-list and --build-cpu-list need taskset")
+    if arguments.lock and not shutil.which("flock"):
+        sys.exit("bench/run: --lock needs flock")
     platform_name = arguments.platform or "%s-%s" % (host.system().lower(), machine_arch())
     labels = {"platform": platform_name, "cpu": cpu_model(), "cores": os.cpu_count(), "library_commit": library_commit()}
     session = {"date": datetime.date.today().isoformat(), "languages": languages, "rounds": arguments.rounds,
                "runs": arguments.runs, "cpu_list": arguments.cpu_list, "load_average_before": load_average()}
+    build_cpus = parse_cpu_list(arguments.build_cpu_list) if arguments.build_cpu_list else []
+    build_arguments = argparse.Namespace(**vars(arguments))
+    build_arguments.runs = 1
+    for language in languages:
+        print("bench/run: build %s" % language, file=sys.stderr)
+        run_harness(language, ["verify"], labels, build_arguments, build_cpus, len(build_cpus), timed=False)
     samples = []
     for round_index in range(arguments.rounds):
         start = round_index % len(languages)
