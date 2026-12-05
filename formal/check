@@ -16,6 +16,7 @@ export PATH="$HOME/.elan/bin:$PATH"
 full=0
 vectors=1
 jobs="$(nproc)"
+[ "$jobs" -gt 16 ] && jobs=16
 while [ $# -gt 0 ]; do
     case "$1" in
     --full) full=1; shift ;;
