@@ -21,7 +21,7 @@ public final class Harness {
     private static final double NANOS_PER_MILLISECOND = 1e6;
 
     private final List<String> scenarios = list(env("FASTSLHDSA_BENCH_SCENARIOS", "keygen,sign,signer_1,signer_4,verify"));
-    private final List<String> sets = list(env("FASTSLHDSA_BENCH_SETS", "SLH-DSA-SHA2-128s"));
+    private final List<String> sets = expandSets(list(env("FASTSLHDSA_BENCH_SETS", "SLH-DSA-SHA2-128s")));
     private final int runs = Integer.parseInt(env("FASTSLHDSA_BENCH_RUNS", "15"));
     private final int threadsAll = Integer.parseInt(env("FASTSLHDSA_BENCH_THREADS_ALL", "0"));
     private final String platform = env("FASTSLHDSA_BENCH_PLATFORM", "unknown");
@@ -52,6 +52,13 @@ public final class Harness {
         return items;
     }
 
+    private static List<String> expandSets(List<String> names) {
+        if (names.size() != 1 || !names.get(0).equals("all")) return names;
+        List<String> all = new ArrayList<>();
+        for (ParameterSet set : ParameterSet.values()) all.add(set.algorithmName());
+        return all;
+    }
+
     private void benchSet(ParameterSet set) {
         try (KeyPair keys = FastSlhDsa.keygen(set)) {
             for (String scenario : scenarios) benchScenario(set, scenario, keys);
@@ -77,10 +84,10 @@ public final class Harness {
                 report(set, scenario, samples);
                 break;
             }
-            case "signer_1": benchSigner(set, scenario, 1, keys); break;
-            case "signer_4": benchSigner(set, scenario, 4, keys); break;
             case "signer_all": benchSigner(set, scenario, threadsAll, keys); break;
-            default: throw new IllegalArgumentException("unknown scenario '" + scenario + "'");
+            default:
+                if (!scenario.matches("signer_[0-9]+")) throw new IllegalArgumentException("unknown scenario '" + scenario + "'");
+                benchSigner(set, scenario, Integer.parseInt(scenario.substring("signer_".length())), keys);
         }
     }
 

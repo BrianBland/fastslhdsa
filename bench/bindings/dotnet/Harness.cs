@@ -44,11 +44,16 @@ internal static class Harness
     private static List<string> SplitList(string text) =>
         text.Split(',').Select(item => item.Trim()).Where(item => item.Length > 0).ToList();
 
+    private static List<string> ExpandSets(List<string> names) =>
+        names.Count == 1 && names[0] == "all"
+            ? Enum.GetValues<SlhDsaParameterSet>().Select(set => set.Name()).ToList()
+            : names;
+
     private static Config ReadConfig()
     {
         var config = new Config(
             SplitList(Env("FASTSLHDSA_BENCH_SCENARIOS", "keygen,sign,signer_1,signer_4,verify")),
-            SplitList(Env("FASTSLHDSA_BENCH_SETS", "SLH-DSA-SHA2-128s")),
+            ExpandSets(SplitList(Env("FASTSLHDSA_BENCH_SETS", "SLH-DSA-SHA2-128s"))),
             int.Parse(Env("FASTSLHDSA_BENCH_RUNS", "15"), CultureInfo.InvariantCulture),
             int.Parse(Env("FASTSLHDSA_BENCH_THREADS_ALL", "0"), CultureInfo.InvariantCulture),
             Env("FASTSLHDSA_BENCH_PLATFORM", "unknown"),
@@ -81,10 +86,15 @@ internal static class Harness
                     Report(config, set, scenario, Time(config.Runs * VerifyRunsFactor, WarmupVerifyCalls,
                         () => Fips205.Verify(key.PublicKey, Message, valid), result => Check(result, "verify failed")));
                     break;
-                case "signer_1": BenchSigner(config, set, scenario, 1, key); break;
-                case "signer_4": BenchSigner(config, set, scenario, 4, key); break;
                 case "signer_all": BenchSigner(config, set, scenario, config.ThreadsAll, key); break;
-                default: throw new ArgumentException($"unknown scenario '{scenario}'");
+                default:
+                    if (!scenario.StartsWith("signer_", StringComparison.Ordinal)
+                        || !int.TryParse(scenario.AsSpan("signer_".Length), NumberStyles.None, CultureInfo.InvariantCulture, out int threads))
+                    {
+                        throw new ArgumentException($"unknown scenario '{scenario}'");
+                    }
+                    BenchSigner(config, set, scenario, threads, key);
+                    break;
             }
         }
     }

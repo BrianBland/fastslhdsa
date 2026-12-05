@@ -11,7 +11,11 @@ for tool in java javac; do
   command -v "$tool" >/dev/null || { echo "bench/bindings/java/run: $tool not found on PATH (install a JDK 11+)" >&2; exit 1; }
 done
 
-(cd bindings/java && ./gradlew --quiet --console=plain jar) >&2
+gradle_arguments=(--quiet --console=plain)
+if [[ -n "${FASTSLHDSA_BENCH_BUILD_JOBS:-}" ]]; then
+  gradle_arguments+=("-Pfastslhdsa.zigJobs=$FASTSLHDSA_BENCH_BUILD_JOBS")
+fi
+(cd bindings/java && ./gradlew "${gradle_arguments[@]}" jar) >&2
 
 shopt -s nullglob
 jars=()

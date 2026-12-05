@@ -19,6 +19,20 @@ const DEFAULT_SCENARIOS: &str = "keygen,sign,signer_1,signer_4,verify";
 const DEFAULT_SETS: &str = "SLH-DSA-SHA2-128s";
 const DEFAULT_RUNS: usize = 15;
 const MILLISECONDS_PER_SECOND: f64 = 1e3;
+const ALL_SETS: [&str; 12] = [
+    "SLH-DSA-SHA2-128s",
+    "SLH-DSA-SHA2-128f",
+    "SLH-DSA-SHA2-192s",
+    "SLH-DSA-SHA2-192f",
+    "SLH-DSA-SHA2-256s",
+    "SLH-DSA-SHA2-256f",
+    "SLH-DSA-SHAKE-128s",
+    "SLH-DSA-SHAKE-128f",
+    "SLH-DSA-SHAKE-192s",
+    "SLH-DSA-SHAKE-192f",
+    "SLH-DSA-SHAKE-256s",
+    "SLH-DSA-SHAKE-256f",
+];
 
 struct Config {
     scenarios: Vec<String>,
@@ -46,6 +60,13 @@ fn split_list(text: &str) -> Vec<String> {
     text.split(',').map(str::trim).filter(|item| !item.is_empty()).map(str::to_string).collect()
 }
 
+fn expand_sets(sets: Vec<String>) -> Vec<String> {
+    if sets.len() == 1 && sets[0] == "all" {
+        return ALL_SETS.iter().map(|name| name.to_string()).collect();
+    }
+    sets
+}
+
 fn fail(message: &str) -> ! {
     eprintln!("bench/bindings/rust: {message}");
     std::process::exit(1);
@@ -54,7 +75,7 @@ fn fail(message: &str) -> ! {
 fn config_from_env() -> Config {
     let config = Config {
         scenarios: split_list(&env_or("FASTSLHDSA_BENCH_SCENARIOS", DEFAULT_SCENARIOS)),
-        sets: split_list(&env_or("FASTSLHDSA_BENCH_SETS", DEFAULT_SETS)),
+        sets: expand_sets(split_list(&env_or("FASTSLHDSA_BENCH_SETS", DEFAULT_SETS))),
         runs: env_number("FASTSLHDSA_BENCH_RUNS", DEFAULT_RUNS),
         threads_all: env_number("FASTSLHDSA_BENCH_THREADS_ALL", 0),
         platform: env_or("FASTSLHDSA_BENCH_PLATFORM", "unknown"),
@@ -130,11 +151,9 @@ fn message() -> [u8; MESSAGE_BYTES] {
 }
 
 fn signer_threads(config: &Config, scenario: &str) -> Option<u32> {
-    let threads = match scenario {
-        "signer_1" => 1,
-        "signer_4" => 4,
-        "signer_all" => config.threads_all,
-        _ => return None,
+    let threads = match scenario.strip_prefix("signer_")? {
+        "all" => config.threads_all,
+        count => count.parse().unwrap_or_else(|_| fail(&format!("unknown scenario '{scenario}'"))),
     };
     if threads == 0 || threads > THREADS_MAX {
         fail(&format!("{scenario} needs 1..={THREADS_MAX} threads, got {threads} (set FASTSLHDSA_BENCH_THREADS_ALL)"));

@@ -10,6 +10,9 @@ command -v cargo >/dev/null || { echo "bench/bindings/rust/run: cargo not found 
 if [[ -n "${ZIG:-}" ]]; then
   export FASTSLHDSA_ZIG="$ZIG"
 fi
+if [[ -n "${FASTSLHDSA_BENCH_BUILD_JOBS:-}" ]]; then
+  export FASTSLHDSA_ZIG_JOBS="$FASTSLHDSA_BENCH_BUILD_JOBS"
+fi
 
 export CARGO_TARGET_DIR="$here/.build/target"
 cargo build --release --quiet --manifest-path "$here/Cargo.toml" >&2
