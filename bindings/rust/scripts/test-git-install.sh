@@ -48,7 +48,9 @@ echo 'fn main() {}' > "$project/src/main.rs"
 # Fetch, then find the installed copy of the crate to take its tests from.
 cargo fetch --manifest-path "$project/Cargo.toml"
 crate_dir=$(cargo metadata --format-version 1 --manifest-path "$project/Cargo.toml" |
-  python3 -c 'import json,sys; m=json.load(sys.stdin); print(next(p["manifest_path"] for p in m["packages"] if p["name"]=="fastslhdsa").rsplit("/",1)[0])')
+  python3 -c 'import json,os,sys; m=json.load(sys.stdin); print(os.path.dirname(next(p["manifest_path"] for p in m["packages"] if p["name"]=="fastslhdsa")))')
+# On Windows cargo reports C:\... paths; the mixed form C:/... works for both bash and cargo.
+if command -v cygpath >/dev/null; then crate_dir=$(cygpath -m "$crate_dir"); fi
 echo "installed crate: $crate_dir"
 cp "$crate_dir"/tests/*.rs "$project/tests/"
 cp "$crate_dir/examples/quickstart.rs" "$project/src/main.rs"
