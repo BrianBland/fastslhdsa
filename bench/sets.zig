@@ -1,11 +1,12 @@
 //! zig build bench-sets -Doptimize=ReleaseFast [-Dunsafe_unhardened_bench=true] [-- --set NAME
-//! --runs N --phases --threads T --cached]: keygen, sign and verify of every SLH-DSA-SHA2
-//! parameter set on one thread; with --threads T also scheduled signing on a pool of T
-//! threads ("sched"), and with --cached on the 2-layer key cache ("cached", after its build);
-//! with -Dunsafe_unhardened_bench=true each signing row also runs without its self-checks
-//! ("-unh"). Each operation reports the median and fastest wall time and TSC cycles, and the
-//! median user-mode cycles and instructions of the calling thread from the kernel's
-//! performance counters when the system grants them.
+//! --runs N --phases --threads T --cached --verify-only]: keygen, sign and verify of every
+//! SLH-DSA-SHA2 parameter set on one thread; with --threads T also scheduled signing on a pool
+//! of T threads ("sched"), and with --cached on the 2-layer key cache ("cached", after its
+//! build); with -Dunsafe_unhardened_bench=true each signing row also runs without its
+//! self-checks ("-unh"); --verify-only times verification alone. Each operation reports the
+//! median and fastest wall time and TSC cycles, and the median user-mode cycles and
+//! instructions of the calling thread from the kernel's performance counters when the system
+//! grants them.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -127,6 +128,7 @@ fn report(writer: *Io.Writer, set_name: []const u8, operation: []const u8, sampl
 }
 
 fn benchSet(comptime Scheme: type, io: Io, writer: *Io.Writer, counters: *const Counters, arguments: *const Arguments, pool: ?*BenchPool) !void {
+    if (arguments.verify_only) return benchVerify(Scheme, io, writer, counters, arguments.runs);
     const runs = arguments.runs;
     const phases = arguments.phases;
     const name = Scheme.params.name;
@@ -177,10 +179,30 @@ fn benchSet(comptime Scheme: type, io: Io, writer: *Io.Writer, counters: *const 
     if (phases) try benchKernels(Scheme, io, writer, &key_pair.secret_key);
 }
 
-const Arguments = struct { set: ?[]const u8, runs: u32, phases: bool, threads: u32, cached: bool };
+/// Verification alone: one key pair and signature, then runs * verify_runs_factor verifications.
+fn benchVerify(comptime Scheme: type, io: Io, writer: *Io.Writer, counters: *const Counters, runs: u32) !void {
+    var seeds: [3]Scheme.Seed = undefined;
+    for (std.mem.asBytes(&seeds), 0..) |*byte, index| byte.* = @truncate(index *% 151 +% 3);
+    const key_pair = Scheme.keyGenInternal(&seeds[0], &seeds[1], &seeds[2]);
+    const message: [message_bytes]u8 = @splat(0x42);
+    var signature: Scheme.Signature = undefined;
+    try Scheme.sign(&key_pair.secret_key, &message, "", null, &signature);
+    var samples: [runs_max]Sample = undefined;
+    const verify_runs = @min(runs_max, runs * verify_runs_factor);
+    for (samples[0..verify_runs]) |*sample| {
+        const timer = Timer.begin(io, counters);
+        const valid = try Scheme.verify(&key_pair.public_key, &message, "", &signature);
+        sample.* = timer.end();
+        if (!valid) return error.VerifyFailed;
+    }
+    try report(writer, Scheme.params.name, "verify", samples[0..verify_runs]);
+    try writer.flush();
+}
+
+const Arguments = struct { set: ?[]const u8, runs: u32, phases: bool, threads: u32, cached: bool, verify_only: bool };
 
 fn parseArguments(args: std.process.Args) !Arguments {
-    var arguments: Arguments = .{ .set = null, .runs = runs_default, .phases = false, .threads = 0, .cached = false };
+    var arguments: Arguments = .{ .set = null, .runs = runs_default, .phases = false, .threads = 0, .cached = false, .verify_only = false };
     var iterator = args.iterate();
     _ = iterator.skip();
     while (iterator.next()) |argument| {
@@ -194,6 +216,8 @@ fn parseArguments(args: std.process.Args) !Arguments {
             arguments.threads = try std.fmt.parseInt(u32, iterator.next() orelse return error.MissingValue, 10);
         } else if (std.mem.eql(u8, argument, "--cached")) {
             arguments.cached = true;
+        } else if (std.mem.eql(u8, argument, "--verify-only")) {
+            arguments.verify_only = true;
         } else return error.UnknownArgument;
     }
     if (arguments.runs == 0 or arguments.runs > runs_max) return error.RunsOutOfRange;
