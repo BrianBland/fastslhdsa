@@ -1,71 +1,83 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="563" viewBox="0 0 880 563" role="img" aria-label="Signing time of SLH-DSA libraries on Linux, Intel Xeon Platinum 8488C" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="621" viewBox="0 0 880 621" role="img" aria-label="Signing time of SLH-DSA libraries on Linux, Intel Xeon Platinum 8488C" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif">
 <title>Signing time of SLH-DSA libraries on Linux, Intel Xeon Platinum 8488C</title>
-<rect x="0.5" y="0.5" width="879" height="562" rx="16" fill="#fff" stroke="#00000014"/>
+<rect x="0.5" y="0.5" width="879" height="620" rx="16" fill="#fff" stroke="#00000014"/>
 <text x="24" y="40" fill="#000" font-size="16" font-weight="500">Signing time of SLH-DSA libraries on Linux, Intel Xeon Platinum 8488C</text>
 <line x1="94.13" y1="370" x2="856" y2="370" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="84.13" y="374" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">2</text>
-<line x1="94.13" y1="292.31" x2="856" y2="292.31" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="84.13" y="296.31" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">10</text>
-<line x1="94.13" y1="181.15" x2="856" y2="181.15" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="84.13" y="185.15" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">100</text>
+<text x="84.13" y="374" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">1</text>
+<line x1="94.13" y1="270" x2="856" y2="270" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="84.13" y="274" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">10</text>
+<line x1="94.13" y1="170" x2="856" y2="170" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="84.13" y="174" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">100</text>
 <line x1="94.13" y1="70" x2="856" y2="70" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
 <text x="84.13" y="74" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">1,000</text>
 <text x="36" y="220" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Signing time (ms, log scale)</text>
-<rect x="97.13" y="220" width="25.48" height="150" fill="#4471ed"/>
-<rect x="124.6" y="218.08" width="25.48" height="151.92" fill="#a3a3a3"/>
-<rect x="152.08" y="214.12" width="25.48" height="155.88" fill="#a3a3a3"/>
-<rect x="179.56" y="211.83" width="25.48" height="158.17" fill="#a3a3a3"/>
-<rect x="207.03" y="207.38" width="25.48" height="162.62" fill="#a3a3a3"/>
-<rect x="234.51" y="206.35" width="25.48" height="163.65" fill="#4471ed"/>
-<rect x="261.99" y="205.1" width="25.48" height="164.9" fill="#a3a3a3"/>
-<rect x="289.46" y="190.8" width="25.48" height="179.2" fill="#a3a3a3"/>
-<rect x="316.94" y="186.5" width="25.48" height="183.5" fill="#a3a3a3"/>
-<rect x="344.42" y="171.48" width="25.48" height="198.52" fill="#a3a3a3"/>
-<rect x="371.89" y="169.91" width="25.48" height="200.09" fill="#a3a3a3"/>
-<rect x="399.37" y="163.67" width="25.48" height="206.33" fill="#a3a3a3"/>
-<rect x="426.85" y="161.7" width="25.48" height="208.3" fill="#a3a3a3"/>
-<rect x="454.32" y="151.94" width="25.48" height="218.06" fill="#a3a3a3"/>
-<rect x="481.8" y="143.2" width="25.48" height="226.8" fill="#a3a3a3"/>
-<rect x="509.28" y="139.48" width="25.48" height="230.52" fill="#a3a3a3"/>
-<rect x="536.75" y="131.35" width="25.48" height="238.65" fill="#a3a3a3"/>
-<rect x="564.23" y="110.09" width="25.48" height="259.91" fill="#a3a3a3"/>
-<rect x="591.71" y="109.66" width="25.48" height="260.34" fill="#a3a3a3"/>
-<rect x="619.19" y="108.72" width="25.48" height="261.28" fill="#a3a3a3"/>
-<rect x="646.66" y="104.24" width="25.48" height="265.76" fill="#a3a3a3"/>
-<rect x="674.14" y="87.57" width="25.48" height="282.43" fill="#a3a3a3"/>
-<rect x="717.62" y="352.1" width="25.48" height="17.9" fill="#4471ed"/>
-<rect x="745.09" y="341.95" width="25.48" height="28.05" fill="#a3a3a3"/>
-<rect x="772.57" y="333.16" width="25.48" height="36.84" fill="#a3a3a3"/>
-<rect x="800.05" y="322.04" width="25.48" height="47.96" fill="#a3a3a3"/>
-<rect x="827.52" y="236.08" width="25.48" height="133.92" fill="#a3a3a3"/>
-<text x="113.86" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 113.86 384)">fastslhdsa Signer</text>
-<text x="141.34" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 141.34 384)">rust-pq, cached</text>
-<text x="168.82" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 168.82 384)">conduition, cached</text>
-<text x="196.29" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 196.29 384)">rust-pq</text>
-<text x="223.77" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 223.77 384)">conduition</text>
-<text x="251.25" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 251.25 384)">fastslhdsa</text>
-<text x="278.73" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 278.73 384)">parallel-sphincsplus</text>
-<text x="306.2" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 306.2 384)">PyCryptodome</text>
-<text x="333.68" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 333.68 384)">SPHINCS+ sha2-avx2</text>
-<text x="361.16" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 361.16 384)">OpenSSL</text>
-<text x="388.63" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 388.63 384)">BoringSSL</text>
-<text x="416.11" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 416.11 384)">PQClean avx2</text>
-<text x="443.59" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 443.59 384)">RustCrypto slh-dsa</text>
-<text x="471.06" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 471.06 384)">wolfSSL</text>
-<text x="498.54" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 498.54 384)">fips205 (Rust)</text>
-<text x="526.02" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 526.02 384)">Botan</text>
-<text x="553.49" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 553.49 384)">CIRCL</text>
-<text x="580.97" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 580.97 384)">liboqs</text>
-<text x="608.45" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 608.45 384)">slhdsa-c</text>
-<text x="635.92" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 635.92 384)">SPHINCS+ ref</text>
-<text x="663.4" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 663.4 384)">PQClean clean</text>
-<text x="690.88" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 690.88 384)">Bouncy Castle</text>
-<text x="734.35" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 734.35 384)">fastslhdsa Signer</text>
-<text x="761.83" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 761.83 384)">rust-pq parallel, cached</text>
-<text x="789.31" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 789.31 384)">parallel-sphincsplus</text>
-<text x="816.78" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 816.78 384)">rust-pq parallel</text>
-<text x="844.26" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 844.26 384)">conduition parallel</text>
-<text x="398.37" y="506.36" fill="#0000008f" font-size="12" text-anchor="middle">1 thread</text>
-<text x="785.31" y="506.36" fill="#0000008f" font-size="12" text-anchor="middle">16 threads</text>
-<text x="475.06" y="538.36" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle">Library</text>
+<rect x="147.35" y="236.13" width="21.06" height="133.87" fill="#00aacb"/>
+<rect x="170.4" y="229.37" width="21.06" height="140.63" fill="#a3a3a3"/>
+<rect x="193.46" y="224.31" width="21.06" height="145.69" fill="#00aacb"/>
+<rect x="216.51" y="222.77" width="21.06" height="147.23" fill="#a3a3a3"/>
+<rect x="239.57" y="205" width="21.06" height="165" fill="#4471ed"/>
+<rect x="262.62" y="199.65" width="21.06" height="170.35" fill="#a3a3a3"/>
+<rect x="285.68" y="193.6" width="21.06" height="176.4" fill="#a3a3a3"/>
+<rect x="308.73" y="192.65" width="21.06" height="177.35" fill="#4471ed"/>
+<rect x="331.79" y="191.54" width="21.06" height="178.46" fill="#a3a3a3"/>
+<rect x="354.84" y="178.56" width="21.06" height="191.44" fill="#a3a3a3"/>
+<rect x="377.9" y="174.73" width="21.06" height="195.27" fill="#a3a3a3"/>
+<rect x="400.95" y="161.19" width="21.06" height="208.81" fill="#a3a3a3"/>
+<rect x="424.01" y="159.84" width="21.06" height="210.16" fill="#a3a3a3"/>
+<rect x="447.06" y="154.28" width="21.06" height="215.72" fill="#a3a3a3"/>
+<rect x="470.12" y="152.2" width="21.06" height="217.8" fill="#a3a3a3"/>
+<rect x="493.17" y="143.5" width="21.06" height="226.5" fill="#a3a3a3"/>
+<rect x="516.23" y="135.47" width="21.06" height="234.53" fill="#a3a3a3"/>
+<rect x="539.28" y="132.67" width="21.06" height="237.33" fill="#a3a3a3"/>
+<rect x="562.34" y="125.2" width="21.06" height="244.8" fill="#a3a3a3"/>
+<rect x="585.39" y="106.27" width="21.06" height="263.73" fill="#a3a3a3"/>
+<rect x="608.45" y="105.78" width="21.06" height="264.22" fill="#a3a3a3"/>
+<rect x="631.5" y="104.8" width="21.06" height="265.2" fill="#a3a3a3"/>
+<rect x="654.56" y="100.73" width="21.06" height="269.27" fill="#a3a3a3"/>
+<rect x="677.61" y="86.04" width="21.06" height="283.96" fill="#a3a3a3"/>
+<rect x="716.67" y="354.14" width="21.06" height="15.86" fill="#00aacb"/>
+<rect x="739.72" y="339.46" width="21.06" height="30.54" fill="#a3a3a3"/>
+<rect x="762.78" y="339.39" width="21.06" height="30.61" fill="#a3a3a3"/>
+<rect x="785.83" y="324.52" width="21.06" height="45.48" fill="#4471ed"/>
+<rect x="808.89" y="306.88" width="21.06" height="63.12" fill="#a3a3a3"/>
+<rect x="831.94" y="219.49" width="21.06" height="150.51" fill="#a3a3a3"/>
+<text x="161.87" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 161.87 384)">fastslhdsa Signer, no self-checks</text>
+<text x="184.93" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 184.93 384)">rust-pq, cached</text>
+<text x="207.98" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 207.98 384)">fastslhdsa, no self-checks</text>
+<text x="231.04" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 231.04 384)">rust-pq</text>
+<text x="254.09" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 254.09 384)">fastslhdsa Signer</text>
+<text x="277.15" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 277.15 384)">conduition, cached</text>
+<text x="300.21" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 300.21 384)">conduition</text>
+<text x="323.26" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 323.26 384)">fastslhdsa</text>
+<text x="346.32" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 346.32 384)">parallel-sphincsplus</text>
+<text x="369.37" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 369.37 384)">PyCryptodome</text>
+<text x="392.43" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 392.43 384)">SPHINCS+ sha2-avx2</text>
+<text x="415.48" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 415.48 384)">OpenSSL</text>
+<text x="438.54" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 438.54 384)">BoringSSL</text>
+<text x="461.59" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 461.59 384)">PQClean avx2</text>
+<text x="484.65" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 484.65 384)">RustCrypto slh-dsa</text>
+<text x="507.7" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 507.7 384)">wolfSSL</text>
+<text x="530.76" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 530.76 384)">fips205 (Rust)</text>
+<text x="553.81" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 553.81 384)">Botan</text>
+<text x="576.87" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 576.87 384)">CIRCL</text>
+<text x="599.92" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 599.92 384)">slhdsa-c</text>
+<text x="622.98" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 622.98 384)">liboqs</text>
+<text x="646.03" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 646.03 384)">SPHINCS+ ref</text>
+<text x="669.09" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 669.09 384)">PQClean clean</text>
+<text x="692.14" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 692.14 384)">Bouncy Castle</text>
+<text x="731.2" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 731.2 384)">fastslhdsa Signer, no self-checks</text>
+<text x="754.25" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 754.25 384)">rust-pq parallel</text>
+<text x="777.31" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 777.31 384)">rust-pq parallel, cached</text>
+<text x="800.36" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 800.36 384)">fastslhdsa Signer</text>
+<text x="823.42" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 823.42 384)">parallel-sphincsplus</text>
+<text x="846.47" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 846.47 384)">conduition parallel</text>
+<text x="423.01" y="544.71" fill="#0000008f" font-size="12" text-anchor="middle">1 thread</text>
+<text x="784.83" y="544.71" fill="#0000008f" font-size="12" text-anchor="middle">16 threads</text>
+<text x="500.17" y="576.71" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle">Library</text>
+<rect x="144.35" y="588.71" width="8" height="8" rx="2" fill="#4471ed"/>
+<text x="158.35" y="596.71" fill="#0000008f" font-size="12">fastslhdsa</text>
+<rect x="232.15" y="588.71" width="8" height="8" rx="2" fill="#00aacb"/>
+<text x="246.15" y="596.71" fill="#0000008f" font-size="12">fastslhdsa without self-checks, benchmark build only</text>
+<rect x="560.44" y="588.71" width="8" height="8" rx="2" fill="#a3a3a3"/>
+<text x="574.44" y="596.71" fill="#0000008f" font-size="12">Other libraries</text>
 </svg>

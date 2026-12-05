@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="531" viewBox="0 0 880 531" role="img" aria-label="Key generation time of SLH-DSA libraries on Linux, Intel Xeon Platinum 8488C" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="551" viewBox="0 0 880 551" role="img" aria-label="Key generation time of SLH-DSA libraries on Linux, Intel Xeon Platinum 8488C" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif">
 <title>Key generation time of SLH-DSA libraries on Linux, Intel Xeon Platinum 8488C</title>
-<rect x="0.5" y="0.5" width="879" height="530" rx="16" fill="#1a1a1a" stroke="#ffffff14"/>
+<rect x="0.5" y="0.5" width="879" height="550" rx="16" fill="#1a1a1a" stroke="#ffffff14"/>
 <text x="24" y="40" fill="#fff" font-size="16" font-weight="500">Key generation time of SLH-DSA libraries on Linux, Intel Xeon Platinum 8488C</text>
 <line x1="83.42" y1="370" x2="856" y2="370" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
 <text x="73.42" y="374" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">2</text>
@@ -15,27 +15,27 @@
 <line x1="83.42" y1="70" x2="856" y2="70" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
 <text x="73.42" y="74" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">100</text>
 <text x="36" y="220" fill="#ffffffa3" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Key generation time (ms, log scale)</text>
-<rect x="86.42" y="319.38" width="38.45" height="50.62" fill="#7498fb"/>
-<rect x="126.87" y="281.38" width="38.45" height="88.62" fill="#5c5c5c"/>
-<rect x="167.32" y="266.92" width="38.45" height="103.08" fill="#5c5c5c"/>
-<rect x="207.77" y="263.66" width="38.45" height="106.34" fill="#5c5c5c"/>
-<rect x="248.22" y="242.26" width="38.45" height="127.74" fill="#5c5c5c"/>
-<rect x="288.68" y="233.95" width="38.45" height="136.05" fill="#5c5c5c"/>
-<rect x="329.13" y="210.8" width="38.45" height="159.2" fill="#5c5c5c"/>
-<rect x="369.58" y="208.14" width="38.45" height="161.86" fill="#5c5c5c"/>
-<rect x="410.03" y="197.7" width="38.45" height="172.3" fill="#5c5c5c"/>
-<rect x="450.48" y="194.4" width="38.45" height="175.6" fill="#5c5c5c"/>
-<rect x="490.93" y="179.04" width="38.45" height="190.96" fill="#5c5c5c"/>
-<rect x="531.39" y="166.61" width="38.45" height="203.39" fill="#5c5c5c"/>
-<rect x="571.84" y="159.72" width="38.45" height="210.28" fill="#5c5c5c"/>
-<rect x="612.29" y="151.58" width="38.45" height="218.42" fill="#5c5c5c"/>
-<rect x="652.74" y="112.58" width="38.45" height="257.42" fill="#5c5c5c"/>
-<rect x="693.19" y="111.28" width="38.45" height="258.72" fill="#5c5c5c"/>
-<rect x="733.64" y="110.42" width="38.45" height="259.58" fill="#5c5c5c"/>
-<rect x="774.1" y="103.42" width="38.45" height="266.58" fill="#5c5c5c"/>
-<rect x="814.55" y="74.86" width="38.45" height="295.14" fill="#5c5c5c"/>
-<text x="109.64" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 109.64 384)">fastslhdsa</text>
-<text x="150.09" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 150.09 384)">rust-pq</text>
+<rect x="86.42" y="320.65" width="38.45" height="49.35" fill="#5c5c5c"/>
+<rect x="126.87" y="319.15" width="38.45" height="50.85" fill="#7498fb"/>
+<rect x="167.32" y="266.91" width="38.45" height="103.09" fill="#5c5c5c"/>
+<rect x="207.77" y="263.61" width="38.45" height="106.39" fill="#5c5c5c"/>
+<rect x="248.22" y="242.07" width="38.45" height="127.93" fill="#5c5c5c"/>
+<rect x="288.68" y="232.93" width="38.45" height="137.07" fill="#5c5c5c"/>
+<rect x="329.13" y="210.81" width="38.45" height="159.19" fill="#5c5c5c"/>
+<rect x="369.58" y="208.08" width="38.45" height="161.92" fill="#5c5c5c"/>
+<rect x="410.03" y="197.66" width="38.45" height="172.34" fill="#5c5c5c"/>
+<rect x="450.48" y="194.54" width="38.45" height="175.46" fill="#5c5c5c"/>
+<rect x="490.93" y="178.84" width="38.45" height="191.16" fill="#5c5c5c"/>
+<rect x="531.39" y="165.83" width="38.45" height="204.17" fill="#5c5c5c"/>
+<rect x="571.84" y="159.53" width="38.45" height="210.47" fill="#5c5c5c"/>
+<rect x="612.29" y="151.55" width="38.45" height="218.45" fill="#5c5c5c"/>
+<rect x="652.74" y="112.47" width="38.45" height="257.53" fill="#5c5c5c"/>
+<rect x="693.19" y="111.64" width="38.45" height="258.36" fill="#5c5c5c"/>
+<rect x="733.64" y="110.34" width="38.45" height="259.66" fill="#5c5c5c"/>
+<rect x="774.1" y="103.17" width="38.45" height="266.83" fill="#5c5c5c"/>
+<rect x="814.55" y="75.3" width="38.45" height="294.7" fill="#5c5c5c"/>
+<text x="109.64" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 109.64 384)">rust-pq</text>
+<text x="150.09" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 150.09 384)">fastslhdsa</text>
 <text x="190.55" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 190.55 384)">conduition</text>
 <text x="231" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 231 384)">parallel-sphincsplus</text>
 <text x="271.45" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 271.45 384)">PyCryptodome</text>
@@ -54,4 +54,8 @@
 <text x="797.32" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 797.32 384)">PQClean clean</text>
 <text x="837.77" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 837.77 384)">Bouncy Castle</text>
 <text x="469.71" y="506.07" fill="#ffffffa3" font-size="12" font-weight="500" text-anchor="middle">Library</text>
+<rect x="83.42" y="518.07" width="8" height="8" rx="2" fill="#7498fb"/>
+<text x="97.42" y="526.07" fill="#ffffffa3" font-size="12">fastslhdsa</text>
+<rect x="171.22" y="518.07" width="8" height="8" rx="2" fill="#5c5c5c"/>
+<text x="185.22" y="526.07" fill="#ffffffa3" font-size="12">Other libraries</text>
 </svg>

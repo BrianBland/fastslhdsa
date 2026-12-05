@@ -58,75 +58,80 @@ Zig, every parameter set:
 
 ## SLH-DSA libraries on Linux, Intel Xeon Platinum 8488C
 
-SLH-DSA-SHA2-128s, fastslhdsa commit e96c518, 2026-12-05, file bench/results/compare-linux-x86_64-xeon-8488c.json.
+SLH-DSA-SHA2-128s, fastslhdsa commit 6a89d10, 2026-12-05, file bench/results/compare-linux-x86_64-xeon-8488c.json.
 
 | Library | Version | Hardened signing | Threads | Operation | Runs | Median ms | Minimum ms |
 |---|---|---|---:|---|---:|---:|---:|
-| fastslhdsa | 0.1.0 | yes | 1 | keygen | 15 | 3.87 | 3.86 |
-| rust-pq | 456f185 | no | 1 | keygen | 15 | 6.35 | 6.35 |
+| fastslhdsa without self-checks (benchmark build only) | 0.1.0 | no | 1 | keygen | 15 | 3.74 | 3.74 |
+| rust-pq | 456f185 | no | 1 | keygen | 15 | 3.81 | 3.80 |
+| fastslhdsa | 0.1.0 | yes | 1 | keygen | 15 | 3.88 | 3.88 |
 | conduition slh-experiments (simd) | 94bc2f5 | no | 1 | keygen | 15 | 7.67 | 7.66 |
-| Fluhrer parallel-sphincsplus | e1f3b64 | no | 1 | keygen | 15 | 8.00 | 7.99 |
-| PyCryptodome | 4.7.0 | no | 1 | keygen | 15 | 10.6 | 10.5 |
-| SPHINCS+ sha2-avx2 | 7ec789a | no | 1 | keygen | 15 | 11.8 | 11.8 |
+| Fluhrer parallel-sphincsplus | e1f3b64 | no | 1 | keygen | 15 | 8.01 | 8.00 |
+| PyCryptodome | 4.7.0 | no | 1 | keygen | 15 | 10.6 | 10.6 |
+| SPHINCS+ sha2-avx2 | 7ec789a | no | 1 | keygen | 15 | 11.9 | 11.8 |
 | OpenSSL | 4.1.1 | no | 1 | keygen | 15 | 15.9 | 15.9 |
 | BoringSSL | 0.20261105.0 | no | 1 | keygen | 15 | 16.5 | 16.5 |
 | PQClean avx2 | 0586a82 | no | 1 | keygen | 15 | 18.9 | 18.9 |
-| RustCrypto slh-dsa | 0.2.0 | no | 1 | keygen | 15 | 19.7 | 19.5 |
-| wolfSSL | 5.9.4 | no | 1 | keygen | 15 | 24.1 | 24.1 |
-| fips205 (Rust crate) | 0.5.0 | no | 1 | keygen | 15 | 28.4 | 28.3 |
-| Botan | 3.14.1 | no | 1 | keygen | 15 | 31.0 | 31.0 |
+| RustCrypto slh-dsa | 0.2.0 | no | 1 | keygen | 15 | 19.7 | 19.7 |
+| wolfSSL | 5.9.4 | no | 1 | keygen | 15 | 24.2 | 24.1 |
+| fips205 (Rust crate) | 0.5.0 | no | 1 | keygen | 15 | 28.7 | 28.6 |
+| Botan | 3.14.1 | no | 1 | keygen | 15 | 31.1 | 31.1 |
 | CIRCL | 1.6.5 | no | 1 | keygen | 15 | 34.5 | 34.5 |
-| liboqs | 0.16.0 | no | 1 | keygen | 15 | 57.4 | 55.9 |
-| slhdsa-c | 2b111e0 | no | 1 | keygen | 15 | 58.4 | 57.4 |
-| SPHINCS+ ref | 7ec789a | no | 1 | keygen | 15 | 59.0 | 58.9 |
-| PQClean clean | 0586a82 | no | 1 | keygen | 15 | 64.7 | 64.5 |
-| Bouncy Castle Java | 1.87 | no | 1 | keygen | 15 | 93.9 | 93.4 |
-| fastslhdsa Signer (2 cached layers) | 0.1.0 | yes | 1 | sign | 45 | 44.7 | 44.7 |
-| rust-pq (top-tree cache) | 456f185 | no | 1 | sign | 45 | 46.5 | 46.5 |
+| liboqs | 0.16.0 | no | 1 | keygen | 15 | 57.5 | 56.7 |
+| slhdsa-c | 2b111e0 | no | 1 | keygen | 15 | 58.1 | 56.7 |
+| SPHINCS+ ref | 7ec789a | no | 1 | keygen | 15 | 59.1 | 58.9 |
+| PQClean clean | 0586a82 | no | 1 | keygen | 15 | 64.9 | 64.5 |
+| Bouncy Castle Java | 1.87 | no | 1 | keygen | 15 | 93.3 | 92.5 |
+| fastslhdsa Signer without self-checks (benchmark build only) | 0.1.0 | no | 1 | sign | 45 | 21.8 | 21.8 |
+| rust-pq (top-tree cache) | 456f185 | no | 1 | sign | 45 | 25.5 | 25.5 |
+| fastslhdsa without self-checks (benchmark build only) | 0.1.0 | no | 1 | sign | 45 | 28.6 | 28.6 |
+| rust-pq | 456f185 | no | 1 | sign | 45 | 29.7 | 28.8 |
+| fastslhdsa Signer (2 cached layers) | 0.1.0 | yes | 1 | sign | 45 | 44.7 | 44.6 |
 | conduition slh-experiments (simd, root-tree cache) | 94bc2f5 | no | 1 | sign | 45 | 50.5 | 50.5 |
-| rust-pq | 456f185 | no | 1 | sign | 45 | 53.0 | 52.9 |
 | conduition slh-experiments (simd) | 94bc2f5 | no | 1 | sign | 45 | 58.1 | 58.0 |
-| fastslhdsa | 0.1.0 | yes | 1 | sign | 45 | 59.3 | 59.3 |
+| fastslhdsa | 0.1.0 | yes | 1 | sign | 45 | 59.4 | 59.3 |
 | Fluhrer parallel-sphincsplus | e1f3b64 | no | 1 | sign | 45 | 60.9 | 60.8 |
-| PyCryptodome | 4.7.0 | no | 1 | sign | 45 | 81.9 | 81.7 |
-| SPHINCS+ sha2-avx2 | 7ec789a | no | 1 | sign | 45 | 89.5 | 89.4 |
+| PyCryptodome | 4.7.0 | no | 1 | sign | 45 | 82.1 | 81.8 |
+| SPHINCS+ sha2-avx2 | 7ec789a | no | 1 | sign | 45 | 89.7 | 89.3 |
 | OpenSSL | 4.1.1 | no | 1 | sign | 45 | 122 | 122 |
-| BoringSSL | 0.20261105.0 | no | 1 | sign | 45 | 126 | 126 |
+| BoringSSL | 0.20261105.0 | no | 1 | sign | 45 | 126 | 125 |
 | PQClean avx2 | 0586a82 | no | 1 | sign | 45 | 144 | 143 |
-| RustCrypto slh-dsa | 0.2.0 | no | 1 | sign | 45 | 150 | 147 |
-| wolfSSL | 5.9.4 | no | 1 | sign | 45 | 183 | 183 |
-| fips205 (Rust crate) | 0.5.0 | no | 1 | sign | 45 | 220 | 219 |
-| Botan | 3.14.1 | no | 1 | sign | 45 | 237 | 236 |
+| RustCrypto slh-dsa | 0.2.0 | no | 1 | sign | 45 | 151 | 149 |
+| wolfSSL | 5.9.4 | no | 1 | sign | 45 | 184 | 183 |
+| fips205 (Rust crate) | 0.5.0 | no | 1 | sign | 45 | 221 | 221 |
+| Botan | 3.14.1 | no | 1 | sign | 45 | 236 | 236 |
 | CIRCL | 1.6.5 | no | 1 | sign | 45 | 281 | 280 |
-| liboqs | 0.16.0 | no | 1 | sign | 45 | 436 | 432 |
-| slhdsa-c | 2b111e0 | no | 1 | sign | 45 | 440 | 428 |
-| SPHINCS+ ref | 7ec789a | no | 1 | sign | 45 | 448 | 448 |
-| PQClean clean | 0586a82 | no | 1 | sign | 45 | 492 | 491 |
-| Bouncy Castle Java | 1.87 | no | 1 | sign | 45 | 695 | 677 |
-| fastslhdsa Signer (2 cached layers) | 0.1.0 | yes | 16 | sign | 45 | 2.90 | 2.88 |
-| rust-pq parallel (top-tree cache) | 456f185 | no | 16 | sign | 45 | 3.58 | 3.56 |
-| Fluhrer parallel-sphincsplus | e1f3b64 | no | 16 | sign | 45 | 4.29 | 4.26 |
-| rust-pq parallel | 456f185 | no | 16 | sign | 45 | 5.40 | 5.39 |
-| conduition slh-experiments (simd, multithread) | 94bc2f5 | no | 16 | sign | 45 | 32.0 | 32.0 |
-| fastslhdsa | 0.1.0 | yes | 1 | verify | 600 | 0.0409 | 0.0402 |
-| Fluhrer parallel-sphincsplus | e1f3b64 | no | 1 | verify | 600 | 0.0952 | 0.0896 |
-| OpenSSL | 4.1.1 | no | 1 | verify | 600 | 0.125 | 0.118 |
-| BoringSSL | 0.20261105.0 | no | 1 | verify | 600 | 0.125 | 0.122 |
-| SPHINCS+ sha2-avx2 | 7ec789a | no | 1 | verify | 600 | 0.151 | 0.146 |
-| RustCrypto slh-dsa | 0.2.0 | no | 1 | verify | 600 | 0.158 | 0.146 |
-| wolfSSL | 5.9.4 | no | 1 | verify | 600 | 0.173 | 0.169 |
-| PQClean avx2 | 0586a82 | no | 1 | verify | 600 | 0.224 | 0.222 |
-| fips205 (Rust crate) | 0.5.0 | no | 1 | verify | 600 | 0.226 | 0.212 |
-| Botan | 3.14.1 | no | 1 | verify | 600 | 0.234 | 0.229 |
-| CIRCL | 1.6.5 | no | 1 | verify | 600 | 0.262 | 0.255 |
-| conduition slh-experiments (simd) | 94bc2f5 | no | 1 | verify | 600 | 0.336 | 0.315 |
-| slhdsa-c | 2b111e0 | no | 1 | verify | 600 | 0.434 | 0.374 |
-| SPHINCS+ ref | 7ec789a | no | 1 | verify | 600 | 0.435 | 0.417 |
-| liboqs | 0.16.0 | no | 1 | verify | 600 | 0.449 | 0.385 |
-| PQClean clean | 0586a82 | no | 1 | verify | 600 | 0.501 | 0.475 |
-| rust-pq | 456f185 | no | 1 | verify | 600 | 0.649 | 0.646 |
-| Bouncy Castle Java | 1.87 | no | 1 | verify | 600 | 0.742 | 0.706 |
-| PyCryptodome | 4.7.0 | no | 1 | verify | 600 | 0.851 | 0.835 |
+| slhdsa-c | 2b111e0 | no | 1 | sign | 45 | 434 | 424 |
+| liboqs | 0.16.0 | no | 1 | sign | 45 | 439 | 434 |
+| SPHINCS+ ref | 7ec789a | no | 1 | sign | 45 | 449 | 448 |
+| PQClean clean | 0586a82 | no | 1 | sign | 45 | 493 | 491 |
+| Bouncy Castle Java | 1.87 | no | 1 | sign | 45 | 691 | 669 |
+| fastslhdsa Signer without self-checks (benchmark build only) | 0.1.0 | no | 16 | sign | 45 | 1.44 | 1.43 |
+| rust-pq parallel | 456f185 | no | 16 | sign | 45 | 2.02 | 2.01 |
+| rust-pq parallel (top-tree cache) | 456f185 | no | 16 | sign | 45 | 2.02 | 1.98 |
+| fastslhdsa Signer (2 cached layers) | 0.1.0 | yes | 16 | sign | 45 | 2.85 | 2.85 |
+| Fluhrer parallel-sphincsplus | e1f3b64 | no | 16 | sign | 45 | 4.28 | 4.25 |
+| conduition slh-experiments (simd, multithread) | 94bc2f5 | no | 16 | sign | 45 | 32.0 | 31.9 |
+| rust-pq | 456f185 | no | 1 | verify | 600 | 0.0407 | 0.0401 |
+| fastslhdsa | 0.1.0 | yes | 1 | verify | 600 | 0.0412 | 0.0403 |
+| fastslhdsa without self-checks (benchmark build only) | 0.1.0 | no | 1 | verify | 600 | 0.0413 | 0.0388 |
+| Fluhrer parallel-sphincsplus | e1f3b64 | no | 1 | verify | 600 | 0.0962 | 0.0926 |
+| BoringSSL | 0.20261105.0 | no | 1 | verify | 600 | 0.121 | 0.120 |
+| OpenSSL | 4.1.1 | no | 1 | verify | 600 | 0.125 | 0.121 |
+| SPHINCS+ sha2-avx2 | 7ec789a | no | 1 | verify | 600 | 0.155 | 0.153 |
+| RustCrypto slh-dsa | 0.2.0 | no | 1 | verify | 600 | 0.161 | 0.150 |
+| wolfSSL | 5.9.4 | no | 1 | verify | 600 | 0.176 | 0.169 |
+| fips205 (Rust crate) | 0.5.0 | no | 1 | verify | 600 | 0.215 | 0.213 |
+| PQClean avx2 | 0586a82 | no | 1 | verify | 600 | 0.221 | 0.219 |
+| Botan | 3.14.1 | no | 1 | verify | 600 | 0.248 | 0.242 |
+| CIRCL | 1.6.5 | no | 1 | verify | 600 | 0.268 | 0.249 |
+| conduition slh-experiments (simd) | 94bc2f5 | no | 1 | verify | 600 | 0.346 | 0.322 |
+| slhdsa-c | 2b111e0 | no | 1 | verify | 600 | 0.433 | 0.380 |
+| SPHINCS+ ref | 7ec789a | no | 1 | verify | 600 | 0.441 | 0.417 |
+| liboqs | 0.16.0 | no | 1 | verify | 600 | 0.442 | 0.379 |
+| PQClean clean | 0586a82 | no | 1 | verify | 600 | 0.476 | 0.464 |
+| Bouncy Castle Java | 1.87 | no | 1 | verify | 600 | 0.747 | 0.706 |
+| PyCryptodome | 4.7.0 | no | 1 | verify | 600 | 0.849 | 0.827 |
 
 ## Solidity verifier gas
 

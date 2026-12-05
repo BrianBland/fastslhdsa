@@ -93,6 +93,8 @@ MAIN_SET = "SLH-DSA-SHA2-128s"
 # Shorter chart labels of the comparison's library names (docs/charts/results.md keeps the full names).
 LIBRARY_LABELS = {
     "fastslhdsa Signer (2 cached layers)": "fastslhdsa Signer",
+    "fastslhdsa without self-checks (benchmark build only)": "fastslhdsa, no self-checks",
+    "fastslhdsa Signer without self-checks (benchmark build only)": "fastslhdsa Signer, no self-checks",
     "rust-pq (top-tree cache)": "rust-pq, cached",
     "rust-pq parallel (top-tree cache)": "rust-pq parallel, cached",
     "conduition slh-experiments (simd)": "conduition",
@@ -472,16 +474,27 @@ def native_charts(slug, document):
     return charts
 
 
+COMPARE_LEGEND = (("fastslhdsa", "blue"), ("fastslhdsa without self-checks, benchmark build only", "cyan"),
+                  ("Other libraries", "muted"))
+
+
+def library_color(row):
+    if not row["library"].startswith("fastslhdsa"):
+        return "muted"
+    return "blue" if row["hardened"] else "cyan"
+
+
 def library_bar(row):
-    color = "blue" if row["library"].startswith("fastslhdsa") else "muted"
-    return Bar(LIBRARY_LABELS.get(row["library"], row["library"]), row["median_ms"], color)
+    return Bar(LIBRARY_LABELS.get(row["library"], row["library"]), row["median_ms"], library_color(row))
 
 
 def compare_charts(document):
     where = "%s, %s" % ("Linux", cpu_name(document["cpu"]))
     charts = []
     for scenario, noun in (("sign", "Signing"), ("verify", "Verification"), ("keygen", "Key generation")):
-        single = sorted((row for row in document["rows"] if row["scenario"] == scenario and row["threads"] == 1),
+        # Self-checks cost only signing: keygen and verification show the public build alone.
+        rows = [row for row in document["rows"] if scenario == "sign" or library_color(row) != "cyan"]
+        single = sorted((row for row in rows if row["scenario"] == scenario and row["threads"] == 1),
                         key=lambda row: row["median_ms"])
         if not single:
             continue
@@ -493,8 +506,10 @@ def compare_charts(document):
                 groups.append(("%d threads" % threaded[0]["threads"], [library_bar(row) for row in threaded]))
         if len(groups) == 1:
             groups = [("", groups[0][1])]
+        colors = {bar.color for _, bars in groups for bar in bars}
         charts.append(Chart("compare-%s" % scenario, "%s time of SLH-DSA libraries on %s" % (noun, where),
-                            "%s time (ms, log scale)" % noun, "Library", groups, log=True, values=False))
+                            "%s time (ms, log scale)" % noun, "Library", groups, log=True, values=False,
+                            legend=[(label, color) for label, color in COMPARE_LEGEND if color in colors]))
     return charts
 
 

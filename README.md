@@ -171,7 +171,10 @@ hedged signing, median of 3 interleaved rounds (45 signatures), one thread
 pinned to one core or 16 threads to 16 cores. Versions, build flags and
 sources are in [bench/compare/LIBRARIES.md](bench/compare/LIBRARIES.md).
 Of these, only fastslhdsa checks a signature before releasing it; the
-others sign without a self-check (LIBRARIES.md cites the code for each).
+others sign without a self-check (LIBRARIES.md cites the code for each). For a
+like-for-like view the chart also shows fastslhdsa signing without its
+self-checks, a build made only for this benchmark: the public API and the C ABI
+have no such signing path.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/compare-verify-dark.svg">
