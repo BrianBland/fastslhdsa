@@ -2,7 +2,7 @@
  "platform": "linux-x86_64-epyc-9255",
  "cpu": "AMD EPYC 9255 24-Core Processor",
  "cores": 5,
- "library_commit": "bc7651d45983",
+ "library_commit": "9f4a393974e5",
  "os": "Linux",
  "arch": "x86_64",
  "statistic": "min",
@@ -26,666 +26,730 @@
    "runs": 9,
    "cpu_list": "1-4",
    "load_average_before": [
-    5.91,
-    4.22,
-    3.06
+    0.73,
+    0.19,
+    0.06
    ],
    "load_average_after": [
-    2.29,
-    3.22,
-    3.59
+    1.05,
+    1.08,
+    0.66
    ],
-   "failed": []
+   "failed": [],
+   "copy": 0
+  },
+  {
+   "date": "2026-12-05",
+   "languages": [
+    "zig",
+    "c",
+    "rust",
+    "go",
+    "swift",
+    "dotnet",
+    "java",
+    "node",
+    "wasm",
+    "python",
+    "ruby"
+   ],
+   "rounds": 5,
+   "runs": 9,
+   "cpu_list": "1-4",
+   "load_average_before": [
+    0.56,
+    1.02,
+    1.02
+   ],
+   "load_average_after": [
+    1.42,
+    1.34,
+    1.18
+   ],
+   "failed": [],
+   "copy": 1
+  },
+  {
+   "date": "2026-12-05",
+   "languages": [
+    "zig",
+    "c",
+    "rust",
+    "go",
+    "swift",
+    "dotnet",
+    "java",
+    "node",
+    "wasm",
+    "python",
+    "ruby"
+   ],
+   "rounds": 5,
+   "runs": 9,
+   "cpu_list": "1-4",
+   "load_average_before": [
+    1.42,
+    1.34,
+    1.18
+   ],
+   "load_average_after": [
+    5.38,
+    3.88,
+    2.4
+   ],
+   "failed": [],
+   "copy": 2
   }
  ],
+ "copies": 3,
  "results": [
   {
    "language": "C",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
-   "runs": 45,
-   "median_ms": 2.099131,
-   "min_ms": 2.055557
+   "runs": 135,
+   "median_ms": 2.050039,
+   "min_ms": 2.001577
   },
   {
    "language": "C#",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
-   "runs": 45,
-   "median_ms": 2.148126,
-   "min_ms": 2.088036
+   "runs": 135,
+   "median_ms": 2.075345,
+   "min_ms": 2.035887
   },
   {
    "language": "Go",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
-   "runs": 45,
-   "median_ms": 2.117208,
-   "min_ms": 2.048376
+   "runs": 135,
+   "median_ms": 2.025732,
+   "min_ms": 1.99021
   },
   {
    "language": "Java",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
-   "runs": 45,
-   "median_ms": 2.129638,
-   "min_ms": 2.088245
+   "runs": 135,
+   "median_ms": 2.052202,
+   "min_ms": 2.038181
   },
   {
    "language": "Node.js",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
-   "runs": 45,
-   "median_ms": 2.173442,
-   "min_ms": 2.11124
+   "runs": 135,
+   "median_ms": 2.053033,
+   "min_ms": 2.041876
   },
   {
    "language": "Python",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
-   "runs": 45,
-   "median_ms": 2.166792,
-   "min_ms": 2.09083
+   "runs": 135,
+   "median_ms": 2.129257,
+   "min_ms": 2.043459
   },
   {
    "language": "Ruby",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
-   "runs": 45,
-   "median_ms": 2.180223,
-   "min_ms": 2.129287
+   "runs": 135,
+   "median_ms": 2.143588,
+   "min_ms": 2.060183
   },
   {
    "language": "Rust",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
-   "runs": 45,
-   "median_ms": 2.126363,
-   "min_ms": 2.051271
+   "runs": 135,
+   "median_ms": 2.026744,
+   "min_ms": 1.993754
   },
   {
    "language": "Swift",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
-   "runs": 45,
-   "median_ms": 2.151359,
-   "min_ms": 2.059714
+   "runs": 135,
+   "median_ms": 2.01766,
+   "min_ms": 1.989149
   },
   {
    "language": "WebAssembly",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
-   "runs": 45,
-   "median_ms": 59.388294,
-   "min_ms": 58.187128
+   "runs": 135,
+   "median_ms": 59.183344,
+   "min_ms": 58.236566
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "keygen",
-   "runs": 45,
-   "median_ms": 2.047515,
-   "min_ms": 1.993215
+   "runs": 135,
+   "median_ms": 1.984552,
+   "min_ms": 1.936901
   },
   {
    "language": "C",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
-   "runs": 45,
-   "median_ms": 32.88257,
-   "min_ms": 31.898423
+   "runs": 135,
+   "median_ms": 32.652222,
+   "min_ms": 31.046024
   },
   {
    "language": "C#",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
-   "runs": 45,
-   "median_ms": 34.244324,
-   "min_ms": 33.161664
+   "runs": 135,
+   "median_ms": 32.432705,
+   "min_ms": 31.586374
   },
   {
    "language": "Go",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
-   "runs": 45,
-   "median_ms": 33.228078,
-   "min_ms": 31.729782
+   "runs": 135,
+   "median_ms": 31.848935,
+   "min_ms": 31.299251
   },
   {
    "language": "Java",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
-   "runs": 45,
-   "median_ms": 33.918429,
-   "min_ms": 33.223701
+   "runs": 135,
+   "median_ms": 31.794778,
+   "min_ms": 31.609953
   },
   {
    "language": "Node.js",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
-   "runs": 45,
-   "median_ms": 34.161013,
-   "min_ms": 33.27136
+   "runs": 135,
+   "median_ms": 31.939743,
+   "min_ms": 31.664824
   },
   {
    "language": "Python",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
-   "runs": 45,
-   "median_ms": 35.54638,
-   "min_ms": 34.216562
+   "runs": 135,
+   "median_ms": 33.870835,
+   "min_ms": 32.228983
   },
   {
    "language": "Ruby",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
-   "runs": 45,
-   "median_ms": 33.888638,
-   "min_ms": 32.778016
+   "runs": 135,
+   "median_ms": 34.72343,
+   "min_ms": 32.268708
   },
   {
    "language": "Rust",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
-   "runs": 45,
-   "median_ms": 32.616683,
-   "min_ms": 31.698738
+   "runs": 135,
+   "median_ms": 31.702,
+   "min_ms": 31.351569
   },
   {
    "language": "Swift",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
-   "runs": 45,
-   "median_ms": 33.794915,
-   "min_ms": 31.899958
+   "runs": 135,
+   "median_ms": 31.582112,
+   "min_ms": 31.324478
   },
   {
    "language": "WebAssembly",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
-   "runs": 45,
-   "median_ms": 937.776899,
-   "min_ms": 907.202508
+   "runs": 135,
+   "median_ms": 917.779413,
+   "min_ms": 888.58654
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "sign",
-   "runs": 45,
-   "median_ms": 30.394097,
-   "min_ms": 28.880425
+   "runs": 135,
+   "median_ms": 29.30772,
+   "min_ms": 27.951533
   },
   {
    "language": "C",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
-   "runs": 45,
-   "median_ms": 25.492488,
-   "min_ms": 24.254835
+   "runs": 135,
+   "median_ms": 24.817273,
+   "min_ms": 23.62604
   },
   {
    "language": "C#",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
-   "runs": 45,
-   "median_ms": 25.580901,
-   "min_ms": 25.175907
+   "runs": 135,
+   "median_ms": 24.529263,
+   "min_ms": 24.00578
   },
   {
    "language": "Go",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
-   "runs": 45,
-   "median_ms": 25.079605,
-   "min_ms": 24.116428
+   "runs": 135,
+   "median_ms": 24.046291,
+   "min_ms": 23.819347
   },
   {
    "language": "Java",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
-   "runs": 45,
-   "median_ms": 27.326818,
-   "min_ms": 24.976361
+   "runs": 135,
+   "median_ms": 24.235938,
+   "min_ms": 23.898947
   },
   {
    "language": "Node.js",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
-   "runs": 45,
-   "median_ms": 26.393891,
-   "min_ms": 25.052424
+   "runs": 135,
+   "median_ms": 24.258461,
+   "min_ms": 24.077497
   },
   {
    "language": "Python",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
-   "runs": 45,
-   "median_ms": 27.225244,
-   "min_ms": 26.712533
+   "runs": 135,
+   "median_ms": 25.69965,
+   "min_ms": 24.488333
   },
   {
    "language": "Ruby",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
-   "runs": 45,
-   "median_ms": 25.451006,
-   "min_ms": 24.542815
+   "runs": 135,
+   "median_ms": 25.869911,
+   "min_ms": 24.443512
   },
   {
    "language": "Rust",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
-   "runs": 45,
-   "median_ms": 25.97828,
-   "min_ms": 23.860768
+   "runs": 135,
+   "median_ms": 24.118253,
+   "min_ms": 23.756234
   },
   {
    "language": "Swift",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
-   "runs": 45,
-   "median_ms": 24.987217,
-   "min_ms": 24.039328
+   "runs": 135,
+   "median_ms": 24.949189,
+   "min_ms": 23.802948
   },
   {
    "language": "WebAssembly",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
-   "runs": 45,
-   "median_ms": 824.181522,
-   "min_ms": 777.423848
+   "runs": 135,
+   "median_ms": 798.687433,
+   "min_ms": 779.606455
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_1",
-   "runs": 45,
-   "median_ms": 23.870848,
-   "min_ms": 23.144604
+   "runs": 135,
+   "median_ms": 23.536138,
+   "min_ms": 22.581748
   },
   {
    "language": "C",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
-   "runs": 45,
-   "median_ms": 10.284268,
-   "min_ms": 8.464129
+   "runs": 135,
+   "median_ms": 6.472997,
+   "min_ms": 6.123084
   },
   {
    "language": "C#",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
-   "runs": 45,
-   "median_ms": 10.563879,
-   "min_ms": 8.660091
+   "runs": 135,
+   "median_ms": 6.314339,
+   "min_ms": 6.086892
   },
   {
    "language": "Go",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
-   "runs": 45,
-   "median_ms": 9.813754,
-   "min_ms": 8.275698
+   "runs": 135,
+   "median_ms": 6.593595,
+   "min_ms": 6.141672
   },
   {
    "language": "Java",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
-   "runs": 45,
-   "median_ms": 11.449115,
-   "min_ms": 8.729334
+   "runs": 135,
+   "median_ms": 6.409821,
+   "min_ms": 6.120011
   },
   {
    "language": "Node.js",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
-   "runs": 45,
-   "median_ms": 13.190244,
-   "min_ms": 8.727561
+   "runs": 135,
+   "median_ms": 6.649508,
+   "min_ms": 6.250305
   },
   {
    "language": "Python",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
-   "runs": 45,
-   "median_ms": 9.733078,
-   "min_ms": 9.048258
+   "runs": 135,
+   "median_ms": 6.89233,
+   "min_ms": 6.276352
   },
   {
    "language": "Ruby",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
-   "runs": 45,
-   "median_ms": 9.995427,
-   "min_ms": 8.583346
+   "runs": 135,
+   "median_ms": 6.761856,
+   "min_ms": 6.297785
   },
   {
    "language": "Rust",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
-   "runs": 45,
-   "median_ms": 12.646837,
-   "min_ms": 8.104965
+   "runs": 135,
+   "median_ms": 6.393587,
+   "min_ms": 6.103055
   },
   {
    "language": "Swift",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
-   "runs": 45,
-   "median_ms": 9.60275,
-   "min_ms": 8.432803
+   "runs": 135,
+   "median_ms": 6.521558,
+   "min_ms": 6.050236
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "signer_4",
-   "runs": 45,
-   "median_ms": 10.213182,
-   "min_ms": 7.926068
+   "runs": 135,
+   "median_ms": 6.11275,
+   "min_ms": 5.769229
   },
   {
    "language": "C",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
-   "runs": 450,
-   "median_ms": 0.027361,
-   "min_ms": 0.02678
+   "runs": 1350,
+   "median_ms": 0.02732,
+   "min_ms": 0.024606
   },
   {
    "language": "C#",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
-   "runs": 450,
-   "median_ms": 0.02718,
-   "min_ms": 0.02675
+   "runs": 1350,
+   "median_ms": 0.026599,
+   "min_ms": 0.025969
   },
   {
    "language": "Go",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
-   "runs": 450,
-   "median_ms": 0.027651,
-   "min_ms": 0.026961
+   "runs": 1350,
+   "median_ms": 0.027041,
+   "min_ms": 0.025868
   },
   {
    "language": "Java",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
-   "runs": 450,
-   "median_ms": 0.028242,
-   "min_ms": 0.026749
+   "runs": 1350,
+   "median_ms": 0.02646,
+   "min_ms": 0.026019
   },
   {
    "language": "Node.js",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
-   "runs": 450,
-   "median_ms": 0.027922,
-   "min_ms": 0.02714
+   "runs": 1350,
+   "median_ms": 0.027221,
+   "min_ms": 0.025859
   },
   {
    "language": "Python",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
-   "runs": 450,
-   "median_ms": 0.028582,
-   "min_ms": 0.027471
+   "runs": 1350,
+   "median_ms": 0.029074,
+   "min_ms": 0.028192
   },
   {
    "language": "Ruby",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
-   "runs": 450,
-   "median_ms": 0.029714,
-   "min_ms": 0.028453
+   "runs": 1350,
+   "median_ms": 0.029724,
+   "min_ms": 0.028533
   },
   {
    "language": "Rust",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
-   "runs": 450,
-   "median_ms": 0.02729,
-   "min_ms": 0.025738
+   "runs": 1350,
+   "median_ms": 0.027311,
+   "min_ms": 0.026349
   },
   {
    "language": "Swift",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
-   "runs": 450,
-   "median_ms": 0.028632,
-   "min_ms": 0.02695
+   "runs": 1350,
+   "median_ms": 0.02692,
+   "min_ms": 0.025548
   },
   {
    "language": "WebAssembly",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
-   "runs": 450,
-   "median_ms": 0.441907,
-   "min_ms": 0.423039
+   "runs": 1350,
+   "median_ms": 0.4369,
+   "min_ms": 0.419113
   },
   {
    "language": "Zig",
    "platform": "linux-x86_64-epyc-9255",
    "cpu": "AMD EPYC 9255 24-Core Processor",
    "cores": 5,
-   "library_commit": "bc7651d45983",
+   "library_commit": "9f4a393974e5",
    "parameter_set": "SLH-DSA-SHA2-128s",
    "scenario": "verify",
-   "runs": 450,
-   "median_ms": 0.027942,
-   "min_ms": 0.02715
+   "runs": 1350,
+   "median_ms": 0.027381,
+   "min_ms": 0.025548
   }
  ]
 }
