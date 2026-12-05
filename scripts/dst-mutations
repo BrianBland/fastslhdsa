@@ -3,7 +3,7 @@
 # in a temporary tree, runs the simulation, and requires it to FAIL.
 #
 #   scripts/dst-mutations [--target reference|library|all] [--only NAME]
-#                         [--seeds N] [--cases K] [-- extra dst arguments]
+#                         [--seeds N] [--cases K] [--jobs J] [-- extra dst arguments]
 #
 # The unmutated tree must pass the same simulation first (the baseline);
 # otherwise every kill would be meaningless and the run stops.
@@ -11,8 +11,9 @@
 #            reference, used as the subject against the clean reference.
 # library:   dst/mutations/library.txt mutates a temporary git worktree of
 #            HEAD (src/slhdsa/**), simulated against the clean reference.
-# Prints a kill table; exits 1 if any mutation survives, does not build or
-# no longer applies (stale).
+# Mutations build and simulate concurrently, at most --jobs at once (default:
+# a quarter of the cores, at least 1). Prints a kill table; exits 1 if any
+# mutation survives, does not build or no longer applies (stale).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo="$(pwd)"
@@ -21,6 +22,7 @@ target=all
 only=""
 seeds=2
 cases=2
+jobs=$((($(nproc) + 3) / 4))
 extra=()
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -28,8 +30,9 @@ while [ $# -gt 0 ]; do
     --only) only="$2"; shift 2 ;;
     --seeds) seeds="$2"; shift 2 ;;
     --cases) cases="$2"; shift 2 ;;
+    --jobs) jobs="$2"; shift 2 ;;
     --) shift; extra=("$@"); break ;;
-    *) echo "usage: $0 [--target reference|library|all] [--only NAME] [--seeds N] [--cases K]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--target reference|library|all] [--only NAME] [--seeds N] [--cases K] [--jobs J]" >&2; exit 2 ;;
     esac
 done
 
@@ -48,9 +51,11 @@ simulate() {
     local binary="$1" log="$2"
     shift 2
     local seed status
+    local -a extra_list
+    eval "extra_list=($extra_quoted)"
     for seed in $(seq 1 "$seeds"); do
         status=0
-        "$binary" --seed "$seed" --cases "$cases" --require-ref --ref "$clean_reference" "${extra[@]}" "$@" >"$log" 2>&1 || status=$?
+        "$binary" --seed "$seed" --cases "$cases" --require-ref --ref "$clean_reference" "${extra_list[@]}" "$@" >"$log" 2>&1 || status=$?
         if [ "$status" -eq 1 ] || [ "$status" -gt 2 ]; then
             local invariant
             invariant="$(grep -o -m1 'invariant=[a-z_]*' "$log" | cut -d= -f2 || true)"
@@ -65,11 +70,10 @@ simulate() {
     echo "survived"
 }
 
-rows=()
-failures=0
+# One row file per mutation (target-name), written by the job that ran it.
+mkdir -p "$scratch/rows"
 record() {
-    rows+=("$(printf '%-10s %-40s %s' "$1" "$2" "$3")")
-    case "$3" in killed*) ;; *) failures=$((failures + 1)) ;; esac
+    printf '%-10s %-40s %s\n' "$1" "$2" "$3" >"$scratch/rows/$1-$2"
 }
 
 baseline() {
@@ -82,51 +86,70 @@ baseline() {
     fi
 }
 
-run_reference_mutations() {
-    "$ZIG" build dst-install --prefix "$scratch/dst" >/dev/null
-    baseline "$scratch/dst/bin/dst" "$scratch/baseline-reference.log" --subject reference
-    local name tree
-    for name in $(python3 -I dst/mutate.py list dst/mutations/reference.txt); do
-        if [ -n "$only" ] && [ "$only" != "$name" ]; then continue; fi
-        tree="$scratch/reference-$name"
-        cp -r "$source_dir" "$tree"
-        if ! python3 -I dst/mutate.py apply dst/mutations/reference.txt "$name" "$tree" >"$tree.log" 2>&1; then
-            record reference "$name" "$(cat "$tree.log")"
-            continue
-        fi
-        if ! "${CC:-cc}" -O2 -std=c99 -Wno-unused-parameter -I "$tree" "$tree"/*.c tools/ref/driver.c -o "$tree/driver" >"$tree.log" 2>&1; then
-            record reference "$name" "does-not-build"
-            continue
-        fi
-        record reference "$name" "$(simulate "$scratch/dst/bin/dst" "$tree.log" --subject reference --subject-ref "$tree/driver")"
+selected_mutations() {
+    local name
+    for name in $(python3 -I dst/mutate.py list "$1"); do
+        if [ -z "$only" ] || [ "$only" = "$name" ]; then echo "$name"; fi
     done
 }
 
+reference_mutation() {
+    local name="$1" tree
+    tree="$scratch/reference-$name"
+    cp -R "$source_dir" "$tree"
+    if ! python3 -I dst/mutate.py apply dst/mutations/reference.txt "$name" "$tree" >"$tree.log" 2>&1; then
+        record reference "$name" "$(cat "$tree.log")"
+        return
+    fi
+    if ! "${CC:-cc}" -O2 -std=c99 -Wno-unused-parameter -I "$tree" "$tree"/*.c tools/ref/driver.c -o "$tree/driver" >"$tree.log" 2>&1; then
+        record reference "$name" "does-not-build"
+        return
+    fi
+    record reference "$name" "$(simulate "$scratch/dst/bin/dst" "$tree.log" --subject reference --subject-ref "$tree/driver")"
+}
+
+run_reference_mutations() {
+    "$ZIG" build dst-install --prefix "$scratch/dst" >/dev/null
+    baseline "$scratch/dst/bin/dst" "$scratch/baseline-reference.log" --subject reference
+    selected_mutations dst/mutations/reference.txt | xargs -P "$jobs" -I{} bash -c 'reference_mutation "$1"' _ {}
+}
+
+# Runs in the worktree the caller created for it.
+library_mutation() {
+    local name="$1" tree="$scratch/library-$1"
+    if ! python3 -I dst/mutate.py apply dst/mutations/library.txt "$name" "$tree" >"$tree.log" 2>&1; then
+        record library "$name" "$(cat "$tree.log")"
+        return
+    fi
+    if ! (cd "$tree" && "$ZIG" build dst-install --prefix "$tree/out") >"$tree.log" 2>&1; then
+        record library "$name" "does-not-build"
+        return
+    fi
+    # shellcheck disable=SC2046
+    record library "$name" "$(simulate "$tree/out/bin/dst" "$tree.log" $(python3 -I dst/mutate.py args dst/mutations/library.txt "$name"))"
+}
+
 run_library_mutations() {
-    local name tree
+    local name
     if [ ! -f dst/mutations/library.txt ]; then
         record library "(none)" "missing dst/mutations/library.txt"
         return
     fi
     "$ZIG" build dst-install --prefix "$scratch/dst" >/dev/null
     baseline "$scratch/dst/bin/dst" "$scratch/baseline-library.log"
-    for name in $(python3 -I dst/mutate.py list dst/mutations/library.txt); do
-        if [ -n "$only" ] && [ "$only" != "$name" ]; then continue; fi
-        tree="$scratch/library-$name"
-        git -C "$repo" worktree add --quiet --detach "$tree" HEAD
-        worktrees+=("$tree")
-        if ! python3 -I dst/mutate.py apply dst/mutations/library.txt "$name" "$tree" >"$tree.log" 2>&1; then
-            record library "$name" "$(cat "$tree.log")"
-            continue
-        fi
-        if ! (cd "$tree" && "$ZIG" build dst-install --prefix "$tree/out") >"$tree.log" 2>&1; then
-            record library "$name" "does-not-build"
-            continue
-        fi
-        # shellcheck disable=SC2046
-        record library "$name" "$(simulate "$tree/out/bin/dst" "$tree.log" $(python3 -I dst/mutate.py args dst/mutations/library.txt "$name"))"
+    # Worktrees one at a time (git locks its worktree list), then the builds in parallel.
+    for name in $(selected_mutations dst/mutations/library.txt); do
+        git -C "$repo" worktree add --quiet --detach "$scratch/library-$name" HEAD
+        worktrees+=("$scratch/library-$name")
     done
+    selected_mutations dst/mutations/library.txt | xargs -P "$jobs" -I{} bash -c 'library_mutation "$1"' _ {}
 }
+
+export -f simulate record reference_mutation library_mutation
+# Arrays do not cross into the jobs' shells: the extra dst arguments go quoted.
+extra_quoted=""
+if [ "${#extra[@]}" -gt 0 ]; then extra_quoted="$(printf '%q ' "${extra[@]}")"; fi
+export ZIG scratch seeds cases clean_reference source_dir extra_quoted
 
 case "$target" in
 reference) run_reference_mutations ;;
@@ -136,9 +159,14 @@ all) run_reference_mutations; run_library_mutations ;;
 esac
 
 printf '%-10s %-40s %s\n' target mutation result
-printf '%s\n' "${rows[@]}"
+rows=$(find "$scratch/rows" -type f | wc -l)
+failures=0
+for row in $(find "$scratch/rows" -type f | sort); do
+    cat "$row"
+    if ! awk '{ exit !($3 ~ /^killed/) }' "$row"; then failures=$((failures + 1)); fi
+done
 if [ "$failures" -ne 0 ]; then
     echo "dst-mutations: $failures mutation(s) not killed"
     exit 1
 fi
-echo "dst-mutations: all ${#rows[@]} mutation(s) killed (seeds 1..$seeds, $cases cases each)"
+echo "dst-mutations: all $rows mutation(s) killed (seeds 1..$seeds, $cases cases each)"

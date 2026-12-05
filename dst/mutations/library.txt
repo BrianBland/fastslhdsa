@@ -53,6 +53,7 @@
 @search
             const randomness = opt_rand orelse pk_seed;
 @replace
+            _ = pk_seed;
             const randomness = opt_rand orelse skSeed(secret_key);
 @end
 
@@ -151,17 +152,21 @@ const domain_prehash = 0x02;
 @mutation sha2-192-256-hash-with-sha256
 @file src/slhdsa/hash.zig
 @search
-        const uses_sha512 = p.family == .sha2 and p.category > 1;
+                .sha2 => if (uses_sha512) {
+                    self.sha512Tweak(address, &.{ left, right }, out);
 @replace
-        const uses_sha512 = p.family == .sha2 and p.category > 5;
+                .sha2 => if (p.category > 5) {
+                    self.sha512Tweak(address, &.{ left, right }, out);
 @end
 
 @mutation pool-drain-skips-last-job
 @file src/slhdsa/pool.zig
 @search
-                if (job_index >= self.job_count) break;
+                if (job_index >= job_count) break;
+                self.job_function(self.job_context, job_index);
 @replace
-                if (job_index + 1 >= self.job_count) break;
+                if (job_index >= job_count) break;
+                if (job_index + 1 < job_count) self.job_function(self.job_context, job_index);
 @end
 
 @mutation cache-auth-path-takes-own-node
