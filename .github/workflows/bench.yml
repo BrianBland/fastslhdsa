@@ -1,0 +1,101 @@
+# Benchmarks every language harness (bench/bindings) on each GitHub-hosted runner and
+# uploads bench/results/<platform>.json, from which scripts/charts draws the README charts.
+# Manual runs only: shared runners are noisy, so each job runs many interleaved rounds and
+# the charts show medians; the CPU model in each file is the one the job ran on.
+name: bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: Rounds per language (each round runs every language once)
+        type: string
+        default: "9"
+      runs:
+        description: Timed runs per scenario and round (verification runs ten times as many)
+        type: string
+        default: "15"
+
+permissions: {}
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bench:
+    name: bench on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: github-linux-x86_64
+            languages: zig,c,rust,go,swift,dotnet,java,node,wasm,python,ruby
+          - runner: ubuntu-24.04-arm
+            platform: github-linux-aarch64
+            languages: zig,c,rust,go,dotnet,java,node,wasm,python,ruby
+          - runner: macos-15
+            platform: github-macos-aarch64
+            languages: zig,c,rust,go,swift,dotnet,java,node,wasm,python,ruby
+          - runner: macos-15-intel
+            platform: github-macos-x86_64
+            languages: zig,c,rust,go,swift,dotnet,java,node,wasm,python,ruby
+          - runner: windows-2025
+            platform: github-windows-x86_64
+            languages: zig,c,rust,go,dotnet,java,node,wasm,python,ruby
+          # cgo on Windows on Arm needs llvm-mingw, which the image lacks.
+          - runner: windows-11-arm
+            platform: github-windows-aarch64
+            languages: zig,c,rust,dotnet,java,node,wasm,python,ruby
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Zig (pinned sha256)
+        run: .github/scripts/install-zig.sh
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: bindings/go/go.mod
+          cache: false
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        with:
+          ruby-version: "3.4"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "8.0.x"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal && rustup default stable && cargo --version
+      - name: Benchmark every language
+        # --keep-going: a binding that fails here drops out (and fails the job) without losing the others' results.
+        run: python bench/run --platform "$PLATFORM" --languages "$LANGUAGES" --rounds "$ROUNDS" --runs "$RUNS" --keep-going
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          LANGUAGES: ${{ matrix.languages }}
+          ROUNDS: ${{ inputs.rounds }}
+          RUNS: ${{ inputs.runs }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: bench-${{ matrix.platform }}
+          path: bench/results/${{ matrix.platform }}.json
+          if-no-files-found: error
+          retention-days: 30

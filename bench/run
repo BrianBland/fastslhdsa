@@ -99,6 +99,10 @@ def pin_prefix(cpus, count):
     return ["taskset", "-c", ",".join(str(cpu) for cpu in cpus[:count])]
 
 
+class HarnessFailed(Exception):
+    pass
+
+
 def run_harness(language, scenarios, labels, arguments, cpus, count, timed=True):
     environment = dict(os.environ)
     environment.update({
@@ -118,7 +122,7 @@ def run_harness(language, scenarios, labels, arguments, cpus, count, timed=True)
         command = ["flock", arguments.lock] + command
     completed = subprocess.run(command, cwd=ROOT, env=environment, stdout=subprocess.PIPE, text=True)
     if completed.returncode != 0:
-        sys.exit("bench/run: %s harness failed (exit %d)" % (language, completed.returncode))
+        raise HarnessFailed("bench/run: %s harness failed (exit %d)" % (language, completed.returncode))
     rows = [json.loads(line) for line in completed.stdout.splitlines() if line.strip()]
     for row in rows:
         assert tuple(row) == KEYS, "bench/run: %s printed keys %s" % (language, list(row))
@@ -185,6 +189,8 @@ def parse_arguments():
     parser.add_argument("--lock", default="")
     parser.add_argument("--platform", default="")
     parser.add_argument("--merge", action="store_true")
+    parser.add_argument("--keep-going", action="store_true",
+                        help="drop a language whose harness fails, write the others' results, exit 1 at the end")
     parser.add_argument("--statistic", choices=("median", "min"), default="median",
                         help="what the charts show for this machine: min on a machine shared with other work")
     parser.add_argument("--output", default="")
@@ -214,16 +220,33 @@ def main():
     build_cpus = parse_cpu_list(arguments.build_cpu_list) if arguments.build_cpu_list else []
     build_arguments = argparse.Namespace(**vars(arguments))
     build_arguments.runs = 1
+    failed = []
+
+    def attempt(work, language):
+        try:
+            return work()
+        except HarnessFailed as failure:
+            if not arguments.keep_going:
+                sys.exit(str(failure))
+            print(str(failure) + "; --keep-going drops it", file=sys.stderr)
+            failed.append(language)
+            return []
+
     for language in languages:
         print("bench/run: build %s" % language, file=sys.stderr)
-        run_harness(language, ["verify"], labels, build_arguments, build_cpus, len(build_cpus), timed=False)
-    samples = []
+        attempt(lambda: run_harness(language, ["verify"], labels, build_arguments, build_cpus, len(build_cpus), timed=False), language)
+    measured_rows = {language: [] for language in languages}
     for round_index in range(arguments.rounds):
-        start = round_index % len(languages)
-        for language in languages[start:] + languages[:start]:
+        measured = [language for language in languages if language not in failed]
+        if not measured:
+            break
+        start = round_index % len(measured)
+        for language in measured[start:] + measured[:start]:
             print("bench/run: round %d/%d %s" % (round_index + 1, arguments.rounds, language), file=sys.stderr)
-            samples += run_language(language, labels, arguments, cpus)
+            measured_rows[language] += attempt(lambda: run_language(language, labels, arguments, cpus), language)
+    samples = [row for language in languages if language not in failed for row in measured_rows[language]]
     session["load_average_after"] = load_average()
+    session["failed"] = failed
     document = dict(labels)
     document.update({"os": host.system(), "arch": machine_arch(), "statistic": arguments.statistic, "sessions": [session],
                      "results": combine(samples)})
@@ -234,6 +257,8 @@ def main():
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(document, indent=1) + "\n")
     print("bench/run: wrote %s (%d rows)" % (path, len(document["results"])), file=sys.stderr)
+    if failed:
+        sys.exit("bench/run: no results for %s (harness failed)" % ", ".join(failed))
 
 
 if __name__ == "__main__":
