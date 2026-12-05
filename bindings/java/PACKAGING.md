@@ -64,7 +64,7 @@ Test of this path, from a clean consumer project:
        bindings/java/scripts/consumer-test maven <out-dir>
 
    Creates a temporary Gradle project that depends on `io.github.gakonst:fastslhdsa:<version>` from
-   `<out-dir>`, copies in the test sources and runs the whole JUnit suite (ACVP keyGen, sigGen,
+   `<out-dir>`, copies in the test sources and runs the whole JUnit suite (vectors/formal conformance cases, ACVP keyGen, sigGen,
    sigVer from `vectors/`, round trips for all 12 sets, misuse, concurrency) plus the example
    against the installed jar. `FASTSLHDSA_VECTORS` overrides the vectors directory. The C
    cross-check test is skipped there (it needs the source build).

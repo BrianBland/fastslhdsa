@@ -134,7 +134,7 @@ by load from other jobs).
 ## Development
 
 ~~~sh
-./gradlew test             # ACVP vectors, round trips, misuse, concurrency, C cross-check
+./gradlew test             # ACVP and formal vectors, round trips, misuse, concurrency, JCA, C cross-check
 ./gradlew runExample       # src/test/java/.../example/Example.java
 ./gradlew bench -Pbench.args="signer4 20"
 scripts/consumer-test git file://$PWD/../..   # the git install path, from a clean project
