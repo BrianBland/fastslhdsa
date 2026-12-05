@@ -489,7 +489,11 @@ fn addFfiArtifacts(b: *std.Build, target: std.Build.ResolvedTarget, config: FfiC
         return .{ .static = null, .shared = null, .wasm = wasm };
     }
     const static = b.addLibrary(.{ .name = "fastslhdsa", .root_module = ffiEntryModule(b, target, config), .linkage = .static });
-    static.bundle_compiler_rt = true;
+    // compiler_rt built for the baseline CPU would bring its memcpy and memset
+    // (byte loops for SSE2) into the host binary ahead of libc, three times
+    // slower signing; hosts link their own builtins and libc. Windows keeps
+    // them for toolchains without __divti3 and friends.
+    static.bundle_compiler_rt = target.result.os.tag == .windows;
     const shared = b.addLibrary(.{ .name = "fastslhdsa", .root_module = ffiEntryModule(b, target, config), .linkage = .dynamic });
     return .{ .static = static, .shared = shared, .wasm = null };
 }
