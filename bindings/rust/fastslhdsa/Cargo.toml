@@ -43,5 +43,9 @@ name = "misuse"
 required-features = ["std"]
 
 [[test]]
+name = "formal"
+required-features = ["std"]
+
+[[test]]
 name = "rustcrypto"
 required-features = ["std", "signature"]
