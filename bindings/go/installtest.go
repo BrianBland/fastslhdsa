@@ -20,6 +20,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 )
 
@@ -79,8 +80,14 @@ func main() {
 	run(consumer, environment, "go", "run", modulePath+"/example")
 	check(os.WriteFile(filepath.Join(consumer, "main.go"), []byte(consumerProgram), 0o644))
 	run(consumer, environment, "go", "mod", "vendor")
-	run(consumer, environment, "go", "build", "-mod=vendor", "-o", filepath.Join(work, "vendored"), ".")
-	run(consumer, environment, filepath.Join(work, "vendored"))
+	// Windows runs a program by path only with an executable extension, and go build -o
+	// writes exactly the name it is given.
+	vendored := filepath.Join(work, "vendored")
+	if runtime.GOOS == "windows" {
+		vendored += ".exe"
+	}
+	run(consumer, environment, "go", "build", "-mod=vendor", "-o", vendored, ".")
+	run(consumer, environment, vendored)
 	fmt.Println("installtest: ok,", modulePath+"@v"+version, "installed from", tag)
 }
 
