@@ -55,8 +55,12 @@ Dist targets consumed and where they go in the package (wasm32-freestanding is n
 | aarch64-linux-musl | lib/libfastslhdsa.so | runtimes/linux-musl-arm64/native/libfastslhdsa.so |
 | x86_64-macos | lib/libfastslhdsa.dylib | runtimes/osx-x64/native/libfastslhdsa.dylib |
 | aarch64-macos | lib/libfastslhdsa.dylib | runtimes/osx-arm64/native/libfastslhdsa.dylib |
-| x86_64-windows-gnu | lib/fastslhdsa.dll | runtimes/win-x64/native/fastslhdsa.dll |
-| aarch64-windows-gnu | lib/fastslhdsa.dll | runtimes/win-arm64/native/fastslhdsa.dll |
+| x86_64-windows-gnu | lib/fastslhdsa.dll | runtimes/win-x64/native/fastslhdsa_native.dll |
+| aarch64-windows-gnu | lib/fastslhdsa.dll | runtimes/win-arm64/native/fastslhdsa_native.dll |
+
+On Windows the package renames the library: file names there ignore case, so
+fastslhdsa.dll would be the managed FastSlhDsa.dll, and one of the two would
+overwrite the other in an application's output directory.
 
 **TEST-INSTALLED** (restores the built package from a local feed into an empty package
 cache, in a temporary copy of the tests, and runs the whole suite incl. the ACVP vectors from

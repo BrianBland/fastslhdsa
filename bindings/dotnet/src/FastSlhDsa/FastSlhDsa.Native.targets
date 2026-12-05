@@ -20,16 +20,19 @@
     <FastSlhDsaHostRid Condition="'$(FastSlhDsaHostRid)' == ''">$(NETCoreSdkPortableRuntimeIdentifier)</FastSlhDsaHostRid>
   </PropertyGroup>
 
-  <!-- dist target directory, NuGet runtime identifier, library file name. -->
+  <!-- dist target directory, NuGet runtime identifier, library file name in dist, file name
+       in the package and the build output. On Windows the native library cannot be
+       fastslhdsa.dll: file names there ignore case, so it would be the managed
+       FastSlhDsa.dll, which overwrites it in the output directory. -->
   <ItemGroup>
-    <FastSlhDsaDistTarget Include="x86_64-linux-gnu" Rid="linux-x64" File="libfastslhdsa.so" />
-    <FastSlhDsaDistTarget Include="x86_64-linux-musl" Rid="linux-musl-x64" File="libfastslhdsa.so" />
-    <FastSlhDsaDistTarget Include="aarch64-linux-gnu" Rid="linux-arm64" File="libfastslhdsa.so" />
-    <FastSlhDsaDistTarget Include="aarch64-linux-musl" Rid="linux-musl-arm64" File="libfastslhdsa.so" />
-    <FastSlhDsaDistTarget Include="x86_64-macos" Rid="osx-x64" File="libfastslhdsa.dylib" />
-    <FastSlhDsaDistTarget Include="aarch64-macos" Rid="osx-arm64" File="libfastslhdsa.dylib" />
-    <FastSlhDsaDistTarget Include="x86_64-windows-gnu" Rid="win-x64" File="fastslhdsa.dll" />
-    <FastSlhDsaDistTarget Include="aarch64-windows-gnu" Rid="win-arm64" File="fastslhdsa.dll" />
+    <FastSlhDsaDistTarget Include="x86_64-linux-gnu" Rid="linux-x64" File="libfastslhdsa.so" Name="libfastslhdsa.so" />
+    <FastSlhDsaDistTarget Include="x86_64-linux-musl" Rid="linux-musl-x64" File="libfastslhdsa.so" Name="libfastslhdsa.so" />
+    <FastSlhDsaDistTarget Include="aarch64-linux-gnu" Rid="linux-arm64" File="libfastslhdsa.so" Name="libfastslhdsa.so" />
+    <FastSlhDsaDistTarget Include="aarch64-linux-musl" Rid="linux-musl-arm64" File="libfastslhdsa.so" Name="libfastslhdsa.so" />
+    <FastSlhDsaDistTarget Include="x86_64-macos" Rid="osx-x64" File="libfastslhdsa.dylib" Name="libfastslhdsa.dylib" />
+    <FastSlhDsaDistTarget Include="aarch64-macos" Rid="osx-arm64" File="libfastslhdsa.dylib" Name="libfastslhdsa.dylib" />
+    <FastSlhDsaDistTarget Include="x86_64-windows-gnu" Rid="win-x64" File="fastslhdsa.dll" Name="fastslhdsa_native.dll" />
+    <FastSlhDsaDistTarget Include="aarch64-windows-gnu" Rid="win-arm64" File="fastslhdsa.dll" Name="fastslhdsa_native.dll" />
   </ItemGroup>
 
   <!-- Prebuilt mode: every target from the dist tree. -->
@@ -43,9 +46,9 @@
     </ItemGroup>
     <Error Condition="'@(_FastSlhDsaMissing)' != ''" Text="FastSlhDsaNativeDir=$(FastSlhDsaNativeDir) lacks native libraries: @(_FastSlhDsaMissing, ', '). Build them with 'zig build dist' in the repository root." />
     <ItemGroup>
-      <None Include="@(_FastSlhDsaPrebuilt)" Pack="true" PackagePath="runtimes/%(_FastSlhDsaPrebuilt.Rid)/native/" CopyToOutputDirectory="Never" />
+      <None Include="@(_FastSlhDsaPrebuilt)" Pack="true" PackagePath="runtimes/%(_FastSlhDsaPrebuilt.Rid)/native/%(_FastSlhDsaPrebuilt.Name)" CopyToOutputDirectory="Never" />
       <!-- The host's library also next to the assembly, for tests and ProjectReference. -->
-      <None Include="@(_FastSlhDsaPrebuilt)" Condition="'%(_FastSlhDsaPrebuilt.Rid)' == '$(FastSlhDsaHostRid)'" Link="%(_FastSlhDsaPrebuilt.File)" Pack="false" CopyToOutputDirectory="PreserveNewest" />
+      <None Include="@(_FastSlhDsaPrebuilt)" Condition="'%(_FastSlhDsaPrebuilt.Rid)' == '$(FastSlhDsaHostRid)'" Link="%(_FastSlhDsaPrebuilt.Name)" Pack="false" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
 
@@ -57,6 +60,7 @@
     <Error Condition="'@(_FastSlhDsaHost)' == ''" Text="FastSlhDsa supports linux-x64, linux-arm64, linux-musl-x64, linux-musl-arm64, osx-x64, osx-arm64, win-x64 and win-arm64; this machine is $(FastSlhDsaHostRid)." />
     <PropertyGroup>
       <FastSlhDsaHostFile>@(_FastSlhDsaHost->'%(File)')</FastSlhDsaHostFile>
+      <FastSlhDsaHostName>@(_FastSlhDsaHost->'%(Name)')</FastSlhDsaHostName>
       <FastSlhDsaHostRidResolved>@(_FastSlhDsaHost->'%(Rid)')</FastSlhDsaHostRidResolved>
     </PropertyGroup>
   </Target>
@@ -72,7 +76,7 @@
     </PropertyGroup>
     <Error Condition="!Exists('$(_FastSlhDsaHostPath)')" Text="zig build lib did not produce $(_FastSlhDsaHostPath)." />
     <ItemGroup>
-      <None Include="$(_FastSlhDsaHostPath)" Pack="true" PackagePath="runtimes/$(FastSlhDsaHostRidResolved)/native/" Link="$(FastSlhDsaHostFile)" CopyToOutputDirectory="PreserveNewest" />
+      <None Include="$(_FastSlhDsaHostPath)" Pack="true" PackagePath="runtimes/$(FastSlhDsaHostRidResolved)/native/$(FastSlhDsaHostName)" Link="$(FastSlhDsaHostName)" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
 

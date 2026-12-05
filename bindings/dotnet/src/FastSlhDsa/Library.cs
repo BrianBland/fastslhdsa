@@ -93,7 +93,10 @@ public static class SlhDsaLibrary
     private static IntPtr OpenLibrary(string rid)
     {
         Assembly assembly = typeof(SlhDsaLibrary).Assembly;
-        if (NativeLibrary.TryLoad(Native.LibraryName, assembly, DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.SafeDirectories, out IntPtr found))
+        // On Windows the native file is fastslhdsa_native.dll: fastslhdsa.dll would name the
+        // managed FastSlhDsa.dll, since Windows file names ignore case.
+        string name = OperatingSystem.IsWindows() ? "fastslhdsa_native" : Native.LibraryName;
+        if (NativeLibrary.TryLoad(name, assembly, DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.SafeDirectories, out IntPtr found))
         {
             return found;
         }
@@ -120,7 +123,7 @@ public static class SlhDsaLibrary
     {
         if (OperatingSystem.IsWindows())
         {
-            return "fastslhdsa.dll";
+            return "fastslhdsa_native.dll";
         }
         return OperatingSystem.IsMacOS() ? "libfastslhdsa.dylib" : "libfastslhdsa.so";
     }
