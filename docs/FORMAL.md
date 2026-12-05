@@ -371,16 +371,25 @@ context error. Binding tests that consume it:
 Each binding's test loads every file through its public API (keys from
 seeds, signature bytes, every verdict, the context error):
 
-| Binding | Test |
-| --- | --- |
-| Python | bindings/python/tests/test_formal.py |
-| Ruby | bindings/ruby/test/formal_test.rb |
-| Rust | bindings/rust/fastslhdsa/tests/formal.rs |
-| Java / Kotlin | bindings/java/src/test/java/io/github/gakonst/fastslhdsa/FormalVectorsTest.java |
-| C# / .NET | bindings/dotnet/tests/FastSlhDsa.Tests/FormalTests.cs |
-| Swift | bindings/swift/Tests/FastSLHDSATests/FormalTests.swift |
-| Go | bindings/go/formal_test.go |
-| Node.js / TypeScript | bindings/node/test/suite.mjs |
+| Binding | Test | Command |
+| --- | --- | --- |
+| Python | bindings/python/tests/test_formal.py | `python3 bindings/python/scripts/test_install.py --source . -- -k formal` |
+| Ruby | bindings/ruby/test/formal_test.rb | `cd bindings/ruby && ruby -Ilib test/formal_test.rb` |
+| Rust | bindings/rust/fastslhdsa/tests/formal.rs | `cd bindings/rust && cargo test --release --all-features --test formal` |
+| Go | bindings/go/formal_test.go | `cd bindings/go && go generate && go test -run TestFormalVectors .` |
+| Java / Kotlin | bindings/java/src/test/java/io/github/gakonst/fastslhdsa/FormalVectorsTest.java | `cd bindings/java && ./gradlew test --tests '*FormalVectorsTest'` |
+| C# / .NET | bindings/dotnet/tests/FastSlhDsa.Tests/FormalTests.cs | `dotnet test bindings/dotnet/tests/FastSlhDsa.Tests --filter FormalTests` |
+| Swift | bindings/swift/Tests/FastSLHDSATests/FormalTests.swift | `bindings/swift/scripts/build-native`, then `swift test --filter FormalTests` (see the binding's README) |
+| Node.js / TypeScript | bindings/node/test/suite.mjs (native and WebAssembly backends) | `cd bindings/node && npm run build:native && node --test-name-pattern=formal test/native.test.mjs test/wasm.test.mjs` |
+
+Common to all eight, as reported by their tests: key generation from the
+seeds and deterministic signatures (pure and pre-hash) are compared byte
+for byte; hedged cases are checked by verification, because the APIs draw
+their own randomness; every pure and pre-hash verification verdict is
+checked after the signature edit; internal-interface cases are skipped,
+because the C ABI exposes only the external interface. A 256-byte context
+makes verification raise the context error (docs/ABI.md treats it as a
+caller error) instead of returning false; the tests require that.
 
 The Solidity verifier consumes the same files (section 3). Each binding's
 own README says how to run its test; the binding lanes own those
