@@ -11,6 +11,8 @@ set -euo pipefail
 
 dist=$(cd "${1:?usage: package.sh DIST_DIR OUT_DIR}" && pwd)
 out=${2:?usage: package.sh DIST_DIR OUT_DIR}
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 root=$(cd "$here/../.." && pwd)
 sys="$here/fastslhdsa-sys"
