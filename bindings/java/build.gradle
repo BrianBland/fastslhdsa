@@ -255,9 +255,6 @@ tasks.register('bench', JavaExec) {
 
 // ------------------------------------------------------------ publication (secondary path)
 
-def pomLicenseName = findProperty('pomLicenseName')
-def pomLicenseUrl = findProperty('pomLicenseUrl')
-
 publishing {
     publications {
         maven(MavenPublication) {
@@ -267,12 +264,14 @@ publishing {
                 name = 'fastslhdsa'
                 description = project.description
                 url = 'https://github.com/gakonst/fastslhdsa'
-                if (pomLicenseName != null) {
-                    licenses {
-                        license {
-                            name = pomLicenseName
-                            url = pomLicenseUrl
-                        }
+                licenses {
+                    license {
+                        name = 'MIT'
+                        url = 'https://github.com/gakonst/fastslhdsa/blob/master/LICENSE-MIT'
+                    }
+                    license {
+                        name = 'Apache-2.0'
+                        url = 'https://github.com/gakonst/fastslhdsa/blob/master/LICENSE-APACHE'
                     }
                 }
                 developers {
@@ -300,15 +299,6 @@ publishing {
                     password = System.getenv('FASTSLHDSA_MAVEN_PASSWORD')
                 }
             }
-        }
-    }
-}
-
-// A signed (release) publication must name the license; the repository has none to read it from yet.
-tasks.withType(PublishToMavenRepository).configureEach {
-    doFirst {
-        if (System.getenv('FASTSLHDSA_SIGNING_KEY') != null && pomLicenseName == null) {
-            throw new GradleException('fastslhdsa: set pomLicenseName and pomLicenseUrl (gradle.properties or -P) before a release')
         }
     }
 }

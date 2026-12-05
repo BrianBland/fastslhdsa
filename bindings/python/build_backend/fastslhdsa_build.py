@@ -109,6 +109,7 @@ def metadata_text() -> str:
         f"Version: {version()}",
         "Summary: Fast SLH-DSA (FIPS 205) post-quantum signatures",
         "Home-page: https://github.com/gakonst/fastslhdsa",
+        "License: MIT OR Apache-2.0",
         "Keywords: slh-dsa,sphincs+,fips-205,post-quantum,signatures",
         "Classifier: Programming Language :: Python :: 3",
         "Classifier: Operating System :: POSIX :: Linux",

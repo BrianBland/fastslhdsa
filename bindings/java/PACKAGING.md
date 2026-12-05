@@ -56,8 +56,8 @@ Test of this path, from a clean consumer project:
    Writes a Maven repository layout under `<out-dir>/io/github/gakonst/fastslhdsa/<version>/`:
    `fastslhdsa-<version>.jar`, `-sources.jar`, `-javadoc.jar`, `.pom`, `.module` and checksums.
    With `FASTSLHDSA_SIGNING_KEY` (ASCII-armored PGP key) and `FASTSLHDSA_SIGNING_PASSWORD` set it
-   also writes `.asc` signatures; a signed build requires `-PpomLicenseName=... -PpomLicenseUrl=...`
-   because the repository has no license file yet (Maven Central requires one in the POM).
+   also writes `.asc` signatures. The POM names both licenses, MIT and Apache-2.0 (LICENSE-MIT,
+   LICENSE-APACHE at the repository root), as Maven Central requires.
 
 3. TEST-INSTALLED (JDK 11+; Linux, macOS, Windows under Git Bash):
 
@@ -70,8 +70,7 @@ Test of this path, from a clean consumer project:
    cross-check test is skipped there (it needs the source build).
 
 4. PUBLISH (not done here): `FASTSLHDSA_MAVEN_URL=<url> FASTSLHDSA_MAVEN_USERNAME=... FASTSLHDSA_MAVEN_PASSWORD=...
-   FASTSLHDSA_SIGNING_KEY=... FASTSLHDSA_SIGNING_PASSWORD=... ./gradlew -Pfastslhdsa.natives=<natives-dir>
-   -PpomLicenseName=... -PpomLicenseUrl=... publishMavenPublicationToReleaseRepository`; for Maven Central
+   FASTSLHDSA_SIGNING_KEY=... FASTSLHDSA_SIGNING_PASSWORD=... ./gradlew -Pfastslhdsa.natives=<natives-dir> publishMavenPublicationToReleaseRepository`; for Maven Central
    upload the `<out-dir>` bundle of step 2 through the Central Portal.
 
 ## Version

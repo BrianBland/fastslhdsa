@@ -9,6 +9,7 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
 repository = "https://github.com/gakonst/fastslhdsa"
+license = "MIT OR Apache-2.0"
 keywords = ["slh-dsa", "sphincs", "fips205", "post-quantum", "signature"]
 categories = ["cryptography", "no-std"]
 

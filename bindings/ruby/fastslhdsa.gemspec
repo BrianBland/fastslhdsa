@@ -17,8 +17,7 @@ Gem::Specification.new do |spec|
                      "all 12 parameter sets, hedged and deterministic signing, HashSLH-DSA pre-hash, " \
                      "and a multi-threaded cached Signer. Signing is always fault-hardened."
   spec.authors = ["fastslhdsa contributors"]
-  # The repository has no license file yet; set it here when it gets one.
-  spec.license = nil
+  spec.licenses = ["MIT", "Apache-2.0"]
   spec.homepage = "https://github.com/gakonst/fastslhdsa"
   spec.required_ruby_version = ">= 3.1"
   spec.metadata = {
