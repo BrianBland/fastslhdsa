@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Benchmark harness for the Python binding: installs bindings/python from this
+# checkout into a virtual environment under .build, then prints JSON Lines.
+set -euo pipefail
+# FASTSLHDSA_BENCH_BUILD_JOBS limits the parallel jobs of the Zig build.
+[ -z "${FASTSLHDSA_BENCH_BUILD_JOBS:-}" ] || export FASTSLHDSA_ZIG_JOBS="$FASTSLHDSA_BENCH_BUILD_JOBS"
+
+here=bench/bindings/python
+build="$here/.build"
+zig="${ZIG:-zig}"
+command -v "$zig" >/dev/null || { echo "python harness: zig (0.17.1) is not on PATH and ZIG is not set" >&2; exit 1; }
+python=python3
+command -v "$python" >/dev/null || python=python
+command -v "$python" >/dev/null || { echo "python harness: neither python3 nor python is on PATH" >&2; exit 1; }
+
+{
+  mkdir -p "$build"
+  [ -d "$build/venv" ] || "$python" -m venv "$build/venv"
+  venv_python="$build/venv/bin/python"
+  [ -x "$venv_python" ] || venv_python="$build/venv/Scripts/python.exe"
+  FASTSLHDSA_ZIG="$zig" FASTSLHDSA_ZIG_CACHE_DIR="$PWD/$build/zig-cache" \
+    "$venv_python" -m pip install --quiet --disable-pip-version-check --force-reinstall --no-deps ./bindings/python
+} >&2
+
+"$venv_python" "$here/harness.py"

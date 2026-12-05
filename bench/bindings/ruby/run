@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Benchmark harness for the Ruby binding: builds the native library of
+# bindings/ruby from this checkout with its Rakefile (rake native, forced
+# rebuild so the library matches the checkout), then prints JSON Lines.
+set -euo pipefail
+# The Ruby build (extconf.rb) has no job limit, so FASTSLHDSA_BENCH_BUILD_JOBS does not apply.
+
+here=bench/bindings/ruby
+command -v ruby >/dev/null || { echo "ruby harness: ruby is not on PATH" >&2; exit 1; }
+command -v rake >/dev/null || { echo "ruby harness: rake is not on PATH" >&2; exit 1; }
+
+FASTSLHDSA_REBUILD=1 rake -f bindings/ruby/Rakefile native >&2
+
+ruby -I bindings/ruby/lib "$here/harness.rb"

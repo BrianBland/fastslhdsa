@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Benchmark harness for the WebAssembly build of the JavaScript binding: builds
+# bindings/node from this checkout (Zig library, Node-API addon, wasm module),
+# packs it, installs the tarball into a project under .build and runs
+# bench/bindings/node/harness.mjs there. stdout carries only JSON Lines.
+set -euo pipefail
+# FASTSLHDSA_BENCH_BUILD_JOBS limits the parallel jobs of the Zig build.
+[ -z "${FASTSLHDSA_BENCH_BUILD_JOBS:-}" ] || export FASTSLHDSA_ZIG_JOBS="$FASTSLHDSA_BENCH_BUILD_JOBS"
+
+here=bench/bindings/wasm
+build="$here/.build"
+project="$build/project"
+command -v node >/dev/null || { echo "wasm harness: node is not on PATH" >&2; exit 1; }
+command -v npm >/dev/null || { echo "wasm harness: npm is not on PATH" >&2; exit 1; }
+
+{
+  mkdir -p "$project"
+  node bindings/node/scripts/build-native.mjs
+  rm -f "$build"/fastslhdsa-*.tgz
+  (cd bindings/node && npm pack --silent --pack-destination "$OLDPWD/$build" >/dev/null)
+  tarballs=("$build"/fastslhdsa-*.tgz)
+  [ "${#tarballs[@]}" -eq 1 ] && [ -f "${tarballs[0]}" ] || { echo "wasm harness: npm pack made no single tarball" >&2; exit 1; }
+  printf '{"private":true,"type":"module"}\n' >"$project/package.json"
+  (cd "$project" && npm install --no-save --no-audit --no-fund --silent "../$(basename "${tarballs[0]}")")
+  cp bench/bindings/node/harness.mjs "$project/harness.mjs"
+} >&2
+
+node "$project/harness.mjs" wasm

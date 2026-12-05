@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Benchmark harness for the Go binding: builds the static native library of
+# bindings/go from this checkout (go generate), builds the harness module
+# here (cgo, replace directive to the checkout) into .build, then prints JSON Lines.
+set -euo pipefail
+# FASTSLHDSA_BENCH_BUILD_JOBS limits the parallel jobs of the Zig build.
+[ -z "${FASTSLHDSA_BENCH_BUILD_JOBS:-}" ] || export FASTSLHDSA_ZIG_JOBS="$FASTSLHDSA_BENCH_BUILD_JOBS"
+
+here=bench/bindings/go
+command -v go >/dev/null || { echo "go harness: go is not on PATH" >&2; exit 1; }
+[ "$(go env CGO_ENABLED)" = 1 ] || { echo "go harness: cgo is disabled (CGO_ENABLED=1 and a C compiler are required)" >&2; exit 1; }
+executable="$PWD/$here/.build/harness$(go env GOEXE)"
+
+{
+  (cd bindings/go && go generate)
+  (cd "$here" && go build -o "$executable" .)
+} >&2
+
+"$executable"
