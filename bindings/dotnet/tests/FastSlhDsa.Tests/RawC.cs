@@ -1,3 +1,4 @@
+using System;
 using System.Runtime.InteropServices;
 
 namespace FastSlhDsa.Tests;
@@ -6,6 +7,16 @@ namespace FastSlhDsa.Tests;
 internal static unsafe partial class RawC
 {
     private const string Library = "fastslhdsa";
+
+    // The binding ships the Windows library as fastslhdsa_native.dll: "fastslhdsa" there would
+    // find the managed FastSlhDsa.dll, since Windows file names ignore case.
+    static RawC()
+    {
+        NativeLibrary.SetDllImportResolver(typeof(RawC).Assembly, (name, assembly, searchPath) =>
+            name == Library && OperatingSystem.IsWindows()
+                ? NativeLibrary.Load("fastslhdsa_native", assembly, DllImportSearchPath.AssemblyDirectory)
+                : IntPtr.Zero);
+    }
 
     [DllImport(Library, EntryPoint = "fastslhdsa_sign_deterministic")]
     internal static extern int SignDeterministic(int param, byte* sk, nuint skLen, byte* msg, nuint msgLen, byte* ctx, nuint ctxLen, byte* sig, nuint sigCapacity, nuint* sigLen);
