@@ -38,7 +38,13 @@ Sequential signing (`SlhDsa(p).sign` and friends):
    layer's root, which must match before the layer above signs it; the top
    layer's root must equal PK.root.
 4. Release check: R is recomputed and must equal the signature's R, and the
-   whole signature must verify under the key's public key.
+   whole signature must verify under the key's public key. Job-decomposed
+   signing runs this verification as jobs on its runner (`release.zig`):
+   md, idx_tree and idx_leaf are derived again from the released R, the FORS
+   public key is recomputed from SIG_FORS and each layer's xmss_pkFromSig
+   runs from the root the signer computed for the layer below; every link
+   (FORS key, each layer root, the top root against PK.root) is compared, so
+   it accepts exactly the signatures the sequential verification accepts.
 
 Job-decomposed signing (`Scheduled`): the tree jobs include twin jobs that
 recompute every fresh layer's subtree roots and every FORS subtree root into

@@ -261,3 +261,12 @@ const domain_prehash = 0x02;
                 if (!std.mem.eql(u8, std.mem.asBytes(nodes), std.mem.asBytes(&twin))) self.fault_detected.store(true, .release);
 @replace
 @end
+
+@mutation release-jobs-skip-fors-link
+@file src/slhdsa/release.zig
+@args --faults 64
+@search
+            links_held += @intFromBool(std.crypto.timing_safe.eql([n]u8, self.outputs[fors_job], self.inputs[0]));
+@replace
+            links_held += 1;
+@end

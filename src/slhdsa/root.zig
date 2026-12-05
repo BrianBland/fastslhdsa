@@ -17,6 +17,7 @@ pub const pool = @import("pool.zig");
 pub const schedule = @import("schedule.zig");
 pub const cache = @import("cache.zig");
 pub const hardening = @import("hardening.zig");
+pub const release = @import("release.zig");
 
 pub const Params = params.Params;
 pub const SlhDsa = slhdsa.SlhDsa;

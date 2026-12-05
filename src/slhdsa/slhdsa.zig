@@ -12,6 +12,7 @@ const fors_mod = @import("fors.zig");
 const hypertree_mod = @import("hypertree.zig");
 const prehash_mod = @import("prehash.zig");
 const schedule_mod = @import("schedule.zig");
+const release_mod = @import("release.zig");
 const hardening = @import("hardening.zig");
 
 pub const PreHash = prehash_mod.PreHash;
@@ -205,6 +206,29 @@ pub fn SlhDsa(comptime p: Params) type {
             if (!verifyMessage(message, signature, &public_key)) return error.FaultDetected;
         }
 
+        /// checkRelease with the verification as jobs on runner
+        /// (release.zig): R recomputed and compared, md, idx_tree and
+        /// idx_leaf derived again from the released R, then every link of the
+        /// chain from SIG_FORS to PK.root checked, with roots[0] the FORS
+        /// public key and roots[layer] the root of layer - 1 as the signer
+        /// computed them.
+        fn checkReleaseJobs(runner: anytype, roots: *const [p.d]Seed, message: *const hash.Message, secret_key: *const SecretKey, opt_rand: ?*const Seed, signature: *const Signature) SignError!void {
+            const layout: *const SignatureLayout = @ptrCast(signature);
+            var randomizer: Seed = undefined;
+            prfRandomizer(message, secret_key, opt_rand, &randomizer);
+            if (!std.crypto.timing_safe.eql(Seed, randomizer, layout.randomizer)) return error.FaultDetected;
+            const public_key = publicKeyFromSecretKey(secret_key);
+            var digest: [p.m]u8 = undefined;
+            Hash.hashMessage(&layout.randomizer, pkSeed(&public_key), pkRoot(&public_key), message, &digest);
+            const indices = splitDigest(&digest);
+            const address = forsAddress(&indices);
+            const Check = release_mod.Release(p);
+            var check: Check = undefined;
+            check.init(pkSeed(&public_key), &layout.fors, &layout.hypertree, &indices.md, &address, indices.tree_index, indices.leaf_index, roots);
+            runner.run(&check, Check.runJob, Check.job_count);
+            if (!check.accepts(pkRoot(&public_key))) return error.FaultDetected;
+        }
+
         /// Algorithm 19 without self-checks (hardening.Mode.unhardened).
         fn signUnchecked(message: *const hash.Message, secret_key: *const SecretKey, opt_rand: ?*const Seed, signature: *Signature) void {
             const layout: *SignatureLayout = @ptrCast(signature);
@@ -349,8 +373,8 @@ pub fn SlhDsa(comptime p: Params) type {
                 }
 
                 /// Algorithm 19 as jobs. Hardened, the schedule compares twin
-                /// roots and checks the cached path; then checkRelease. On any
-                /// error the signature is zeroed.
+                /// roots and checks the cached path; then checkReleaseJobs on
+                /// the same runner. On any error the signature is zeroed.
                 fn signParts(runner: anytype, state: *State, cache: CachePointer, message: *const hash.Message, secret_key: *const SecretKey, opt_rand: ?*const Seed, signature: *Signature, comptime mode: hardening.Mode) ScheduledSignError!void {
                     comptime hardening.require(mode);
                     errdefer std.crypto.secureZero(u8, signature);
@@ -366,7 +390,11 @@ pub fn SlhDsa(comptime p: Params) type {
                         .leaf_index = indices.leaf_index,
                     };
                     try state.signMode(runner, &request, cache, layout, mode);
-                    if (hardening.checks(mode)) try checkRelease(message, secret_key, opt_rand, signature);
+                    if (!hardening.checks(mode)) return;
+                    var roots: [p.d]Seed = undefined;
+                    roots[0] = state.fors_public_key;
+                    for (roots[1..], state.layer_roots[0 .. p.d - 1]) |*root, *below| root.* = below.*;
+                    try checkReleaseJobs(runner, &roots, message, secret_key, opt_rand, signature);
                 }
             };
         }
