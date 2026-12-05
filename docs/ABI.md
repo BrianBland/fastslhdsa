@@ -10,6 +10,8 @@ The contract every language binding follows. Read it with
   `zig-out/include/fastslhdsa.h`. `-Dtarget=<triple>` cross-builds;
   `zig build dist` builds every release target into `zig-out/dist/<target>/`
   with `zig-out/dist/SHA256SUMS`. wasm32 builds `fastslhdsa.wasm` (see below).
+- iOS (aarch64-ios, aarch64-ios-simulator, x86_64-ios-simulator; iOS 13.0+)
+  ships only the static library, for an XCFramework.
 - On Windows the static library is `fastslhdsa_static.lib` (`fastslhdsa.lib`
   is the DLL's import library); define `FASTSLHDSA_STATIC` before including
   the header when linking the static one.

@@ -345,6 +345,9 @@ const dist_targets = [_]struct { []const u8, []const u8 }{
     .{ "aarch64-macos", "aarch64-macos.11.0" },
     .{ "x86_64-windows-gnu", "x86_64-windows-gnu" },
     .{ "aarch64-windows-gnu", "aarch64-windows-gnu" },
+    .{ "aarch64-ios", "aarch64-ios.13.0" },
+    .{ "aarch64-ios-simulator", "aarch64-ios.13.0-simulator" },
+    .{ "x86_64-ios-simulator", "x86_64-ios.13.0-simulator" },
     .{ "wasm32-freestanding", "wasm32-freestanding" },
 };
 
@@ -494,6 +497,10 @@ fn addFfiArtifacts(b: *std.Build, target: std.Build.ResolvedTarget, config: FfiC
     // slower signing; hosts link their own builtins and libc. Windows keeps
     // them for toolchains without __divti3 and friends.
     static.bundle_compiler_rt = target.result.os.tag == .windows;
+    // iOS apps link static libraries (an XCFramework); a dylib would need the SDK's
+    // libSystem stubs, which a cross build does not have.
+    const os = target.result.os.tag;
+    if (os.isDarwin() and os != .macos) return .{ .static = static, .shared = null, .wasm = null };
     const shared = b.addLibrary(.{ .name = "fastslhdsa", .root_module = ffiEntryModule(b, target, config), .linkage = .dynamic });
     return .{ .static = static, .shared = shared, .wasm = null };
 }
@@ -560,7 +567,9 @@ fn addFfi(b: *std.Build, target: std.Build.ResolvedTarget) void {
     const artifacts = addFfiArtifacts(b, target, config);
     installFfi(b, lib_step, artifacts, null, null);
     addFfiTests(b, target, artifacts, test_step, quick, config);
-    if (artifacts.static) |static| addFfiBench(b, target, static);
+    if (artifacts.static) |static| {
+        if (target.result.os.tag == b.graph.host.result.os.tag) addFfiBench(b, target, static);
+    }
 }
 
 fn addFfiDist(b: *std.Build, dist_step: *std.Build.Step, optimize: std.builtin.Optimize) void {
@@ -626,7 +635,8 @@ fn addFfiTests(b: *std.Build, target: std.Build.ResolvedTarget, artifacts: FfiAr
     // A foreign architecture, OS or libc (x86_64-linux-musl on a glibc host) has no
     // dynamic loader here for the shared-library test binary.
     const foreign_loader = emulated or target.result.os.tag != host.os.tag or target.result.abi != host.abi;
-    for ([_]*std.Build.Step.Compile{ artifacts.static.?, artifacts.shared.? }) |library| {
+    for ([_]?*std.Build.Step.Compile{ artifacts.static, artifacts.shared }) |maybe| {
+        const library = maybe orelse continue;
         if (foreign_loader and library.linkage == .dynamic) continue;
         const linkage = if (library.linkage == .static) "static" else "shared";
         const exe = b.addExecutable(.{ .name = b.fmt("test-ffi-{s}", .{linkage}), .root_module = b.createModule(.{
@@ -652,7 +662,7 @@ fn addFfiTests(b: *std.Build, target: std.Build.ResolvedTarget, artifacts: FfiAr
             .optimize = .safe,
         }) });
         const symbols = b.addRunArtifact(symbols_tool);
-        symbols.addArtifactArg(artifacts.shared.?);
+        symbols.addArtifactArg(artifacts.shared orelse return);
         symbols.addFileArg(b.path("tests/ffi/symbols.txt"));
         symbols.addFileArg(b.path("include/fastslhdsa.h"));
         test_step.dependOn(&symbols.step);
