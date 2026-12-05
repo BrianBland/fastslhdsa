@@ -3,39 +3,37 @@
 <rect x="0.5" y="0.5" width="879" height="530" rx="16" fill="#fff" stroke="#00000014"/>
 <text x="24" y="40" fill="#000" font-size="16" font-weight="500">Key generation time of SLH-DSA libraries on Linux, Intel Xeon Platinum 8488C</text>
 <line x1="83.42" y1="370" x2="856" y2="370" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="73.42" y="374" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">1</text>
-<line x1="83.42" y1="324.85" x2="856" y2="324.85" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="73.42" y="328.85" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">2</text>
-<line x1="83.42" y1="265.15" x2="856" y2="265.15" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="73.42" y="269.15" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">5</text>
-<line x1="83.42" y1="220" x2="856" y2="220" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="73.42" y="224" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">10</text>
-<line x1="83.42" y1="174.85" x2="856" y2="174.85" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="73.42" y="178.85" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">20</text>
-<line x1="83.42" y1="115.15" x2="856" y2="115.15" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
-<text x="73.42" y="119.15" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">50</text>
+<text x="73.42" y="374" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">2</text>
+<line x1="83.42" y1="299.73" x2="856" y2="299.73" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="303.73" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">5</text>
+<line x1="83.42" y1="246.58" x2="856" y2="246.58" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="250.58" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">10</text>
+<line x1="83.42" y1="193.42" x2="856" y2="193.42" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="197.42" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">20</text>
+<line x1="83.42" y1="123.16" x2="856" y2="123.16" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="127.16" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">50</text>
 <line x1="83.42" y1="70" x2="856" y2="70" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
 <text x="73.42" y="74" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">100</text>
 <text x="36" y="220" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Key generation time (ms, log scale)</text>
-<rect x="86.42" y="281.84" width="38.45" height="88.16" fill="#4471ed"/>
-<rect x="126.87" y="249.56" width="38.45" height="120.44" fill="#a3a3a3"/>
-<rect x="167.32" y="237.28" width="38.45" height="132.72" fill="#a3a3a3"/>
-<rect x="207.77" y="234.51" width="38.45" height="135.49" fill="#a3a3a3"/>
-<rect x="248.22" y="216.33" width="38.45" height="153.67" fill="#a3a3a3"/>
-<rect x="288.68" y="209.27" width="38.45" height="160.73" fill="#a3a3a3"/>
-<rect x="329.13" y="189.6" width="38.45" height="180.4" fill="#a3a3a3"/>
-<rect x="369.58" y="187.35" width="38.45" height="182.65" fill="#a3a3a3"/>
-<rect x="410.03" y="178.48" width="38.45" height="191.52" fill="#a3a3a3"/>
-<rect x="450.48" y="175.67" width="38.45" height="194.33" fill="#a3a3a3"/>
-<rect x="490.93" y="162.62" width="38.45" height="207.38" fill="#a3a3a3"/>
-<rect x="531.39" y="152.07" width="38.45" height="217.93" fill="#a3a3a3"/>
-<rect x="571.84" y="146.22" width="38.45" height="223.78" fill="#a3a3a3"/>
-<rect x="612.29" y="139.3" width="38.45" height="230.7" fill="#a3a3a3"/>
-<rect x="652.74" y="106.17" width="38.45" height="263.83" fill="#a3a3a3"/>
-<rect x="693.19" y="105.06" width="38.45" height="264.94" fill="#a3a3a3"/>
-<rect x="733.64" y="104.33" width="38.45" height="265.67" fill="#a3a3a3"/>
-<rect x="774.1" y="98.39" width="38.45" height="271.61" fill="#a3a3a3"/>
-<rect x="814.55" y="74.13" width="38.45" height="295.87" fill="#a3a3a3"/>
+<rect x="86.42" y="319.38" width="38.45" height="50.62" fill="#4471ed"/>
+<rect x="126.87" y="281.38" width="38.45" height="88.62" fill="#a3a3a3"/>
+<rect x="167.32" y="266.92" width="38.45" height="103.08" fill="#a3a3a3"/>
+<rect x="207.77" y="263.66" width="38.45" height="106.34" fill="#a3a3a3"/>
+<rect x="248.22" y="242.26" width="38.45" height="127.74" fill="#a3a3a3"/>
+<rect x="288.68" y="233.95" width="38.45" height="136.05" fill="#a3a3a3"/>
+<rect x="329.13" y="210.8" width="38.45" height="159.2" fill="#a3a3a3"/>
+<rect x="369.58" y="208.14" width="38.45" height="161.86" fill="#a3a3a3"/>
+<rect x="410.03" y="197.7" width="38.45" height="172.3" fill="#a3a3a3"/>
+<rect x="450.48" y="194.4" width="38.45" height="175.6" fill="#a3a3a3"/>
+<rect x="490.93" y="179.04" width="38.45" height="190.96" fill="#a3a3a3"/>
+<rect x="531.39" y="166.61" width="38.45" height="203.39" fill="#a3a3a3"/>
+<rect x="571.84" y="159.72" width="38.45" height="210.28" fill="#a3a3a3"/>
+<rect x="612.29" y="151.58" width="38.45" height="218.42" fill="#a3a3a3"/>
+<rect x="652.74" y="112.58" width="38.45" height="257.42" fill="#a3a3a3"/>
+<rect x="693.19" y="111.28" width="38.45" height="258.72" fill="#a3a3a3"/>
+<rect x="733.64" y="110.42" width="38.45" height="259.58" fill="#a3a3a3"/>
+<rect x="774.1" y="103.42" width="38.45" height="266.58" fill="#a3a3a3"/>
+<rect x="814.55" y="74.86" width="38.45" height="295.14" fill="#a3a3a3"/>
 <text x="109.64" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 109.64 384)">fastslhdsa</text>
 <text x="150.09" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 150.09 384)">rust-pq</text>
 <text x="190.55" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 190.55 384)">conduition</text>

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="514" viewBox="0 0 880 514" role="img" aria-label="Signing time by parameter set on Linux, Intel Xeon Platinum 8488C" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif">
+<title>Signing time by parameter set on Linux, Intel Xeon Platinum 8488C</title>
+<rect x="0.5" y="0.5" width="879" height="513" rx="16" fill="#fff" stroke="#00000014"/>
+<text x="24" y="40" fill="#000" font-size="16" font-weight="500">Signing time by parameter set on Linux, Intel Xeon Platinum 8488C</text>
+<line x1="83.42" y1="370" x2="856" y2="370" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="374" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">0.2</text>
+<line x1="83.42" y1="308.29" x2="856" y2="308.29" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="312.29" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">1</text>
+<line x1="83.42" y1="220" x2="856" y2="220" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="224" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">10</text>
+<line x1="83.42" y1="131.71" x2="856" y2="131.71" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="135.71" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">100</text>
+<line x1="83.42" y1="70" x2="856" y2="70" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="74" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">500</text>
+<text x="36" y="220" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Signing time (ms, log scale)</text>
+<rect x="86.42" y="154.16" width="14.46" height="215.84" fill="#4471ed"/>
+<rect x="102.88" y="215.26" width="14.46" height="154.74" fill="#7e59e4"/>
+<rect x="119.34" y="267.28" width="14.46" height="102.72" fill="#cc055b"/>
+<rect x="151.8" y="256.91" width="14.46" height="113.09" fill="#4471ed"/>
+<rect x="168.26" y="306.59" width="14.46" height="63.41" fill="#7e59e4"/>
+<rect x="184.72" y="344.09" width="14.46" height="25.91" fill="#cc055b"/>
+<rect x="217.18" y="127.03" width="14.46" height="242.97" fill="#4471ed"/>
+<rect x="233.64" y="185.6" width="14.46" height="184.4" fill="#7e59e4"/>
+<rect x="250.1" y="237.12" width="14.46" height="132.88" fill="#cc055b"/>
+<rect x="282.56" y="234.68" width="14.46" height="135.32" fill="#4471ed"/>
+<rect x="299.02" y="284.61" width="14.46" height="85.39" fill="#7e59e4"/>
+<rect x="315.48" y="323.39" width="14.46" height="46.61" fill="#cc055b"/>
+<rect x="347.94" y="129.24" width="14.46" height="240.76" fill="#4471ed"/>
+<rect x="364.41" y="185.53" width="14.46" height="184.47" fill="#7e59e4"/>
+<rect x="380.87" y="236.84" width="14.46" height="133.16" fill="#cc055b"/>
+<rect x="413.33" y="208.08" width="14.46" height="161.92" fill="#4471ed"/>
+<rect x="429.79" y="260.52" width="14.46" height="109.48" fill="#7e59e4"/>
+<rect x="446.25" y="303.95" width="14.46" height="66.05" fill="#cc055b"/>
+<rect x="478.71" y="113.99" width="14.46" height="256.01" fill="#4471ed"/>
+<rect x="495.17" y="174.34" width="14.46" height="195.66" fill="#7e59e4"/>
+<rect x="511.63" y="226.42" width="14.46" height="143.58" fill="#cc055b"/>
+<rect x="544.09" y="226.62" width="14.46" height="143.38" fill="#4471ed"/>
+<rect x="560.55" y="272.96" width="14.46" height="97.04" fill="#7e59e4"/>
+<rect x="577.01" y="307.81" width="14.46" height="62.19" fill="#cc055b"/>
+<rect x="609.47" y="92.79" width="14.46" height="277.21" fill="#4471ed"/>
+<rect x="625.93" y="151.73" width="14.46" height="218.27" fill="#7e59e4"/>
+<rect x="642.39" y="203.74" width="14.46" height="166.26" fill="#cc055b"/>
+<rect x="674.85" y="208.75" width="14.46" height="161.25" fill="#4471ed"/>
+<rect x="691.31" y="257.55" width="14.46" height="112.45" fill="#7e59e4"/>
+<rect x="707.78" y="295.76" width="14.46" height="74.24" fill="#cc055b"/>
+<rect x="740.24" y="97.3" width="14.46" height="272.7" fill="#4471ed"/>
+<rect x="756.7" y="154.05" width="14.46" height="215.95" fill="#7e59e4"/>
+<rect x="773.16" y="205.65" width="14.46" height="164.35" fill="#cc055b"/>
+<rect x="805.62" y="182.12" width="14.46" height="187.88" fill="#4471ed"/>
+<rect x="822.08" y="234.56" width="14.46" height="135.44" fill="#7e59e4"/>
+<rect x="838.54" y="277.78" width="14.46" height="92.22" fill="#cc055b"/>
+<text x="114.11" y="384" fill="#0000008f" font-size="12" text-anchor="end" transform="rotate(-45 114.11 384)">SHA2-128s</text>
+<text x="179.49" y="384" fill="#0000008f" font-size="12" text-anchor="end" transform="rotate(-45 179.49 384)">SHA2-128f</text>
+<text x="244.87" y="384" fill="#0000008f" font-size="12" text-anchor="end" transform="rotate(-45 244.87 384)">SHA2-192s</text>
+<text x="310.25" y="384" fill="#0000008f" font-size="12" text-anchor="end" transform="rotate(-45 310.25 384)">SHA2-192f</text>
+<text x="375.64" y="384" fill="#0000008f" font-size="12" text-anchor="end" transform="rotate(-45 375.64 384)">SHA2-256s</text>
+<text x="441.02" y="384" fill="#0000008f" font-size="12" text-anchor="end" transform="rotate(-45 441.02 384)">SHA2-256f</text>
+<text x="506.4" y="384" fill="#0000008f" font-size="12" text-anchor="end" transform="rotate(-45 506.4 384)">SHAKE-128s</text>
+<text x="571.78" y="384" fill="#0000008f" font-size="12" text-anchor="end" transform="rotate(-45 571.78 384)">SHAKE-128f</text>
+<text x="637.16" y="384" fill="#0000008f" font-size="12" text-anchor="end" transform="rotate(-45 637.16 384)">SHAKE-192s</text>
+<text x="702.55" y="384" fill="#0000008f" font-size="12" text-anchor="end" transform="rotate(-45 702.55 384)">SHAKE-192f</text>
+<text x="767.93" y="384" fill="#0000008f" font-size="12" text-anchor="end" transform="rotate(-45 767.93 384)">SHAKE-256s</text>
+<text x="833.31" y="384" fill="#0000008f" font-size="12" text-anchor="end" transform="rotate(-45 833.31 384)">SHAKE-256f</text>
+<text x="469.71" y="469.49" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle">Parameter set</text>
+<rect x="83.42" y="481.49" width="8" height="8" rx="2" fill="#4471ed"/>
+<text x="97.42" y="489.49" fill="#0000008f" font-size="12">One-shot</text>
+<rect x="166.23" y="481.49" width="8" height="8" rx="2" fill="#7e59e4"/>
+<text x="180.23" y="489.49" fill="#0000008f" font-size="12">Signer, 4 threads</text>
+<rect x="294" y="481.49" width="8" height="8" rx="2" fill="#cc055b"/>
+<text x="308" y="489.49" fill="#0000008f" font-size="12">Signer, 16 threads</text>
+</svg>

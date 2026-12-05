@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="444" viewBox="0 0 880 444" role="img" aria-label="Signing time by thread count on Linux, Intel Xeon Platinum 8488C" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif">
+<title>Signing time by thread count on Linux, Intel Xeon Platinum 8488C</title>
+<rect x="0.5" y="0.5" width="879" height="443" rx="16" fill="#fff" stroke="#00000014"/>
+<text x="24" y="40" fill="#000" font-size="16" font-weight="500">Signing time by thread count on Linux, Intel Xeon Platinum 8488C</text>
+<line x1="76.28" y1="370" x2="856" y2="370" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="66.28" y="374" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">0</text>
+<line x1="76.28" y1="270" x2="856" y2="270" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="66.28" y="274" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">20</text>
+<line x1="76.28" y1="170" x2="856" y2="170" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="66.28" y="174" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">40</text>
+<line x1="76.28" y1="70" x2="856" y2="70" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="66.28" y="74" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">60</text>
+<text x="36" y="220" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Signing time (ms)</text>
+<polyline points="121.37,145.68 207.57,257.54 293.76,313.42 379.95,341.41 466.14,355.43 552.33,361.5 638.52,363.33 724.71,363.18 810.9,363.28" fill="none" stroke="#4471ed" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="121.37" cy="145.68" r="3.5" fill="#4471ed"/>
+<text x="128.37" y="138.68" fill="#0000008f" font-size="12" font-variant-numeric="tabular-nums">44.9</text>
+<circle cx="207.57" cy="257.54" r="3.5" fill="#4471ed"/>
+<text x="214.57" y="250.54" fill="#0000008f" font-size="12" font-variant-numeric="tabular-nums">22.5</text>
+<circle cx="293.76" cy="313.42" r="3.5" fill="#4471ed"/>
+<text x="300.76" y="306.42" fill="#0000008f" font-size="12" font-variant-numeric="tabular-nums">11.3</text>
+<circle cx="379.95" cy="341.41" r="3.5" fill="#4471ed"/>
+<text x="386.95" y="334.41" fill="#0000008f" font-size="12" font-variant-numeric="tabular-nums">5.72</text>
+<circle cx="466.14" cy="355.43" r="3.5" fill="#4471ed"/>
+<text x="473.14" y="348.43" fill="#0000008f" font-size="12" font-variant-numeric="tabular-nums">2.91</text>
+<circle cx="552.33" cy="361.5" r="3.5" fill="#4471ed"/>
+<text x="559.33" y="354.5" fill="#0000008f" font-size="12" font-variant-numeric="tabular-nums">1.70</text>
+<circle cx="638.52" cy="363.33" r="3.5" fill="#4471ed"/>
+<text x="645.52" y="356.33" fill="#0000008f" font-size="12" font-variant-numeric="tabular-nums">1.33</text>
+<circle cx="724.71" cy="363.18" r="3.5" fill="#4471ed"/>
+<text x="731.71" y="356.18" fill="#0000008f" font-size="12" font-variant-numeric="tabular-nums">1.36</text>
+<circle cx="810.9" cy="363.28" r="3.5" fill="#4471ed"/>
+<text x="817.9" y="356.28" fill="#0000008f" font-size="12" font-variant-numeric="tabular-nums">1.34</text>
+<text x="121.37" y="392" fill="#00000066" font-size="12" text-anchor="middle">1</text>
+<text x="207.57" y="392" fill="#00000066" font-size="12" text-anchor="middle">2</text>
+<text x="293.76" y="392" fill="#00000066" font-size="12" text-anchor="middle">4</text>
+<text x="379.95" y="392" fill="#00000066" font-size="12" text-anchor="middle">8</text>
+<text x="466.14" y="392" fill="#00000066" font-size="12" text-anchor="middle">16</text>
+<text x="552.33" y="392" fill="#00000066" font-size="12" text-anchor="middle">32</text>
+<text x="638.52" y="392" fill="#00000066" font-size="12" text-anchor="middle">48</text>
+<text x="724.71" y="392" fill="#00000066" font-size="12" text-anchor="middle">64</text>
+<text x="810.9" y="392" fill="#00000066" font-size="12" text-anchor="middle">96</text>
+<text x="466.14" y="420" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle">Threads</text>
+</svg>

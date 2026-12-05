@@ -37,7 +37,7 @@ SWATCH_GAP = 6
 PLOT_HEIGHT = 300
 BAR_WIDTH_MAX = 48
 BAR_GAP = 2
-GROUP_GAP = 24
+GROUP_GAP = 16
 VALUE_LABEL_SLOT_MIN = 34
 LINE_STROKE = 2
 POINT_RADIUS = 3.5
@@ -48,6 +48,15 @@ REFERENCE_SWATCH = 16
 VALUE_HEADROOM = 1.08
 MICROSECONDS_PER_MILLISECOND = 1000
 LINEAR_INTERVALS = 4
+LINEAR_RANGE_MAX = 10
+# Log axes end at the 1, 2 or 5 step around the data, with every such step labelled
+# when they span at most two decades and only the decades (and both ends) beyond.
+LOG_FACTORS = (1, 2, 5)
+LOG_DETAILED_DECADES = 2
+# Bar labels turn 45 degrees when wider than their bar, and upright when even that
+# would make neighbours overlap.
+DIAGONAL = 45
+UPRIGHT = 90
 # Helvetica advance widths (1/1000 em) of ASCII 32..126; Inter runs about 7% wider.
 GLYPH_WIDTHS = [
     278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556,
@@ -135,21 +144,27 @@ def nice_step(target):
     raise AssertionError(target)
 
 
+def is_decade(value):
+    exponent = round(math.log10(value))
+    return abs(value - 10.0 ** exponent) < 1e-9 * value
+
+
 class Scale:
     def __init__(self, values, log, extra=()):
         everything = list(values) + list(extra)
         assert everything and min(everything) > 0, "charts: values must be positive"
         self.log = log
         if log:
-            low = math.floor(math.log10(min(everything)))
-            high = math.ceil(math.log10(max(everything)))
-            if high == low:
-                high += 1
-            self.low, self.high = 10.0 ** low, 10.0 ** high
-            decades = [10.0 ** exponent for exponent in range(low, high + 1)]
-            if high - low <= 2:
-                decades = sorted(set(decades + [d * m for d in decades[:-1] for m in (2, 5)]))
-            self.ticks = decades
+            steps = [float("%.12g" % (factor * 10.0 ** exponent))
+                     for exponent in range(math.floor(math.log10(min(everything))) - 1, math.ceil(math.log10(max(everything))) + 1)
+                     for factor in LOG_FACTORS]
+            self.low = max(step for step in steps if step <= min(everything))
+            self.high = min(step for step in steps if step >= max(everything))
+            inside = [step for step in steps if self.low <= step <= self.high]
+            if math.log10(self.high / self.low) <= LOG_DETAILED_DECADES:
+                self.ticks = inside
+            else:
+                self.ticks = [step for step in inside if step in (self.low, self.high) or is_decade(step)]
         else:
             step = nice_step(max(everything) / LINEAR_INTERVALS)
             count = math.ceil(max(everything) / step - 1e-9)
@@ -313,10 +328,11 @@ class Chart:
                 svg.text(x + width / 2, label_top + LABEL_SIZE, bar.label, "tertiary", anchor="middle")
             bottom = label_top + LABEL_LINE
         else:
+            angle = DIAGONAL if slot * math.sin(math.radians(DIAGONAL)) >= LABEL_LINE else UPRIGHT
             for bar, x, width in bar_slots:
-                anchor_x, anchor_y = x + width / 2 + 4, label_top + 4
-                svg.text(anchor_x, anchor_y, bar.label, "tertiary", anchor="end", rotate=-45)
-            bottom = label_top + widest * math.sqrt(0.5) + LABEL_SIZE
+                anchor_x, anchor_y = x + width / 2 + 4, label_top + (4 if angle == DIAGONAL else 0)
+                svg.text(anchor_x, anchor_y, bar.label, "tertiary", anchor="end", rotate=-angle)
+            bottom = label_top + widest * math.sin(math.radians(angle)) + LABEL_SIZE
         if len(group_slots) > 1 or group_slots[0][0]:
             widest_group = max(text_width(label, LABEL_SIZE) for label, _, _ in group_slots)
             if all(text_width(label, LABEL_SIZE) <= width + GROUP_GAP - 8 for label, _, width in group_slots):
@@ -362,6 +378,11 @@ def ms(value):
     return significant(value)
 
 
+def needs_log(values):
+    """A log axis only when a linear one would flatten the smallest bars."""
+    return max(values) / min(values) > LINEAR_RANGE_MAX
+
+
 def time_bars(entries, color):
     """Bars of (label, milliseconds) and the unit that keeps their labels readable: µs below 1 ms."""
     factor, unit = (MICROSECONDS_PER_MILLISECOND, "µs") if max(value for _, value in entries) < 1 else (1, "ms")
@@ -400,15 +421,19 @@ def language_charts(slug, document, order):
             groups.append((label, bars))
             legend.append((label, color))
     if groups:
-        charts.append(Chart("sign-" + slug, "Signing time by language on " + where, "Signing time (ms)", "Language",
-                            groups, values=False))
+        log = needs_log([bar.value for _, bars in groups for bar in bars])
+        charts.append(Chart("sign-" + slug, "Signing time by language on " + where,
+                            "Signing time (ms, log scale)" if log else "Signing time (ms)", "Language", groups,
+                            values=False, log=log))
     for scenario, noun, name in (("verify", "Verification", "verify"), ("keygen", "Key generation", "keygen")):
         entries = [(language, table[(language, MAIN_SET, scenario)][statistic])
                    for language in present if (language, MAIN_SET, scenario) in table]
         if entries:
             bars, unit = time_bars(entries, "blue")
+            log = needs_log([bar.value for bar in bars])
             charts.append(Chart("%s-%s" % (name, slug), "%s time by language on %s" % (noun, where),
-                                "%s time (%s)" % (noun, unit), "Language", [("", bars)]))
+                                "%s time (%s%s)" % (noun, unit, ", log scale" if log else ""), "Language", [("", bars)],
+                                log=log))
     return charts
 
 
@@ -434,8 +459,10 @@ def native_charts(slug, document):
             if all(("Zig", set_name, scenario) in table for set_name in SETS):
                 bars, unit = time_bars([(short_set(set_name), table[("Zig", set_name, scenario)][statistic])
                                         for set_name in SETS], "blue")
+                log = needs_log([bar.value for bar in bars])
                 charts.append(Chart("sets-%s-%s" % (name, slug), "%s time by parameter set on %s" % (noun, where),
-                                    "%s time (%s)" % (noun, unit), "Parameter set", [("", bars)]))
+                                    "%s time (%s%s)" % (noun, unit, ", log scale" if log else ""), "Parameter set",
+                                    [("", bars)], log=log))
     threads = sorted(int(scenario.split("_")[1]) for language, set_name, scenario in table
                      if set_name == MAIN_SET and re.fullmatch(r"signer_\d+", scenario))
     if len(threads) >= 5:
@@ -490,6 +517,8 @@ def platform_documents():
         if path.name == "gas.json" or path.name.startswith("compare-"):
             continue
         documents.append((path.stem, json.loads(path.read_text())))
+    # The machine with the most cores first: the cleanest numbers lead docs/charts/results.md.
+    documents.sort(key=lambda entry: (-entry[1]["cores"], entry[0]))
     return documents
 
 
