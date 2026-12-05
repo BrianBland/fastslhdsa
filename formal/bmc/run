@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Bounded model checking of the library's digest handling (see check_digest.c):
+# emits C from the unmodified Zig source with the C backend, then runs CBMC on
+# every harness (6 SHA-2 parameter set shapes x 3 functions). Needs zig
+# (build.zig.zon's version) and cbmc (5.95) on PATH.
+#
+#   formal/bmc/run [OUT_DIR]        JOBS=N runs N harnesses at once (default 6)
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+out="${1:-output/bmc}"
+mkdir -p "$out"
+B=formal/bmc
+zig build-obj -ofmt=c -OReleaseSafe -target x86_64-linux-gnu \
+    --dep fastslhdsa -Mroot=$B/digest.zig \
+    --dep fault_options --dep hardening_options --dep test_options --dep sha256_options -Mfastslhdsa=src/root.zig \
+    -Mfault_options=$B/options/fault_options.zig -Mhardening_options=$B/options/hardening_options.zig \
+    -Mtest_options=$B/options/test_options.zig -Msha256_options=$B/options/sha256_options.zig \
+    --name digest -femit-bin="$out/digest.c"
+zig_lib="$(zig env | sed -n 's/.*lib_dir[" =:]*"\([^"]*\)".*/\1/p')"
+goto-cc -I "$zig_lib" "$out/digest.c" $B/check_digest.c -o "$out/digest.goto"
+check() {
+    local name="$1"
+    if cbmc "$out/digest.goto" --function "$name" --bounds-check --pointer-check \
+        --signed-overflow-check --unsigned-overflow-check --unwind 80 --unwinding-assertions --object-bits 16 \
+        > "$out/$name.log" 2>&1; then
+        echo "$name: VERIFICATION SUCCESSFUL"
+    else
+        echo "$name: FAILED"
+        tail -20 "$out/$name.log"
+        return 1
+    fi
+}
+export -f check
+export out
+names=""
+for set in 128s 128f 192s 192f 256s 256f; do
+    for c in split indices lengths; do names="$names check_${c}_${set}"; done
+done
+printf '%s\n' $names | xargs -P "${JOBS:-6}" -I{} bash -c 'check {}'
