@@ -144,6 +144,9 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
             const hash_prefix = engine.RoundsPrefix.init(midstateOf(context), &T.uniformWords(rounds_uniform_wots, &hash_first_words));
             const jobs_count: u32 = @intCast(valid * len);
             var ends: [len]Value = @splat(@splat(zero));
+            // Lane words of ends written in place: a read-modify-write of whole vectors per
+            // lane stalls on store forwarding.
+            const end_words: *[len][T.value_words][lanes]u32 = @ptrCast(&ends);
             var job_first: u32 = 0;
             while (job_first < jobs_count) : (job_first += lanes) {
                 const batch_valid = @min(lanes, jobs_count - job_first);
@@ -169,10 +172,14 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
                 } else {
                     Chains.chain(&hash_prefix, &address, 0, w - 1, &value, batch_valid, true);
                 }
+                var value_words: [T.value_words][lanes]u32 = undefined;
+                inline for (0..T.value_words) |index| value_words[index] = value[index];
                 for (0..batch_valid) |lane| {
-                    var bytes: [n]u8 = undefined;
-                    T.laneBytes(&value, lane, &bytes);
-                    T.setLaneBytes(&ends[chain_lanes[lane]], key_pair_lanes[lane] - first, &bytes);
+                    const key_pair_lane = key_pair_lanes[lane] - first;
+                    assert(key_pair_lane < valid);
+                    inline for (0..T.value_words) |index| {
+                        end_words[chain_lanes[lane]][index][key_pair_lane] = value_words[index][lane];
+                    }
                 }
             }
             var leaf = publicKeys(context, tree_address, T.iota(first), &ends, valid);
