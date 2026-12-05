@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# C ABI harness (bench/bindings/README.md): builds the static library with zig build lib
+# (ReleaseFast, runtime CPU dispatch) and bench.c against it with zig cc, then prints
+# its JSON Lines.
+set -euo pipefail
+ZIG="${ZIG:-zig}"
+# FASTSLHDSA_BENCH_BUILD_JOBS limits the zig build jobs, for example on a shared machine.
+jobs=()
+if [ -n "${FASTSLHDSA_BENCH_BUILD_JOBS:-}" ]; then jobs=("-j${FASTSLHDSA_BENCH_BUILD_JOBS}"); fi
+here="bench/bindings/c"
+build="$here/.build"
+"$ZIG" build lib "${jobs[@]}" --prefix "$build/out" >&2
+library="$build/out/lib/libfastslhdsa.a"
+if [ ! -f "$library" ]; then library="$build/out/lib/fastslhdsa.lib"; fi
+"$ZIG" cc -std=c11 -O2 -Wall -Wextra -Werror -DFASTSLHDSA_STATIC -I include "$here/bench.c" "$library" -o "$build/bench-c" >&2
+exec "$build/bench-c"

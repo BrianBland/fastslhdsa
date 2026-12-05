@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""Runs every language harness under bench/bindings and writes bench/results/<platform>.json.
+
+  bench/run [--languages zig,c,...] [--rounds 5] [--runs 15] [--sets SLH-DSA-SHA2-128s]
+            [--scenarios keygen,sign,signer_1,signer_4,verify] [--threads-all N]
+            [--cpu-list 2-47,96-143] [--platform NAME] [--merge] [--output PATH]
+
+Each round runs every language once, in an order rotated by one each round, so load
+drift on a shared machine hits every language alike. Within a language the
+single-threaded scenarios run in one process pinned to the first CPU of --cpu-list
+(Linux, taskset) and each signer_T scenario in its own process pinned to the first T
+CPUs of the list. A row's median is the median of its rounds' medians and its
+minimum the minimum over all runs. The harness contract is bench/bindings/README.md.
+"""
+
+import argparse
+import datetime
+import json
+import os
+import platform as host
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LANGUAGES = ("zig", "c", "rust", "go", "swift", "dotnet", "java", "node", "wasm", "python", "ruby")
+SINGLE_THREADED = ("keygen", "sign", "signer_1", "verify")
+SCENARIOS_DEFAULT = "keygen,sign,signer_1,signer_4,verify"
+SET_DEFAULT = "SLH-DSA-SHA2-128s"
+KEYS = ("language", "platform", "cpu", "cores", "library_commit", "parameter_set", "scenario", "runs", "median_ms", "min_ms")
+
+
+def cpu_model():
+    system = host.system()
+    if system == "Linux":
+        for line in Path("/proc/cpuinfo").read_text().splitlines():
+            if line.startswith("model name"):
+                return line.split(":", 1)[1].strip()
+        if shutil.which("lscpu"):
+            for line in subprocess.run(["lscpu"], capture_output=True, text=True, check=True).stdout.splitlines():
+                if line.startswith("Model name:"):
+                    return line.split(":", 1)[1].strip()
+    if system == "Darwin":
+        return subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True, check=True).stdout.strip()
+    if system == "Windows":
+        import winreg
+
+        key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0")
+        return winreg.QueryValueEx(key, "ProcessorNameString")[0].strip()
+    sys.exit("bench/run: cannot read the CPU model on " + system)
+
+
+def machine_arch():
+    machine = host.machine().lower()
+    return {"amd64": "x86_64", "x64": "x86_64", "arm64": "aarch64"}.get(machine, machine)
+
+
+def library_commit():
+    return subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def load_average():
+    return [round(value, 2) for value in os.getloadavg()] if hasattr(os, "getloadavg") else None
+
+
+def parse_cpu_list(text):
+    cpus = []
+    for part in text.split(","):
+        first, _, last = part.partition("-")
+        cpus.extend(range(int(first), int(last or first) + 1))
+    assert len(cpus) == len(set(cpus)), "bench/run: --cpu-list repeats a CPU"
+    return cpus
+
+
+def signer_threads(scenario, threads_all):
+    count = scenario.split("_", 1)[1]
+    return threads_all if count == "all" else int(count)
+
+
+def pin_prefix(cpus, count):
+    if not cpus:
+        return []
+    if count > len(cpus):
+        sys.exit("bench/run: --cpu-list has %d CPUs, a scenario needs %d" % (len(cpus), count))
+    return ["taskset", "-c", ",".join(str(cpu) for cpu in cpus[:count])]
+
+
+def run_harness(language, scenarios, labels, arguments, cpus, count):
+    environment = dict(os.environ)
+    environment.update({
+        "FASTSLHDSA_BENCH_SCENARIOS": ",".join(scenarios),
+        "FASTSLHDSA_BENCH_SETS": arguments.sets,
+        "FASTSLHDSA_BENCH_RUNS": str(arguments.runs),
+        "FASTSLHDSA_BENCH_THREADS_ALL": str(arguments.threads_all),
+        "FASTSLHDSA_BENCH_PLATFORM": labels["platform"],
+        "FASTSLHDSA_BENCH_CPU": labels["cpu"],
+        "FASTSLHDSA_BENCH_CORES": str(labels["cores"]),
+        "FASTSLHDSA_BENCH_COMMIT": labels["library_commit"],
+    })
+    command = pin_prefix(cpus, count) + ["bash", "bench/bindings/%s/run" % language]
+    completed = subprocess.run(command, cwd=ROOT, env=environment, stdout=subprocess.PIPE, text=True)
+    if completed.returncode != 0:
+        sys.exit("bench/run: %s harness failed (exit %d)" % (language, completed.returncode))
+    rows = [json.loads(line) for line in completed.stdout.splitlines() if line.strip()]
+    for row in rows:
+        assert tuple(row) == KEYS, "bench/run: %s printed keys %s" % (language, list(row))
+        assert row["min_ms"] <= row["median_ms"], row
+    return rows
+
+
+def run_language(language, labels, arguments, cpus):
+    scenarios = arguments.scenarios.split(",")
+    single = [scenario for scenario in scenarios if scenario in SINGLE_THREADED]
+    rows = run_harness(language, single, labels, arguments, cpus, 1) if single else []
+    for scenario in scenarios:
+        if scenario in SINGLE_THREADED:
+            continue
+        if language == "wasm":
+            print("bench/run: WebAssembly runs on one thread, no %s" % scenario, file=sys.stderr)
+            continue
+        rows += run_harness(language, [scenario], labels, arguments, cpus, signer_threads(scenario, arguments.threads_all))
+    return rows
+
+
+def combine(samples):
+    combined = {}
+    for row in samples:
+        key = (row["language"], row["parameter_set"], row["scenario"])
+        combined.setdefault(key, []).append(row)
+    results = []
+    for rounds in combined.values():
+        medians = sorted(row["median_ms"] for row in rounds)
+        result = dict(rounds[0])
+        result["runs"] = sum(row["runs"] for row in rounds)
+        result["median_ms"] = round(medians[len(medians) // 2], 6)
+        result["min_ms"] = round(min(row["min_ms"] for row in rounds), 6)
+        results.append(result)
+    return results
+
+
+def merge(path, document):
+    if not path.exists():
+        return document
+    previous = json.loads(path.read_text())
+    if previous["library_commit"] != document["library_commit"]:
+        sys.exit("bench/run: --merge into results of another commit (%s)" % previous["library_commit"])
+    fresh = {(row["language"], row["parameter_set"], row["scenario"]) for row in document["results"]}
+    kept = [row for row in previous["results"] if (row["language"], row["parameter_set"], row["scenario"]) not in fresh]
+    document["results"] = kept + document["results"]
+    document["sessions"] = previous.get("sessions", []) + document["sessions"]
+    return document
+
+
+def parse_arguments():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--languages", default=",".join(LANGUAGES))
+    parser.add_argument("--rounds", type=int, default=5)
+    parser.add_argument("--runs", type=int, default=15)
+    parser.add_argument("--sets", default=SET_DEFAULT)
+    parser.add_argument("--scenarios", default=SCENARIOS_DEFAULT)
+    parser.add_argument("--threads-all", type=int, default=0)
+    parser.add_argument("--cpu-list", default="")
+    parser.add_argument("--platform", default="")
+    parser.add_argument("--merge", action="store_true")
+    parser.add_argument("--output", default="")
+    arguments = parser.parse_args()
+    if arguments.rounds < 1 or arguments.runs < 1:
+        parser.error("--rounds and --runs must be at least 1")
+    if "signer_all" in arguments.scenarios.split(",") and arguments.threads_all < 1:
+        parser.error("signer_all needs --threads-all")
+    return arguments
+
+
+def main():
+    arguments = parse_arguments()
+    languages = arguments.languages.split(",")
+    for language in languages:
+        if not (ROOT / "bench" / "bindings" / language / "run").is_file():
+            sys.exit("bench/run: no harness bench/bindings/%s/run" % language)
+    cpus = parse_cpu_list(arguments.cpu_list) if arguments.cpu_list else []
+    if cpus and not shutil.which("taskset"):
+        sys.exit("bench/run: --cpu-list needs taskset")
+    platform_name = arguments.platform or "%s-%s" % (host.system().lower(), machine_arch())
+    labels = {"platform": platform_name, "cpu": cpu_model(), "cores": os.cpu_count(), "library_commit": library_commit()}
+    session = {"date": datetime.date.today().isoformat(), "languages": languages, "rounds": arguments.rounds,
+               "runs": arguments.runs, "cpu_list": arguments.cpu_list, "load_average_before": load_average()}
+    samples = []
+    for round_index in range(arguments.rounds):
+        start = round_index % len(languages)
+        for language in languages[start:] + languages[:start]:
+            print("bench/run: round %d/%d %s" % (round_index + 1, arguments.rounds, language), file=sys.stderr)
+            samples += run_language(language, labels, arguments, cpus)
+    session["load_average_after"] = load_average()
+    document = dict(labels)
+    document.update({"os": host.system(), "arch": machine_arch(), "sessions": [session], "results": combine(samples)})
+    path = Path(arguments.output) if arguments.output else ROOT / "bench" / "results" / (platform_name + ".json")
+    if arguments.merge:
+        document = merge(path, document)
+    document["results"].sort(key=lambda row: (row["parameter_set"], row["scenario"], row["language"]))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(document, indent=1) + "\n")
+    print("bench/run: wrote %s (%d rows)" % (path, len(document["results"])), file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

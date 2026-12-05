@@ -1,0 +1,10 @@
+.{
+    .name = .fastslhdsa_bench_zig,
+    .version = "0.1.0",
+    .minimum_zig_version = "0.17.1",
+    .fingerprint = 0x9d20e6ef6dea94de,
+    .dependencies = .{
+        .fastslhdsa = .{ .path = "../../.." },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "main.zig" },
+}

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Native Zig API harness (bench/bindings/README.md): builds bench/bindings/zig with
+# ReleaseFast and prints its JSON Lines.
+set -euo pipefail
+ZIG="${ZIG:-zig}"
+# FASTSLHDSA_BENCH_BUILD_JOBS limits the zig build jobs, for example on a shared machine.
+jobs=()
+if [ -n "${FASTSLHDSA_BENCH_BUILD_JOBS:-}" ]; then jobs=("-j${FASTSLHDSA_BENCH_BUILD_JOBS}"); fi
+here="bench/bindings/zig"
+(cd "$here" && "$ZIG" build "${jobs[@]}" -Doptimize=ReleaseFast --prefix .build/out --cache-dir .build/cache) >&2
+exec "$here/.build/out/bin/bench-zig"
