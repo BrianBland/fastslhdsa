@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Swift binding benchmark: builds the native library with
+# bindings/swift/scripts/build-native, then this SwiftPM package (release)
+# against the package at the repository root, and prints JSON Lines on stdout.
+# Run from the repository root. Needs Swift 6.0+ (swift on PATH), pkg-config
+# and Zig 0.17.1 (zig on PATH, or ZIG).
+set -euo pipefail
+
+here="bench/bindings/swift"
+[[ -f "$here/Package.swift" ]] || { echo "bench/bindings/swift/run: run from the repository root" >&2; exit 1; }
+command -v swift >/dev/null || { echo "bench/bindings/swift/run: swift not found on PATH (install Swift 6.0+)" >&2; exit 1; }
+if [[ -n "${FASTSLHDSA_BENCH_BUILD_JOBS:-}" ]]; then
+  export ZIG_BUILD_ARGS="-j$FASTSLHDSA_BENCH_BUILD_JOBS"
+fi
+# A native Windows path under Git Bash (pwd -W), else the plain working directory.
+root="$(pwd -W 2>/dev/null || pwd)"
+native="$root/$here/.build/native"
+sh bindings/swift/scripts/build-native --prefix "$native" >&2
+export PKG_CONFIG_PATH="$native/lib/pkgconfig"
+
+swift build -c release --package-path "$here" --scratch-path "$here/.build/swift" >&2
+binary="$(swift build -c release --package-path "$here" --scratch-path "$here/.build/swift" --show-bin-path)/FastSLHDSABenchHarness"
+exec "$binary"
