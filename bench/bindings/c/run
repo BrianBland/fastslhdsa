@@ -15,11 +15,17 @@ if [ "${FASTSLHDSA_BENCH_SKIP_BUILD:-0}" != 1 ]; then
 fi
 # Windows runs a program only with its .exe name.
 executable="$build/bench-c"
-case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) executable="$executable.exe" ;; esac
+# The static library on Windows draws randomness from bcrypt, which the program links itself.
+system_libraries=()
+case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*)
+    executable="$executable.exe"
+    system_libraries=(-lbcrypt)
+    ;;
+esac
 library="$build/out/lib/libfastslhdsa.a"
 # Windows names the static library fastslhdsa_static.lib (fastslhdsa.lib imports the DLL).
 if [ ! -f "$library" ]; then library="$build/out/lib/fastslhdsa_static.lib"; fi
 if [ "${FASTSLHDSA_BENCH_SKIP_BUILD:-0}" != 1 ]; then
-    "$ZIG" cc -std=c11 -O2 -Wall -Wextra -Werror -DFASTSLHDSA_STATIC -I include "$here/bench.c" "$library" -o "$executable" >&2
+    "$ZIG" cc -std=c11 -O2 -Wall -Wextra -Werror -DFASTSLHDSA_STATIC -I include "$here/bench.c" "$library" ${system_libraries[@]+"${system_libraries[@]}"} -o "$executable" >&2
 fi
 exec "$executable"
