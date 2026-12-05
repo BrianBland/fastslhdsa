@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Combines bench/run results of byte-identical copies of one build into one results file.
+
+  bench/min-over-copies --output bench/results/<platform>.json copy-0.json copy-1.json ...
+
+On some virtual machines the same binary runs at different speeds depending only on
+where its file sits in memory, so one file per build is not a sample. Build the same
+commit in several checkouts, time each with bench/run (interleave the copies' rounds
+with --no-build), then keep for every row the minimum over the copies of its median and
+of its minimum. Every input must come from the same platform and library commit and
+hold the same rows.
+"""
+
+import json
+import sys
+from pathlib import Path
+
+KEY_FIELDS = ("language", "parameter_set", "scenario")
+COPIES_MIN = 2
+
+
+def key_of(row):
+    return tuple(row[field] for field in KEY_FIELDS)
+
+
+def combine(documents):
+    assert len(documents) >= COPIES_MIN, "min-over-copies: needs at least %d copies" % COPIES_MIN
+    first = documents[0]
+    for document in documents[1:]:
+        for field in ("platform", "cpu", "library_commit", "statistic"):
+            assert document[field] == first[field], "min-over-copies: %s differs between copies" % field
+    tables = [{key_of(row): row for row in document["results"]} for document in documents]
+    keys = set(tables[0])
+    for table in tables[1:]:
+        assert set(table) == keys, "min-over-copies: the copies hold different rows"
+    results = []
+    for key in sorted(keys):
+        rows = [table[key] for table in tables]
+        result = dict(rows[0])
+        result["runs"] = sum(row["runs"] for row in rows)
+        result["median_ms"] = min(row["median_ms"] for row in rows)
+        result["min_ms"] = min(row["min_ms"] for row in rows)
+        assert result["min_ms"] <= result["median_ms"], result
+        results.append(result)
+    combined = {field: value for field, value in first.items() if field not in ("sessions", "results")}
+    combined["sessions"] = [dict(session, copy=index) for index, document in enumerate(documents)
+                            for session in document["sessions"]]
+    combined["copies"] = len(documents)
+    combined["results"] = sorted(results, key=lambda row: (row["parameter_set"], row["scenario"], row["language"]))
+    assert len(combined["results"]) == len(keys)
+    return combined
+
+
+def main():
+    arguments = sys.argv[1:]
+    if len(arguments) < 2 + COPIES_MIN or arguments[0] != "--output":
+        sys.exit("usage: bench/min-over-copies --output PATH COPY.json COPY.json [...]")
+    output = Path(arguments[1])
+    documents = [json.loads(Path(name).read_text()) for name in arguments[2:]]
+    combined = combine(documents)
+    output.write_text(json.dumps(combined, indent=1) + "\n")
+    print("min-over-copies: wrote %s (%d rows from %d copies)" % (output, len(combined["results"]), len(documents)),
+          file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

@@ -4,7 +4,7 @@
   bench/run [--languages zig,c,...] [--rounds 5] [--runs 15] [--sets SLH-DSA-SHA2-128s]
             [--scenarios keygen,sign,signer_1,signer_4,verify] [--threads-all N]
             [--cpu-list 48-63] [--build-cpu-list 0-47] [--lock PATH] [--platform NAME]
-            [--merge] [--output PATH]
+            [--merge] [--no-build] [--output PATH]
 
 Each round runs every language once, in an order rotated by one each round, so load
 drift on a shared machine hits every language alike. Within a language the
@@ -15,7 +15,8 @@ minimum the minimum over all runs. The harness contract is bench/bindings/README
 
 Before the rounds every harness runs once untimed (its build), pinned to
 --build-cpu-list when given; the timed runs then skip their builds
-(FASTSLHDSA_BENCH_SKIP_BUILD=1). With --lock,
+(FASTSLHDSA_BENCH_SKIP_BUILD=1). --no-build skips that build pass too and times what an
+earlier run of this checkout built. With --lock,
 each timed harness run holds that file's lock (flock), so benchmarks of several
 people on one machine never overlap.
 """
@@ -189,6 +190,8 @@ def parse_arguments():
     parser.add_argument("--lock", default="")
     parser.add_argument("--platform", default="")
     parser.add_argument("--merge", action="store_true")
+    parser.add_argument("--no-build", action="store_true",
+                        help="skip the untimed build pass: time what an earlier run of this checkout built")
     parser.add_argument("--keep-going", action="store_true",
                         help="drop a language whose harness fails, write the others' results, exit 1 at the end")
     parser.add_argument("--statistic", choices=("median", "min"), default="median",
@@ -232,7 +235,7 @@ def main():
             failed.append(language)
             return []
 
-    for language in languages:
+    for language in [] if arguments.no_build else languages:
         print("bench/run: build %s" % language, file=sys.stderr)
         attempt(lambda: run_harness(language, ["verify"], labels, build_arguments, build_cpus, len(build_cpus), timed=False), language)
     measured_rows = {language: [] for language in languages}

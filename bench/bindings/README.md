@@ -11,6 +11,12 @@ bench/run --languages zig,c --sets all      # the native library, all 12 paramet
 bench/run --cpu-list 0-7 --rounds 9         # pinned (Linux), more rounds
 ```
 
+On a virtual machine where identical binaries run at different speeds depending only on
+where their files sit in memory, one build is one sample. Build the same commit in several
+checkouts (`bench/run --rounds 1 --runs 1` builds every harness), time each checkout with
+`bench/run --no-build --output copy-N.json`, and keep every row's minimum over the copies
+with `bench/min-over-copies --output bench/results/<platform>.json copy-*.json`.
+
 ## Contract
 
 `bench/bindings/<lang>/run` is a bash script run from the repository root. It builds
