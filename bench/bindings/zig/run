@@ -4,10 +4,11 @@
 set -euo pipefail
 ZIG="${ZIG:-zig}"
 # FASTSLHDSA_BENCH_BUILD_JOBS limits the zig build jobs, for example on a shared machine.
+# ${jobs[@]+...}: bash 3.2 (macOS) treats an empty array as unbound under set -u.
 jobs=()
 if [ -n "${FASTSLHDSA_BENCH_BUILD_JOBS:-}" ]; then jobs=("-j${FASTSLHDSA_BENCH_BUILD_JOBS}"); fi
 here="bench/bindings/zig"
 if [ "${FASTSLHDSA_BENCH_SKIP_BUILD:-0}" != 1 ]; then
-    (cd "$here" && "$ZIG" build "${jobs[@]}" -Doptimize=ReleaseFast --prefix .build/out --cache-dir .build/cache) >&2
+    (cd "$here" && "$ZIG" build ${jobs[@]+"${jobs[@]}"} -Doptimize=ReleaseFast --prefix .build/out --cache-dir .build/cache) >&2
 fi
 exec "$here/.build/out/bin/bench-zig"
