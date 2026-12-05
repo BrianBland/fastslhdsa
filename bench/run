@@ -104,6 +104,15 @@ class HarnessFailed(Exception):
     pass
 
 
+def bash_path():
+    """The bash on PATH. A bare "bash" would make Windows search System32 first, where
+    bash.exe starts WSL instead of the Git Bash that runs this script."""
+    path = shutil.which("bash")
+    if path is None:
+        sys.exit("bench/run: bash is not on PATH")
+    return path
+
+
 def run_harness(language, scenarios, labels, arguments, cpus, count, timed=True):
     environment = dict(os.environ)
     environment.update({
@@ -118,7 +127,7 @@ def run_harness(language, scenarios, labels, arguments, cpus, count, timed=True)
     })
     if timed:
         environment["FASTSLHDSA_BENCH_SKIP_BUILD"] = "1"
-    command = pin_prefix(cpus, count) + ["bash", "bench/bindings/%s/run" % language]
+    command = pin_prefix(cpus, count) + [bash_path(), "bench/bindings/%s/run" % language]
     if timed and arguments.lock:
         command = ["flock", arguments.lock] + command
     completed = subprocess.run(command, cwd=ROOT, env=environment, stdout=subprocess.PIPE, text=True)
