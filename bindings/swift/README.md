@@ -130,3 +130,8 @@ The tests run the NIST ACVP vectors of vectors/acvp (keyGen of every set,
 deterministic sigGen and sigVer of SHA2-128s), the conformance vectors of
 vectors/formal for all 12 sets, a round trip of all 12 sets,
 the misuse cases, and cross-checks against the C functions directly.
+
+## License
+
+MIT OR Apache-2.0, as the repository (LICENSE-MIT, LICENSE-APACHE at its root).
+SwiftPM has no license field; the git checkout carries both files.
