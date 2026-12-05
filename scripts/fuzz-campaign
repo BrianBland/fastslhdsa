@@ -300,7 +300,9 @@ def mutate_spec(rng, config, description, base):
         name = pick(rng, config["mutators"])
         names.append(name)
         if name == "message_step":
-            spec["message_bytes"] = max(0, spec["message_bytes"] + rng.choice([-64, -9, -1, 1, 9, 64]))
+            limit = description["message_bytes_limit"]
+            steps = [step for step in (-64, -9, -1, 1, 9, 64) if 0 <= spec["message_bytes"] + step <= limit]
+            spec["message_bytes"] += rng.choice(steps)
         elif name == "message_boundary":
             message_length(rng, config, spec, rng.choice(["h_msg_boundary", "prf_msg_boundary", "prehash_rate_boundary"]))
         elif name == "context_step":
