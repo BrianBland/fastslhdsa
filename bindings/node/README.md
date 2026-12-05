@@ -92,6 +92,22 @@ verification and key generation function. All twelve parameter sets are
 - Inputs are copied before async work starts, so changing a buffer you passed cannot change a signature.
 - Unknown option names (`{ ctx }` instead of `{ context }`) throw.
 
+## Performance
+
+SLH-DSA-SHA2-128s through the binding against the C API on the same library
+build (bench/ab.sh: 11 interleaved runs of 50 iterations, median of per-run
+medians, pinned to 4 physical cores of a Xeon Platinum 8488C):
+
+| | C API | Node binding | overhead |
+| --- | --- | --- | --- |
+| sign, one-shot | 60.51 ms | 60.52 ms | +0.01% |
+| sign, Signer, 1 thread | 45.56 ms | 45.57 ms | +0.02% |
+| sign, Signer, 4 threads | 11.50 ms | 11.55 ms | +0.44% |
+| verify | 42.0 µs | 42.3 µs | +0.8% |
+
+The WebAssembly build (portable code, one thread) on the same machine: sign
+1.21 s one-shot, 0.90 s with a one-layer Signer, verify 0.59 ms.
+
 ## Tests and benchmarks
 
 ```sh
