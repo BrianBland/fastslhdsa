@@ -4,6 +4,7 @@
 //! library instance, zig build test); skipped in the plain library build.
 
 const std = @import("std");
+const assert = std.debug.assert;
 const fault = @import("../fault.zig");
 const params = @import("params.zig");
 const slhdsa = @import("slhdsa.zig");
@@ -154,4 +155,66 @@ test "a flipped bit while building a key cache fails the build or builds the cle
         }
     }
     faulted.zeroize();
+}
+
+/// What one flip does to unhardened signing, judged by verification alone.
+const Verdict = struct { verifies: u64 = 0, rejected: u64 = 0, unchanged: u64 = 0 };
+
+/// Flips each hit of point once in unhardened sequential signing and sorts
+/// the results: unchanged, changed but verifying, rejected by verification.
+fn verifyEveryFlip(comptime point: fault.Point, key_pair: *const Scheme.KeyPair, clean: *const Scheme.Signature, hits: u64) !Verdict {
+    var verdict: Verdict = .{};
+    for (0..hits) |occurrence| {
+        var signature: Scheme.Signature = undefined;
+        fault.begin(.{ .point = point, .occurrence = occurrence, .bit = @intCast(occurrence) });
+        const result = Scheme.Unhardened.sign(&key_pair.secret_key, message, context_string, null, &signature);
+        const report = fault.end();
+        try result;
+        try testing.expect(report.fired);
+        if (std.mem.eql(u8, &signature, clean)) {
+            verdict.unchanged += 1;
+        } else if (try Scheme.verify(&key_pair.public_key, message, context_string, &signature)) {
+            verdict.verifies += 1;
+        } else {
+            verdict.rejected += 1;
+        }
+    }
+    assert(verdict.verifies + verdict.rejected + verdict.unchanged == hits);
+    return verdict;
+}
+
+// Verification alone catches a faulted node only on the signing leaf's path
+// (the verifier recomputes the path from the leaf's WOTS+ signature) and in
+// the top tree (its root is PK.root). A node anywhere else feeds one
+// released authentication node, so the faulted root the layer above signs
+// is consistent with the signature, which verifies: every tree below the
+// top needs its off-path nodes computed twice (docs/HARDENING.md).
+test "unhardened, verification misses exactly the faults off the signing path below the top tree" {
+    if (!fault.enabled or !slhdsa.unhardened_available) return error.SkipZigTest;
+    const p = Scheme.params;
+    const leaves: u64 = p.xmssLeaves();
+    const nodes_above_leaves = leaves - 1;
+    const sk_seed: Scheme.Seed = @splat(0x61);
+    const sk_prf: Scheme.Seed = @splat(0x62);
+    const pk_seed: Scheme.Seed = @splat(0x63);
+    const key_pair = Scheme.keyGenInternal(&sk_seed, &sk_prf, &pk_seed);
+    var clean: Scheme.Signature = undefined;
+    fault.begin(null);
+    const clean_result = Scheme.Unhardened.sign(&key_pair.secret_key, message, context_string, null, &clean);
+    const census = fault.end();
+    try clean_result;
+    const node_hits = census.hits[@backingInt(fault.Point.xmss_node)];
+    const leaf_hits = census.hits[@backingInt(fault.Point.wots_public_key)];
+    try testing.expectEqual(p.d * nodes_above_leaves, node_hits);
+    try testing.expectEqual(p.d * leaves, leaf_hits);
+
+    const nodes = try verifyEveryFlip(.xmss_node, &key_pair, &clean, node_hits);
+    try testing.expectEqual((p.d - 1) * (nodes_above_leaves - p.hp), nodes.verifies);
+    try testing.expectEqual(p.hp, nodes.unchanged);
+    try testing.expectEqual((p.d - 1) * p.hp + nodes_above_leaves - p.hp, nodes.rejected);
+
+    const leaf_verdict = try verifyEveryFlip(.wots_public_key, &key_pair, &clean, leaf_hits);
+    try testing.expectEqual((p.d - 1) * (leaves - 1), leaf_verdict.verifies);
+    try testing.expectEqual(1, leaf_verdict.unchanged);
+    try testing.expectEqual((p.d - 1) + leaves - 1, leaf_verdict.rejected);
 }

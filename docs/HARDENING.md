@@ -87,14 +87,83 @@ another randomizer, which reveals nothing (hedged signing draws R at random
 anyway). The design assumes one fault per signing: a second fault that
 skips the comparison meant to catch the first is outside it.
 
+## Why the second computation is a whole one
+
+Verification already recomputes part of every fresh tree: from a layer's
+WOTS+ signature it recomputes the signing leaf, and from the leaf and the
+released authentication path every node on the leaf's path up to the root.
+A fault in one of those values is caught by verification: the verifier
+climbs to the right root while the layer above signed the wrong one. A
+fault anywhere else in the tree is not: a node off the signing path lies
+below exactly one authentication node (the sibling of the path at some
+height), the fault changes that node, the signature releases the changed
+copy, the path climbs to the faulted root, and the faulted root is what the
+layer above signs. The signature verifies. The test "unhardened,
+verification misses exactly the faults off the signing path below the top
+tree" flips every node and every leaf of every tree once and counts exactly
+this split.
+
+So every computation of a fresh tree off the signing path must be done a
+second time, independently, or come from a cache checked when it was
+built. The signing path is one leaf and h' nodes out of 2^h' leaves and
+2^h' - 1 nodes (0.2% of a 128s tree); the same holds for each FORS tree and
+its revealed leaf. The twin pass therefore cannot be made smaller than the
+fresh tree work less the paths, which is what it is now (root-only, no
+authentication path, no WOTS+ signature): hardened signing computes every
+fresh tree twice, and only a cache, whose trees are computed twice once per
+key when it is built, removes the second computation. Running both copies
+in one kernel invocation (separate registers) would share no work either:
+both already run on the same multi-buffer kernels at the same instructions
+per compression (see Cost).
+
+Costs in SHA-256 compressions on SHA2-128s:
+
+| Tier | Cache bytes | Build | Hardened signing | Unhardened signing |
+| --- | --- | --- | --- | --- |
+| no cache | 0 | 0 | 13 T + 2 F = 4.15 M | 7 T + F = 2.22 M |
+| 2 layers, nodes from height 5 (default) | 541,201 | 1,025 T + 512 S = 0.31 G | 10 T + 2 F + 2 S = 3.30 M | 5 T + F + 2 S = 1.67 M |
+| 2 layers, every node | 8,683,537 | 1,025 T = 0.30 G | 10 T + 2 F = 3.27 M | 5 T + F = 1.63 M |
+| 3 layers, nodes from height 5 | 277,365,265 | 525,313 T + 262,656 S = 158 G | 8 T + 2 F + 3 S = 2.73 M | 4 T + F + 3 S = 1.39 M |
+
+T = 292,351 per XMSS tree (512 leaves of 35 PRF, 525 F and 10 blocks of
+T_len; 511 H), F = 172,018 per FORS key (14 trees of 4,096 leaves, a PRF and
+an F each, and 4,095 H), S = 18,271 per 32-leaf subtree. The leaves and
+nodes one signing computes, counted at the fault hook, match these terms
+exactly (hardened without a cache: 13 x 512 tree leaves, plus 7 that
+verification recomputes). Each layer's trees
+are chosen by the message digest (2^18 at layer 4, 2^54 at layer 0), so a
+cached layer must hold every tree of the layer: a third layer pays for its
+build after about 2^18 signatures, and a fourth (2^27 trees) is out of
+reach.
+
 ## Cost
 
 The second computations redo the tree work below the checked roots: every
 fresh XMSS tree but an uncached top one, and FORS. Verification and R add
-well under 1%. On SHA2-128s (AMD EPYC 9255, ReleaseFast, a shared and
-loaded machine, fastest of 21 interleaved runs on one pinned CPU): sequential
-signing 30.9 ms hardened against 16.6 ms unhardened (1.86x); scheduled on one
-thread 31.8 against 17.0 ms; with a 2-layer key cache 25.8 against 12.5 ms.
+well under 1%. Measured time follows the compression counts above: on
+SHA2-128s, Intel Xeon Platinum 8488C, ReleaseFast -mcpu=native, median and
+fastest of 27 interleaved runs (15 for 3 layers), one thread pinned to one
+core and four threads to four, user cycles and instructions per signature
+from perf stat:
+
+| Signing | Threads | Hardened ms | Unhardened ms | Hardened / unhardened |
+| --- | --- | --- | --- | --- |
+| sequential | 1 | 55.7 / 55.6 | 29.8 / 29.7 | 1.87 (cycles 210.9 M / 112.8 M, instructions 517.7 M / 276.8 M) |
+| scheduled, no cache | 1 | 56.1 / 56.0 | 30.1 / 30.0 | 1.87 (cycles 212.6 M / 113.7 M) |
+| scheduled, no cache | 4 | 14.2 / 14.1 | 7.6 / 7.5 | 1.86 |
+| 2 layers, nodes from height 5 | 1 | 44.8 / 44.8 | 22.6 / 22.6 | 1.98 (cycles 170.0 M / 86.0 M) |
+| 2 layers, nodes from height 5 | 4 | 11.5 / 11.3 | 5.7 / 5.7 | 2.0 |
+| 2 layers, every node | 1 | 44.3 / 44.3 | 22.2 / 22.1 | 2.0 (cycles 168.3 M / 83.7 M) |
+| 2 layers, every node | 4 | 11.4 / 11.2 | 5.6 / 5.5 | 2.0 |
+| 3 layers, nodes from height 5 | 1 | 37.2 / 37.2 | 19.0 / 19.0 | 1.96 |
+| 3 layers, nodes from height 5 | 4 | 9.5 / 9.5 | 4.9 / 4.8 | 1.94 |
+
+Instructions per signature over compressions in the table above are 125
+to 126 for every row, and four threads run 3.90x to 3.95x faster than one: the
+signing time is the compression count, and scheduling loses little. The
+3-layer cache took 83 s to build on 48 threads of that machine (1,187 s on
+the 4 threads of a shared AMD EPYC 9255).
+
 `zig build bench-parallel -Doptimize=ReleaseFast -Dunsafe_unhardened_bench=true`
 prints the current figures for every thread count.
 
@@ -121,7 +190,9 @@ hardened signing when built with `-Dunsafe_unhardened_bench=true`.
   pool, cached; pure, pre-hash and internal; hedged and deterministic),
   flips at every reached fault point either release the clean bytes or fail
   with a zeroed signature; a flip while building a key cache fails the
-  build or builds exactly the clean cache.
+  build or builds exactly the clean cache. Unhardened, a flip at every node
+  and every leaf of every tree, judged by verification alone, verifies
+  exactly when it is off the signing path below the top tree.
 - `dst/`: fault campaigns against sequential, scheduled and cached signing
   and the cache build (fault_release, fault_cache, cache_build).
 - `dst/mutations/library.txt`: one mutation per check removes it; the
