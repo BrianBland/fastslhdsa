@@ -648,6 +648,8 @@ fn addFfiTests(b: *std.Build, target: std.Build.ResolvedTarget, artifacts: FfiAr
             .link_libc = true,
         }) });
         exe.root_module.addIncludePath(b.path("include"));
+        // The header declares the functions dllimport on Windows unless the static library is meant.
+        if (library.linkage == .static) exe.root_module.addCMacro("FASTSLHDSA_STATIC", "1");
         exe.root_module.addCSourceFile(.{ .file = b.path("tests/ffi/test_ffi.c"), .flags = &.{ "-std=c99", "-Wall", "-Wextra", "-Werror", "-pedantic" } });
         exe.root_module.linkLibrary(library);
         const run = b.addRunArtifact(exe);
