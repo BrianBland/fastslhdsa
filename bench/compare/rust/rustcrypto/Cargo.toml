@@ -1,0 +1,16 @@
+[package]
+name = "compare-rustcrypto"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+slh-dsa = "=0.2.0"
+signature = "3"
+libc = "=0.2.191"
+
+[profile.release]
+lto = true
+codegen-units = 1
+
+[workspace]

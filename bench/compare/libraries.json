@@ -1,0 +1,268 @@
+{
+  "comment": "Row metadata for bench/compare/combine.py; ids match bench/compare/run. hardened: signing checks its own work before release (docs/HARDENING.md); evidence in LIBRARIES.md. Entries with more than one thread report signing only.",
+  "libraries": {
+    "fastslhdsa": {
+      "library": "fastslhdsa",
+      "version": "0.1.0",
+      "language": "Zig",
+      "hardened": true,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "fastslhdsa-signer": {
+      "library": "fastslhdsa Signer (2 cached layers)",
+      "version": "0.1.0",
+      "language": "Zig",
+      "hardened": true,
+      "scenarios": [
+        "sign"
+      ]
+    },
+    "openssl": {
+      "library": "OpenSSL",
+      "version": "4.1.1",
+      "language": "C",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "boringssl": {
+      "library": "BoringSSL",
+      "version": "0.20261105.0",
+      "language": "C++",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "wolfssl": {
+      "library": "wolfSSL",
+      "version": "5.9.4",
+      "language": "C",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "botan": {
+      "library": "Botan",
+      "version": "3.14.1",
+      "language": "C++",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "liboqs": {
+      "library": "liboqs",
+      "version": "0.16.0",
+      "language": "C",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "pqclean-clean": {
+      "library": "PQClean clean",
+      "version": "0586a82",
+      "language": "C",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "pqclean-avx2": {
+      "library": "PQClean avx2",
+      "version": "0586a82",
+      "language": "C",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "sphincsplus-ref": {
+      "library": "SPHINCS+ ref",
+      "version": "7ec789a",
+      "language": "C",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "sphincsplus-sha2-avx2": {
+      "library": "SPHINCS+ sha2-avx2",
+      "version": "7ec789a",
+      "language": "C",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "slhdsa-c": {
+      "library": "slhdsa-c",
+      "version": "2b111e0",
+      "language": "C",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "rust-pq": {
+      "library": "rust-pq",
+      "version": "456f185",
+      "language": "Rust",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "rust-pq-cached": {
+      "library": "rust-pq (top-tree cache)",
+      "version": "456f185",
+      "language": "Rust",
+      "hardened": false,
+      "scenarios": [
+        "sign"
+      ]
+    },
+    "rust-pq-parallel": {
+      "library": "rust-pq parallel",
+      "version": "456f185",
+      "language": "Rust",
+      "hardened": false,
+      "scenarios": [
+        "sign"
+      ]
+    },
+    "rust-pq-parallel-cached": {
+      "library": "rust-pq parallel (top-tree cache)",
+      "version": "456f185",
+      "language": "Rust",
+      "hardened": false,
+      "scenarios": [
+        "sign"
+      ]
+    },
+    "rustcrypto": {
+      "library": "RustCrypto slh-dsa",
+      "version": "0.2.0",
+      "language": "Rust",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "fips205": {
+      "library": "fips205 (Rust crate)",
+      "version": "0.5.0",
+      "language": "Rust",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "conduition": {
+      "library": "conduition slh-experiments (simd)",
+      "version": "94bc2f5",
+      "language": "Rust",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "conduition-cached": {
+      "library": "conduition slh-experiments (simd, root-tree cache)",
+      "version": "94bc2f5",
+      "language": "Rust",
+      "hardened": false,
+      "scenarios": [
+        "sign"
+      ]
+    },
+    "conduition-multithread": {
+      "library": "conduition slh-experiments (simd, multithread)",
+      "version": "94bc2f5",
+      "language": "Rust",
+      "hardened": false,
+      "scenarios": [
+        "sign"
+      ]
+    },
+    "fluhrer": {
+      "library": "Fluhrer parallel-sphincsplus",
+      "version": "e1f3b64",
+      "language": "C++",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "circl": {
+      "library": "CIRCL",
+      "version": "1.6.5",
+      "language": "Go",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "bouncycastle": {
+      "library": "Bouncy Castle Java",
+      "version": "1.87",
+      "language": "Java",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "pycryptodome": {
+      "library": "PyCryptodome",
+      "version": "4.7.0",
+      "language": "Python",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    }
+  }
+}

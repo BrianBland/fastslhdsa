@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Measures SLH-DSA-SHA2-128s keygen, sign and verify of fastslhdsa and the other
+# implementations with one method: wall clock per call, 32-byte message, empty
+# context, hedged signing where offered, interleaved rounds (every library once
+# per round, so load drift hits all alike), single-thread runs pinned to one CPU
+# and multi-thread signing pinned to a 16-CPU set.
+# Usage: bench/compare/run <checkouts-dir> <output.json>
+#   Builds first (bench/compare/build) unless NO_BUILD=1; nothing builds while measuring.
+#   PHASE=single or PHASE=multi measures only the one-thread or the 16-thread
+#   entries and appends to the raw file (default: both, raw file started afresh);
+#   every phase rewrites <output.json> from all raw samples so far.
+# Environment: ROUNDS (3), ROUND_START (1, to continue a run in several sessions), KEYGEN_RUNS (5), SIGN_RUNS (15), VERIFY_RUNS (200) per round;
+#   CPU (70) for one thread, CPUS (72-87) for 16 threads, PLATFORM, OUTPUT_RAW
+#   (raw samples, default <output.json>.raw.jsonl).
+set -euo pipefail
+[ $# -eq 2 ] || { echo "usage: $0 <checkouts-dir> <output.json>" >&2; exit 2; }
+src=$(cd "$1" && pwd)
+output=$2
+compare=$(cd "$(dirname "$0")" && pwd)
+repo=$(cd "$compare/../.." && pwd)
+bin="$src/bin"
+rounds=${ROUNDS:-3}
+round_start=${ROUND_START:-1}
+keygen_runs=${KEYGEN_RUNS:-5}
+sign_runs=${SIGN_RUNS:-15}
+verify_runs=${VERIFY_RUNS:-200}
+cpu=${CPU:-70}
+cpus=${CPUS:-72-87}
+phase=${PHASE:-all}
+case "$phase" in all | single | multi) ;; *) echo "run: unknown PHASE $phase" >&2; exit 2 ;; esac
+threads_multi=16
+raw=${OUTPUT_RAW:-$output.raw.jsonl}
+
+[ "${NO_BUILD:-0}" = 1 ] || "$compare/build" "$src"
+
+# Each entry: id|threads|command (run with the per-round counts in the environment).
+entries=(
+  "fastslhdsa|1|env MODE=oneshot $bin/fastslhdsa"
+  "fastslhdsa-signer|1|env MODE=signer THREADS=1 CACHE_LAYERS=2 $bin/fastslhdsa"
+  "fastslhdsa-signer|$threads_multi|env MODE=signer THREADS=$threads_multi CACHE_LAYERS=2 $bin/fastslhdsa"
+  "openssl|1|$bin/openssl"
+  "boringssl|1|$bin/boringssl"
+  "wolfssl|1|$bin/wolfssl"
+  "botan|1|$bin/botan"
+  "liboqs|1|$bin/liboqs"
+  "pqclean-clean|1|$bin/pqclean-clean"
+  "pqclean-avx2|1|$bin/pqclean-avx2"
+  "sphincsplus-ref|1|$bin/sphincsplus-ref"
+  "sphincsplus-sha2-avx2|1|$bin/sphincsplus-sha2-avx2"
+  "slhdsa-c|1|$bin/slhdsa-c"
+  "rust-pq|1|env MODE=plain $bin/rust-pq"
+  "rust-pq-cached|1|env MODE=cached $bin/rust-pq"
+  "rust-pq-parallel|$threads_multi|env MODE=plain $bin/rust-pq-parallel"
+  "rust-pq-parallel-cached|$threads_multi|env MODE=cached $bin/rust-pq-parallel"
+  "rustcrypto|1|$bin/rustcrypto"
+  "fips205|1|$bin/fips205"
+  "conduition|1|env MODE=plain $bin/conduition"
+  "conduition-cached|1|env MODE=cached $bin/conduition"
+  "conduition-multithread|$threads_multi|env MODE=plain $bin/conduition-multithread"
+  "fluhrer|1|env THREADS=1 $bin/fluhrer"
+  "fluhrer|$threads_multi|env THREADS=$threads_multi $bin/fluhrer"
+  "circl|1|$bin/circl"
+  "bouncycastle|1|env WARMUP_RUNS=5 java -cp $src/bcprov-jdk18on-1.87.jar:$src/drivers/java Bench"
+  "pycryptodome|1|$src/pyenv/bin/python -I $compare/python/bench.py"
+)
+
+for entry in "${entries[@]}"; do
+  IFS='|' read -r id threads command <<<"$entry"
+  [ -n "$id" ] && [ -n "$threads" ] && [ -n "$command" ] || { echo "run: bad entry $entry" >&2; exit 1; }
+done
+
+measure() {
+  local id=$1 threads=$2 command=$3 round=$4 affinity counts
+  if [ "$threads" = 1 ]; then
+    affinity=$cpu
+    counts="KEYGEN_RUNS=$keygen_runs SIGN_RUNS=$sign_runs VERIFY_RUNS=$verify_runs"
+  else
+    affinity=$cpus
+    # Multi-thread entries report signing only; keygen and verify run once.
+    counts="KEYGEN_RUNS=1 SIGN_RUNS=$sign_runs VERIFY_RUNS=1"
+  fi
+  local line
+  line=$(env $counts taskset -c "$affinity" $command 2>/dev/null | tail -1)
+  echo "$line" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["verify_ok"] and d["tamper_rejected"]' ||
+    { echo "run: $id threads=$threads failed: $line" >&2; exit 1; }
+  printf '{"id":"%s","threads":%s,"round":%s,"cpus":"%s","samples":%s}\n' "$id" "$threads" "$round" "$affinity" "$line"
+}
+
+in_phase() {
+  case "$phase" in all) return 0 ;; single) [ "$1" = 1 ] ;; multi) [ "$1" != 1 ] ;; esac
+}
+
+session() {
+  printf '{"session":"%s","phase":"%s","cpus":"%s","uptime":"%s"}\n' "$1" "$phase" \
+    "$([ "$phase" = multi ] && echo "$cpus" || echo "$cpu")" "$(uptime | sed 's/^ *//')"
+}
+
+[ "$phase" = all ] && : >"$raw"
+session before >>"$raw"
+echo "uptime before: $(uptime)" >&2
+for round in $(seq "$round_start" $((round_start + rounds - 1))); do
+  for entry in "${entries[@]}"; do
+    IFS='|' read -r id threads command <<<"$entry"
+    in_phase "$threads" || continue
+    echo "round $round: $id x$threads" >&2
+    measure "$id" "$threads" "$command" "$round" >>"$raw"
+  done
+done
+session after >>"$raw"
+echo "uptime after: $(uptime)" >&2
+
+python3 -I "$compare/combine.py" "$compare/libraries.json" "$raw" "$output" \
+  --library-commit "$(git -C "$repo" rev-parse --short HEAD)" \
+  --platform "${PLATFORM:-linux-x86_64-xeon-8488c}"
+echo "wrote $output (raw samples: $raw)" >&2
+

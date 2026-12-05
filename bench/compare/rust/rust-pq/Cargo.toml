@@ -1,0 +1,19 @@
+[package]
+name = "compare-rust-pq"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+slhdsa = { path = "../../../rust-pq/rust" }
+libc = "=0.2.191"
+
+[features]
+platform = ["slhdsa/platform-sha2"]
+parallel = ["slhdsa/parallel"]
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
+[workspace]

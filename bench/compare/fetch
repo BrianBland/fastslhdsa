@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Fetches the other SLH-DSA implementations at pinned commits into a directory.
+# Usage: bench/compare/fetch <checkouts-dir>
+# Crates (slh-dsa, fips205), the Go module (CIRCL), the Bouncy Castle jar and
+# PyCryptodome are pinned by version in their drivers and fetched by bench/compare/run.
+set -euo pipefail
+[ $# -eq 1 ] || { echo "usage: $0 <checkouts-dir>" >&2; exit 2; }
+mkdir -p "$1"
+checkouts=$(cd "$1" && pwd)
+
+# name repository commit
+pins=(
+  "openssl https://github.com/openssl/openssl e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39"
+  "boringssl https://github.com/google/boringssl 3dc4b63808921e914a3fb1fa61869abc3938781b"
+  "wolfssl https://github.com/wolfSSL/wolfssl 3c5eead44904df64e6a5a1f4ebdce377d35a849a"
+  "botan https://github.com/randombit/botan 01af88c039fcfaedc418b1af4d6d3a139674e591"
+  "liboqs https://github.com/open-quantum-safe/liboqs 5a1a854b0dc9f2141bdc771c555ee60c37950183"
+  "pqclean https://github.com/PQClean/PQClean 0586a824fc0d49df0b6b6e9179d8d15d06d0974f"
+  "sphincsplus https://github.com/sphincs/sphincsplus 7ec789ace6874d875f4bb84cb61b81155398167e"
+  "slhdsa-c https://github.com/slh-dsa/slhdsa-c 2b111e076a3bf0b6041651cf8746acf5ade56cc7"
+  "rust-pq https://github.com/danrobinson/rust-pq 456f18534a42e640d5fbaac691557e3d33ecbcb3"
+  "conduition https://github.com/conduition/slh-experiments 94bc2f5a0ff611b83df32e77a6f14f1d9c81d8be"
+  "fluhrer https://github.com/sphincs/parallel-sphincsplus e1f3b647773c7faf15947a12e8f0b21123a9a76e"
+)
+
+fetch_one() {
+  local name=$1 repository=$2 commit=$3
+  local directory="$checkouts/$name"
+  if [ -d "$directory/.git" ] && [ "$(git -C "$directory" rev-parse HEAD)" = "$commit" ]; then
+    echo "$name: already at $commit"
+    return
+  fi
+  rm -rf "$directory"
+  git init -q "$directory"
+  git -C "$directory" remote add origin "$repository"
+  git -C "$directory" fetch -q --depth 1 origin "$commit"
+  git -C "$directory" checkout -q FETCH_HEAD
+  [ "$(git -C "$directory" rev-parse HEAD)" = "$commit" ] || { echo "$name: wrong commit" >&2; exit 1; }
+  echo "$name: $commit"
+}
+
+for pin in "${pins[@]}"; do
+  fetch_one $pin
+done
+# BoringSSL and OpenSSL need no submodules for libcrypto; liboqs and botan build from the tree.
+echo "fetched into $checkouts"

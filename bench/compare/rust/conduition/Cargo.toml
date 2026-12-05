@@ -1,0 +1,17 @@
+[package]
+name = "compare-conduition"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+slh-experiments = { path = "../../../conduition", default-features = false, features = ["slh_dsa_sha2_128s", "simd"] }
+libc = "=0.2.191"
+
+[features]
+multithread = ["slh-experiments/multithread"]
+
+[profile.release]
+opt-level = 3
+
+[workspace]

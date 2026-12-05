@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+# Builds fastslhdsa's C ABI library from this checkout, every library fetched
+# by bench/compare/fetch, and one benchmark driver per library into <dir>/bin.
+# Usage: bench/compare/build <checkouts-dir>
+# Tools: gcc, g++, make, cmake, ninja, autoconf/automake/libtool, perl,
+# python3 (with venv), cargo (rustc), go (GO=...), javac/java, curl, zig (ZIG=...).
+# Every missing tool or failed step stops the build.
+set -euo pipefail
+[ $# -eq 1 ] || { echo "usage: $0 <checkouts-dir>" >&2; exit 2; }
+src=$(cd "$1" && pwd)
+compare=$(cd "$(dirname "$0")" && pwd)
+repo=$(cd "$compare/../.." && pwd)
+bin="$src/bin"
+jobs=${JOBS:-32}
+ZIG=${ZIG:-zig}
+GO=${GO:-go}
+CARGO=${CARGO:-cargo}
+JAVA_HOME_BIN=${JAVA_HOME_BIN:-}
+bouncycastle_version=1.87
+bouncycastle_sha256=${BOUNCYCASTLE_SHA256:-12d2d3dd82a9ec15e92ec7c7943ee64f6097c6dc12c07e984f1693b77565b9aa}
+pycryptodome_version=4.7.0
+mkdir -p "$bin"
+
+for tool in gcc g++ make cmake ninja autoreconf perl python3 curl "$CARGO" "$GO" "$ZIG" javac java sha256sum; do
+  command -v "$tool" >/dev/null || { echo "build: missing tool $tool" >&2; exit 1; }
+done
+
+harness="$compare/c/harness.c"
+include="-I$compare/c"
+step() { echo "== build $1" >&2; }
+
+build_fastslhdsa() {
+  step fastslhdsa
+  (cd "$repo" && "$ZIG" build lib -Doptimize=ReleaseFast --prefix "$src/fastslhdsa-out")
+  gcc -O2 -std=c11 $include -I"$repo/include" -o "$bin/fastslhdsa" "$harness" "$compare/c/fastslhdsa.c" \
+    "$src/fastslhdsa-out/lib/libfastslhdsa.a" -lpthread
+}
+
+build_openssl() {
+  step openssl
+  (cd "$src/openssl" && ./Configure no-shared no-tests no-docs linux-x86_64 >/dev/null && make -s -j"$jobs" build_libs >/dev/null)
+  gcc -O2 $include -I"$src/openssl/include" -o "$bin/openssl" "$harness" "$compare/c/openssl.c" \
+    "$src/openssl/libcrypto.a" -lpthread -ldl
+}
+
+build_boringssl() {
+  step boringssl
+  cmake -S "$src/boringssl" -B "$src/boringssl/build" -G Ninja -DCMAKE_BUILD_TYPE=Release >/dev/null
+  ninja -C "$src/boringssl/build" -j "$jobs" crypto >/dev/null
+  gcc -O2 $include -I"$src/boringssl/include" -c "$compare/c/boringssl.c" -o "$src/boringssl/build/driver.o"
+  gcc -O2 $include -c "$harness" -o "$src/boringssl/build/harness.o"
+  g++ -o "$bin/boringssl" "$src/boringssl/build/driver.o" "$src/boringssl/build/harness.o" \
+    "$src/boringssl/build/libcrypto.a" -lpthread
+}
+
+build_wolfssl() {
+  step wolfssl
+  (cd "$src/wolfssl" && ./autogen.sh >/dev/null 2>&1 &&
+    ./configure --enable-slhdsa=yes,sha2 --enable-intelasm --enable-static --disable-shared --enable-cryptonly >/dev/null &&
+    make -s -j"$jobs" >/dev/null)
+  gcc -O2 $include -I"$src/wolfssl" -o "$bin/wolfssl" "$harness" "$compare/c/wolfssl.c" \
+    "$src/wolfssl/src/.libs/libwolfssl.a" -lm -lpthread
+}
+
+build_botan() {
+  step botan
+  (cd "$src/botan" && python3 configure.py --minimized-build --disable-shared-library \
+    --enable-modules=slh_dsa_sha2,sha2_32_x86,sha2_32_avx2,ffi,system_rng >/dev/null &&
+    make -s -j"$jobs" libs >/dev/null)
+  gcc -O2 $include -I"$src/botan/build/include/public" -c "$compare/c/botan.c" -o "$src/botan/driver.o"
+  gcc -O2 $include -c "$harness" -o "$src/botan/harness.o"
+  g++ -o "$bin/botan" "$src/botan/driver.o" "$src/botan/harness.o" "$src/botan/libbotan-3.a" -lpthread
+}
+
+build_liboqs() {
+  step liboqs
+  cmake -S "$src/liboqs" -B "$src/liboqs/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DOQS_DIST_BUILD=ON \
+    -DOQS_USE_OPENSSL=OFF -DOQS_BUILD_ONLY_LIB=ON >/dev/null
+  ninja -C "$src/liboqs/build" -j "$jobs" >/dev/null
+  gcc -O2 $include -I"$src/liboqs/build/include" -o "$bin/liboqs" "$harness" "$compare/c/liboqs.c" \
+    "$src/liboqs/build/lib/liboqs.a" -lpthread
+}
+
+build_pqclean() {
+  local implementation=$1 upper
+  upper=$(echo "$implementation" | tr a-z A-Z)
+  step "pqclean-$implementation"
+  local directory="$src/pqclean/crypto_sign/sphincs-sha2-128s-simple/$implementation"
+  make -s -C "$directory" >/dev/null
+  gcc -O3 -std=c99 -mavx2 $include -I"$directory" -I"$src/pqclean/common" \
+    "-DPREFIX(name)=PQCLEAN_SPHINCSSHA2128SSIMPLE_${upper}_##name" -o "$bin/pqclean-$implementation" \
+    "$compare/c/nist.c" "$harness" "$directory/libsphincs-sha2-128s-simple_$implementation.a" \
+    "$src/pqclean/common/sha2.c" "$src/pqclean/common/randombytes.c"
+}
+
+build_sphincsplus() {
+  step sphincsplus
+  local reference="$src/sphincsplus/ref" vector="$src/sphincsplus/sha2-avx2"
+  (cd "$reference" && gcc -O3 -std=c99 -DPARAMS=sphincs-sha2-128s $include -I. -o "$bin/sphincsplus-ref" \
+    address.c randombytes.c merkle.c wots.c wotsx1.c utils.c utilsx1.c fors.c sign.c sha2.c hash_sha2.c \
+    thash_sha2_simple.c "$compare/c/nist.c" "$harness")
+  (cd "$vector" && gcc -O3 -std=c99 -march=native -flto -fomit-frame-pointer -DPARAMS=sphincs-sha2-128s $include -I. \
+    -o "$bin/sphincsplus-sha2-avx2" hash_sha2.c hash_sha2x8.c thash_sha2_simple.c thash_sha2_simplex8.c sha2.c \
+    sha256x8.c sha512x4.c sha256avx.c address.c randombytes.c merkle.c wots.c utils.c utilsx8.c fors.c sign.c \
+    "$compare/c/nist.c" "$harness")
+}
+
+build_slhdsa_c() {
+  step slhdsa-c
+  (cd "$src/slhdsa-c" && gcc -O3 -fomit-frame-pointer -std=c99 $include -I. -o "$bin/slhdsa-c" slh_dsa.c slh_sha2.c \
+    slh_shake.c slh_prehash.c sha2_256.c sha2_512.c sha3_api.c sha3_f1600.c "$compare/c/slhdsa-c.c" "$harness")
+}
+
+build_fluhrer() {
+  step fluhrer
+  make -s -C "$src/fluhrer" -j"$jobs" slh-dsa-fast.a >/dev/null
+  g++ -O3 -march=native -flto -std=c++17 $include -I"$src/fluhrer" -c "$compare/c/fluhrer.cpp" -o "$src/fluhrer/driver.o"
+  gcc -O2 $include -c "$harness" -o "$src/fluhrer/harness.o"
+  g++ -O3 -march=native -flto -o "$bin/fluhrer" "$src/fluhrer/driver.o" "$src/fluhrer/harness.o" \
+    "$src/fluhrer/slh-dsa-fast.a" -lpthread
+}
+
+cargo_driver() {
+  local crate=$1 name=$2 features=$3
+  step "$name"
+  rm -rf "$src/drivers/rust/$crate/src" && mkdir -p "$src/drivers/rust/$crate"
+  cp -r "$compare/rust/common.rs" "$src/drivers/rust/"
+  cp -r "$compare/rust/$crate/." "$src/drivers/rust/$crate/"
+  local feature_flags=()
+  [ -n "$features" ] && feature_flags=(--features "$features")
+  (cd "$src/drivers/rust/$crate" && RUSTFLAGS="-C target-cpu=native" CARGO_TARGET_DIR="$src/drivers/rust/target-$name" \
+    "$CARGO" build -q --release --locked "${feature_flags[@]}")
+  cp "$src/drivers/rust/target-$name/release/compare-$crate" "$bin/$name"
+}
+
+build_circl() {
+  step circl
+  mkdir -p "$src/drivers/go"
+  cp "$compare/go/go.mod" "$compare/go/go.sum" "$compare/go/main.go" "$src/drivers/go/"
+  (cd "$src/drivers/go" && GOAMD64=v3 GOFLAGS=-mod=readonly "$GO" build -trimpath -o "$bin/circl" .)
+}
+
+build_bouncycastle() {
+  step bouncycastle
+  local jar="$src/bcprov-jdk18on-$bouncycastle_version.jar"
+  [ -f "$jar" ] || curl -fsSL -o "$jar" \
+    "https://repo1.maven.org/maven2/org/bouncycastle/bcprov-jdk18on/$bouncycastle_version/bcprov-jdk18on-$bouncycastle_version.jar"
+  echo "$bouncycastle_sha256  $jar" | sha256sum -c --quiet
+  mkdir -p "$src/drivers/java"
+  javac -d "$src/drivers/java" -cp "$jar" "$compare/java/Bench.java"
+}
+
+build_pycryptodome() {
+  step pycryptodome
+  [ -x "$src/pyenv/bin/python" ] || python3 -m venv "$src/pyenv"
+  "$src/pyenv/bin/pip" install -q "pycryptodome==$pycryptodome_version"
+}
+
+build_fastslhdsa
+build_openssl
+build_boringssl
+build_wolfssl
+build_botan
+build_liboqs
+build_pqclean clean
+build_pqclean avx2
+build_sphincsplus
+build_slhdsa_c
+build_fluhrer
+for crate in rust-pq conduition; do mkdir -p "$src/drivers/rust/$crate"; done
+cargo_driver rust-pq rust-pq platform
+cargo_driver rust-pq rust-pq-parallel parallel
+cargo_driver conduition conduition ""
+cargo_driver conduition conduition-multithread multithread
+cargo_driver rustcrypto rustcrypto ""
+cargo_driver fips205 fips205 ""
+build_circl
+build_bouncycastle
+build_pycryptodome
+echo "built every driver into $bin"
