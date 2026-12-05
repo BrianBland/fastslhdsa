@@ -127,16 +127,24 @@ The example: `go run ./example`.
 The binding adds one cgo call per operation and copies nothing but the
 signature it returns. `bench/ab.sh` runs the C API (`testdata/bench.c`) and
 the binding on the same static library, rounds interleaved. SHA2-128s, 11
-rounds, Intel Xeon Platinum 8488C shared with other jobs (load average 119 to
-161), one-thread runs pinned to two CPUs, the 4-thread Signer to four:
+rounds, Intel Xeon Platinum 8488C, benchmark-only CPUs (other jobs on the
+other socket), one-thread runs pinned to two physical cores:
 
 | Operation | C API min / median | Go binding min / median | Overhead (min) |
 | --- | --- | --- | --- |
-| Sign, one-shot | 59.32 / 59.47 ms | 59.36 / 59.40 ms | +0.1% |
-| Signer.SignMessage, 1 thread | 44.69 / 44.96 ms | 44.68 / 44.75 ms | 0.0% |
-| Signer.SignMessage, 4 threads | 11.28 / 11.33 ms | 11.67 / 12.92 ms | +3.5% |
-| Verify | 39.8 / 42.8 us | 41.1 / 43.6 us | +3.3% |
+| Sign, one-shot | 59.35 / 59.37 ms | 59.32 / 59.36 ms | 0.0% |
+| Signer.SignMessage, 1 thread | 44.72 / 44.77 ms | 44.67 / 44.83 ms | -0.1% |
+| Signer.SignMessage, 4 threads on 5 cores | 11.28 / 11.28 ms | 11.29 / 11.30 ms | +0.1% |
+| Signer.SignMessage, 4 threads on 4 cores | 11.26 / 11.27 ms | 13.27 / 13.38 ms | +17.9% |
+| Verify | 39.9 / 42.6 us | 39.2 / 42.0 us | -1.8% |
 
-With the 4-thread Signer on exactly four CPUs the Go runtime's own threads
-compete with the signer's workers; leave a spare CPU for the lowest latency.
-The machine was heavily loaded, so absolute times are slower than idle.
+A Signer whose threads fill every CPU the process may use competes with the
+Go runtime's own threads (its scheduler wakes up around each long cgo call):
+leave one CPU spare, or use fewer threads (`WithThreads`), and the overhead
+disappears.
+
+On AMD Zen 5 the library's own speed depends on where its code lands in the
+executable (the same C benchmark varies from 35 to 98 ms per signature with
+nothing but a padding object placed before the library), so a Go binary can
+sign faster or slower than a C program linking the same library; that is a
+property of the library's code layout, not of the binding.
