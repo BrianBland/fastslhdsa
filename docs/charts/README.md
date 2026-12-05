@@ -87,6 +87,118 @@ the repository README shows a selection.
   <img alt="WebAssembly and Zig time by operation on Linux, AMD EPYC 9255" src="wasm-linux-x86_64-epyc-9255-light.svg" width="880">
 </picture>
 
+## Signing time by language on Linux, Neoverse-N2
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="sign-github-linux-aarch64-dark.svg">
+  <img alt="Signing time by language on Linux, Neoverse-N2" src="sign-github-linux-aarch64-light.svg" width="880">
+</picture>
+
+## Verification time by language on Linux, Neoverse-N2
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="verify-github-linux-aarch64-dark.svg">
+  <img alt="Verification time by language on Linux, Neoverse-N2" src="verify-github-linux-aarch64-light.svg" width="880">
+</picture>
+
+## Key generation time by language on Linux, Neoverse-N2
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="keygen-github-linux-aarch64-dark.svg">
+  <img alt="Key generation time by language on Linux, Neoverse-N2" src="keygen-github-linux-aarch64-light.svg" width="880">
+</picture>
+
+## WebAssembly and Zig time by operation on Linux, Neoverse-N2
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="wasm-github-linux-aarch64-dark.svg">
+  <img alt="WebAssembly and Zig time by operation on Linux, Neoverse-N2" src="wasm-github-linux-aarch64-light.svg" width="880">
+</picture>
+
+## Signing time by language on Linux, AMD EPYC 7763
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="sign-github-linux-x86_64-dark.svg">
+  <img alt="Signing time by language on Linux, AMD EPYC 7763" src="sign-github-linux-x86_64-light.svg" width="880">
+</picture>
+
+## Verification time by language on Linux, AMD EPYC 7763
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="verify-github-linux-x86_64-dark.svg">
+  <img alt="Verification time by language on Linux, AMD EPYC 7763" src="verify-github-linux-x86_64-light.svg" width="880">
+</picture>
+
+## Key generation time by language on Linux, AMD EPYC 7763
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="keygen-github-linux-x86_64-dark.svg">
+  <img alt="Key generation time by language on Linux, AMD EPYC 7763" src="keygen-github-linux-x86_64-light.svg" width="880">
+</picture>
+
+## WebAssembly and Zig time by operation on Linux, AMD EPYC 7763
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="wasm-github-linux-x86_64-dark.svg">
+  <img alt="WebAssembly and Zig time by operation on Linux, AMD EPYC 7763" src="wasm-github-linux-x86_64-light.svg" width="880">
+</picture>
+
+## Signing time by language on macOS, Intel Core i7-8700B
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="sign-github-macos-x86_64-dark.svg">
+  <img alt="Signing time by language on macOS, Intel Core i7-8700B" src="sign-github-macos-x86_64-light.svg" width="880">
+</picture>
+
+## Verification time by language on macOS, Intel Core i7-8700B
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="verify-github-macos-x86_64-dark.svg">
+  <img alt="Verification time by language on macOS, Intel Core i7-8700B" src="verify-github-macos-x86_64-light.svg" width="880">
+</picture>
+
+## Key generation time by language on macOS, Intel Core i7-8700B
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="keygen-github-macos-x86_64-dark.svg">
+  <img alt="Key generation time by language on macOS, Intel Core i7-8700B" src="keygen-github-macos-x86_64-light.svg" width="880">
+</picture>
+
+## WebAssembly and Zig time by operation on macOS, Intel Core i7-8700B
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="wasm-github-macos-x86_64-dark.svg">
+  <img alt="WebAssembly and Zig time by operation on macOS, Intel Core i7-8700B" src="wasm-github-macos-x86_64-light.svg" width="880">
+</picture>
+
+## Signing time by language on macOS, Apple M1 (Virtual)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="sign-github-macos-aarch64-dark.svg">
+  <img alt="Signing time by language on macOS, Apple M1 (Virtual)" src="sign-github-macos-aarch64-light.svg" width="880">
+</picture>
+
+## Verification time by language on macOS, Apple M1 (Virtual)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="verify-github-macos-aarch64-dark.svg">
+  <img alt="Verification time by language on macOS, Apple M1 (Virtual)" src="verify-github-macos-aarch64-light.svg" width="880">
+</picture>
+
+## Key generation time by language on macOS, Apple M1 (Virtual)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="keygen-github-macos-aarch64-dark.svg">
+  <img alt="Key generation time by language on macOS, Apple M1 (Virtual)" src="keygen-github-macos-aarch64-light.svg" width="880">
+</picture>
+
+## WebAssembly and Zig time by operation on macOS, Apple M1 (Virtual)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="wasm-github-macos-aarch64-dark.svg">
+  <img alt="WebAssembly and Zig time by operation on macOS, Apple M1 (Virtual)" src="wasm-github-macos-aarch64-light.svg" width="880">
+</picture>
+
 ## Signing time of SLH-DSA libraries on Linux, Intel Xeon Platinum 8488C
 
 <picture>
