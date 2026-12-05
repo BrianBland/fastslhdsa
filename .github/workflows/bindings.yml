@@ -11,6 +11,8 @@ on:
       - "bindings/**"
       - "src/**"
       - "include/**"
+      - "tools/**"
+      - "vectors/**"
       - "build.zig"
       - "build.zig.zon"
       - "Package.swift"
