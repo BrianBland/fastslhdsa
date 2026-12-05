@@ -2,11 +2,12 @@
 # The documented install from git, in a clean directory: clone REPO_URL (default: this
 # checkout), reference bindings/dotnet/src/FastSlhDsa from a new console app, run the
 # README quick start, then run the test suite in the clone.
-#   bindings/dotnet/scripts/test-git-install.sh [REPO_URL] [REV]
+#   bindings/dotnet/scripts/test-git-install.sh [REPO_URL] [REV] [dotnet test arguments...]
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 url="${1:-file://$(cd "$here/../.." && pwd)}"
 rev="${2:-HEAD}"
+shift $(( $# < 2 ? $# : 2 ))
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 export NUGET_PACKAGES="$work/packages"

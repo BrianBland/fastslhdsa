@@ -11,6 +11,7 @@ if [ $# -ne 1 ]; then
   exit 2
 fi
 packages="$(cd "$1" && pwd)"
+shift
 version="$(sed -n 's|^    <Version>\(.*\)</Version>$|\1|p' "$here/Directory.Build.props")"
 test -f "$packages/FastSlhDsa.$version.nupkg" || { echo "no FastSlhDsa.$version.nupkg in $packages" >&2; exit 1; }
 work="$(mktemp -d)"
