@@ -105,8 +105,24 @@ const domain_pure = 0x02;
 @args --faults 16 --cases 0
 @search
             if (!std.crypto.timing_safe.eql(Seed, randomizer, layout.randomizer)) return error.FaultDetected;
+            const public_key = publicKeyFromSecretKey(secret_key);
+            if (!verifyMessage(message, signature, &public_key)) return error.FaultDetected;
 @replace
             _ = layout;
+            const public_key = publicKeyFromSecretKey(secret_key);
+            if (!verifyMessage(message, signature, &public_key)) return error.FaultDetected;
+@end
+
+@mutation scheduled-release-skips-randomizer-check
+@file src/slhdsa/slhdsa.zig
+@args --faults 16 --cases 0
+@search
+            if (!std.crypto.timing_safe.eql(Seed, randomizer, layout.randomizer)) return error.FaultDetected;
+            const public_key = publicKeyFromSecretKey(secret_key);
+            var digest: [p.m]u8 = undefined;
+@replace
+            const public_key = publicKeyFromSecretKey(secret_key);
+            var digest: [p.m]u8 = undefined;
 @end
 
 @mutation prehash-domain-separator-wrong
