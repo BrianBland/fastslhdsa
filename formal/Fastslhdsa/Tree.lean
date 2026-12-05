@@ -237,4 +237,38 @@ theorem xmss_split_auth (p : Params) (skSeed pkSeed : Bytes) (adrs : Adrs) (s id
   intro j _
   simp only [Nat.shiftRight_eq_div_pow, N]
 
+/-- FORS tree i (top node index i at height a): the job split gives
+Algorithm 16's authentication path of leaf idx and Algorithm 15's root, for
+every subtree height s. -/
+theorem fors_split_auth (p : Params) (skSeed pkSeed : Bytes) (adrs : Adrs) (s i idx job : Nat)
+    (hs : s ≤ p.a) (hidx : idx < 2 ^ p.a) (hjob : job = 2 ^ (p.a - s) * i + (idx >>> s)) :
+    let N := fun i z => forsNode p skSeed i z pkSeed adrs
+    let Hn := fun z i m => H p pkSeed { adrs with word2 := z, word3 := i } m
+    (zigClimb Hn i (p.a - s) s (idx >>> s)
+      ((List.range (2 ^ (p.a - s))).map fun k => N (2 ^ (p.a - s) * i + k) s)).2 =
+        forsNode p skSeed i p.a pkSeed adrs ∧
+    ((zigClimb Hn job s 0 (idx % 2 ^ s) ((List.range (2 ^ s)).map fun k => N (2 ^ s * job + k) 0)).1 ++
+      (zigClimb Hn i (p.a - s) s (idx >>> s)
+        ((List.range (2 ^ (p.a - s))).map fun k => N (2 ^ (p.a - s) * i + k) s)).1).flatten =
+      (List.range p.a).flatMap fun j =>
+        forsNode p skSeed (i * 2 ^ (p.a - j) + ((idx / 2 ^ j) ^^^ 1)) j pkSeed adrs := by
+  intro N Hn
+  obtain ⟨_, hroot, hauth⟩ := split_auth Hn N (forsNode_parent p skSeed pkSeed adrs) p.a s i idx job hs hidx hjob
+  refine ⟨hroot, ?_⟩
+  rw [hauth]
+  unfold List.flatMap
+  congr 1
+  apply List.map_congr_left
+  intro j hj
+  rw [List.mem_range] at hj
+  simp only [N]
+  congr 1
+  have hpos : 0 < 2 ^ j := Nat.two_pow_pos j
+  have hsplit : 2 ^ p.a = 2 ^ j * 2 ^ (p.a - j) := by rw [← Nat.pow_add]; congr 1; omega
+  have hdiv : (2 ^ p.a * i + idx) >>> j = 2 ^ (p.a - j) * i + idx / 2 ^ j := by
+    rw [Nat.shiftRight_eq_div_pow, hsplit, Nat.mul_assoc, Nat.mul_add_div hpos]
+  have hb : idx / 2 ^ j < 2 ^ (p.a - j) := by
+    rw [Nat.div_lt_iff_lt_mul hpos, Nat.mul_comm, ← hsplit]; exact hidx
+  rw [hdiv, xor_one_add _ _ _ (by omega) hb, Nat.mul_comm]
+
 end Fastslhdsa

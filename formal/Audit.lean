@@ -48,6 +48,7 @@ within [propext, Classical.choice, Quot.sound]. -/
 #print axioms Fastslhdsa.zigClimb_correct
 #print axioms Fastslhdsa.split_auth
 #print axioms Fastslhdsa.xmss_split_auth
+#print axioms Fastslhdsa.fors_split_auth
 #print axioms Fastslhdsa.Jobs.run_perm
 #print axioms Fastslhdsa.Jobs.two_phase
 #print axioms Fastslhdsa.Jobs.writes_perm
