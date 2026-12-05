@@ -87,5 +87,5 @@ no lockfiles.
 ## License
 
 The package declares `PackageLicenseExpression` `MIT OR Apache-2.0` in
-`src/FastSlhDsa/FastSlhDsa.csproj`; it must match the repository's license, and a top-level
-`LICENSE` file is packed when present.
+`src/FastSlhDsa/FastSlhDsa.csproj`, the repository's license, and packs `LICENSE-MIT` and
+`LICENSE-APACHE` from the repository root.
