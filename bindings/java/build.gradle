@@ -18,6 +18,9 @@ plugins {
 description = 'SLH-DSA (FIPS 205) signatures: Java binding of the fastslhdsa library'
 
 repositories {
+    // Google's mirror of Maven Central first: Maven Central answers some CI address
+    // ranges with 429 Too Many Requests for minutes. Same artifacts, Central as fallback.
+    maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
     mavenCentral()
 }
 
