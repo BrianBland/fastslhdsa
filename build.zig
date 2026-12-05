@@ -498,8 +498,10 @@ fn addFfiArtifacts(b: *std.Build, target: std.Build.ResolvedTarget, config: FfiC
     // compiler_rt built for the baseline CPU would bring its memcpy and memset
     // (byte loops for SSE2) into the host binary ahead of libc, three times
     // slower signing; hosts link their own builtins and libc. Windows keeps
-    // them for toolchains without __divti3 and friends.
-    static.bundle_compiler_rt = target.result.os.tag == .windows;
+    // them for toolchains without __divti3 and friends, except for MSVC, whose link.exe
+    // rejects Zig's compiler_rt object (LNK1143); there the C runtime and the host
+    // language's builtins (Rust's compiler_builtins) provide them.
+    static.bundle_compiler_rt = target.result.os.tag == .windows and target.result.abi != .msvc;
     // iOS apps link static libraries (an XCFramework); a dylib would need the SDK's
     // libSystem stubs, which a cross build does not have.
     const os = target.result.os.tag;

@@ -35,7 +35,9 @@ build or upload: a commit or tag on GitHub is the release.
 - **Target map** (Rust `target_arch`/`target_os`/`target_env` -> dist target):
   x86_64/aarch64 linux gnu -> `<arch>-linux-gnu` (built as glibc 2.17),
   linux musl -> `<arch>-linux-musl`, macos -> `<arch>-macos`,
-  windows msvc/gnu/gnullvm -> `<arch>-windows-gnu` (`bcrypt` linked).
+  windows gnu/gnullvm -> `<arch>-windows-gnu` (`bcrypt` linked), windows msvc ->
+  `<arch>-windows-msvc`, always built from source (the GNU library calls MinGW's
+  stack probe and bundles a compiler_rt object that MSVC's link.exe rejects).
   Any other target, wasm32 included, is a `compile_error!` naming it.
 - **TEST (from a clean environment, against the installed copy)**:
 

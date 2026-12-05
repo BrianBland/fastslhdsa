@@ -27,8 +27,13 @@ fn dist_target(arch: &str, os: &str, target_env: &str) -> Option<(&'static str, 
         ("aarch64", "linux", "musl") => Some(("aarch64-linux-musl", "aarch64-linux-musl")),
         ("x86_64", "macos", _) => Some(("x86_64-macos", "x86_64-macos")),
         ("aarch64", "macos", _) => Some(("aarch64-macos", "aarch64-macos")),
-        ("x86_64", "windows", "gnu" | "msvc") => Some(("x86_64-windows-gnu", "x86_64-windows-gnu")),
-        ("aarch64", "windows", "gnu" | "gnullvm" | "msvc") => Some(("aarch64-windows-gnu", "aarch64-windows-gnu")),
+        ("x86_64", "windows", "gnu") => Some(("x86_64-windows-gnu", "x86_64-windows-gnu")),
+        ("aarch64", "windows", "gnu" | "gnullvm") => Some(("aarch64-windows-gnu", "aarch64-windows-gnu")),
+        // MSVC's link.exe needs an MSVC-ABI library: the GNU one calls MinGW's stack probe
+        // ___chkstk_ms, and link.exe rejects Zig's bundled compiler_rt object (LNK1143).
+        // zig build dist has no MSVC libraries, so these always build from source.
+        ("x86_64", "windows", "msvc") => Some(("x86_64-windows-msvc", "x86_64-windows-msvc")),
+        ("aarch64", "windows", "msvc") => Some(("aarch64-windows-msvc", "aarch64-windows-msvc")),
         _ => None,
     }
 }
