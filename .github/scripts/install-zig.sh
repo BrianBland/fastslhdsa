@@ -64,6 +64,8 @@ ARM64 | aarch64 | arm64) arch=aarch64 ;;
 *) fail "unsupported CPU $machine" ;;
 esac
 
+if [ "$os" = windows ]; then install_root="$(cygpath -u "$install_root")"; fi
+
 platform="$arch-$os"
 expected="$(pinned_sha256 "$version-$platform")" || fail "no sha256 pinned for zig $version on $platform"
 extension=tar.xz
@@ -71,11 +73,13 @@ if [ "$os" = windows ]; then extension=zip; fi
 name="zig-$platform-$version"
 file="$name.$extension"
 
+# Hashes stdin, never a named file: GNU sha256sum escapes a file name holding a backslash
+# (RUNNER_TEMP is D:\a\_temp on Windows) by prefixing its output line with "\".
 sha256_of() {
     if command -v sha256sum >/dev/null; then
-        sha256sum "$1" | cut -d' ' -f1
+        sha256sum <"$1" | cut -d' ' -f1
     else
-        shasum -a 256 "$1" | cut -d' ' -f1
+        shasum -a 256 <"$1" | cut -d' ' -f1
     fi
 }
 
