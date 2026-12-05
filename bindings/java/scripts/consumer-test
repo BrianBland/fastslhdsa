@@ -20,6 +20,7 @@ native_path() {
 }
 vectors="$(native_path "$(cd "${FASTSLHDSA_VECTORS:-$here/../../vectors}" && pwd)")"
 project="$(mktemp -d "${TMPDIR:-/tmp}/fastslhdsa-consumer.XXXXXX")"
+central_mirror="https://maven-central.storage-download.googleapis.com/maven2/"
 trap 'rm -rf "$project"' EXIT
 
 mkdir -p "$project/src/test"
@@ -50,6 +51,9 @@ cat > "$project/build.gradle" <<EOF
 plugins { id 'java' }
 repositories {
     $repository
+    // Google's mirror of Maven Central first: Maven Central answers some CI address
+    // ranges with 429 Too Many Requests for minutes. Same artifacts, Central as fallback.
+    maven { url = uri('$central_mirror') }
     mavenCentral()
 }
 dependencies {
