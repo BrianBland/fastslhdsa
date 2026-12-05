@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="531" viewBox="0 0 880 531" role="img" aria-label="Key generation time of SLH-DSA libraries on Linux, Intel Xeon Platinum 8488C" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif">
+<title>Key generation time of SLH-DSA libraries on Linux, Intel Xeon Platinum 8488C</title>
+<rect x="0.5" y="0.5" width="879" height="530" rx="16" fill="#fff" stroke="#00000014"/>
+<text x="24" y="40" fill="#000" font-size="16" font-weight="500">Key generation time of SLH-DSA libraries on Linux, Intel Xeon Platinum 8488C</text>
+<line x1="83.42" y1="370" x2="856" y2="370" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="374" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">1</text>
+<line x1="83.42" y1="324.85" x2="856" y2="324.85" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="328.85" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">2</text>
+<line x1="83.42" y1="265.15" x2="856" y2="265.15" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="269.15" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">5</text>
+<line x1="83.42" y1="220" x2="856" y2="220" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="224" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">10</text>
+<line x1="83.42" y1="174.85" x2="856" y2="174.85" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="178.85" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">20</text>
+<line x1="83.42" y1="115.15" x2="856" y2="115.15" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="119.15" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">50</text>
+<line x1="83.42" y1="70" x2="856" y2="70" stroke="#00000014" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="73.42" y="74" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">100</text>
+<text x="36" y="220" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Key generation time (ms, log scale)</text>
+<rect x="86.42" y="281.84" width="38.45" height="88.16" fill="#4471ed"/>
+<rect x="126.87" y="249.56" width="38.45" height="120.44" fill="#a3a3a3"/>
+<rect x="167.32" y="237.28" width="38.45" height="132.72" fill="#a3a3a3"/>
+<rect x="207.77" y="234.51" width="38.45" height="135.49" fill="#a3a3a3"/>
+<rect x="248.22" y="216.33" width="38.45" height="153.67" fill="#a3a3a3"/>
+<rect x="288.68" y="209.27" width="38.45" height="160.73" fill="#a3a3a3"/>
+<rect x="329.13" y="189.6" width="38.45" height="180.4" fill="#a3a3a3"/>
+<rect x="369.58" y="187.35" width="38.45" height="182.65" fill="#a3a3a3"/>
+<rect x="410.03" y="178.48" width="38.45" height="191.52" fill="#a3a3a3"/>
+<rect x="450.48" y="175.67" width="38.45" height="194.33" fill="#a3a3a3"/>
+<rect x="490.93" y="162.62" width="38.45" height="207.38" fill="#a3a3a3"/>
+<rect x="531.39" y="152.07" width="38.45" height="217.93" fill="#a3a3a3"/>
+<rect x="571.84" y="146.22" width="38.45" height="223.78" fill="#a3a3a3"/>
+<rect x="612.29" y="139.3" width="38.45" height="230.7" fill="#a3a3a3"/>
+<rect x="652.74" y="106.17" width="38.45" height="263.83" fill="#a3a3a3"/>
+<rect x="693.19" y="105.06" width="38.45" height="264.94" fill="#a3a3a3"/>
+<rect x="733.64" y="104.33" width="38.45" height="265.67" fill="#a3a3a3"/>
+<rect x="774.1" y="98.39" width="38.45" height="271.61" fill="#a3a3a3"/>
+<rect x="814.55" y="74.13" width="38.45" height="295.87" fill="#a3a3a3"/>
+<text x="109.64" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 109.64 384)">fastslhdsa</text>
+<text x="150.09" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 150.09 384)">rust-pq</text>
+<text x="190.55" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 190.55 384)">conduition</text>
+<text x="231" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 231 384)">parallel-sphincsplus</text>
+<text x="271.45" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 271.45 384)">PyCryptodome</text>
+<text x="311.9" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 311.9 384)">SPHINCS+ sha2-avx2</text>
+<text x="352.35" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 352.35 384)">OpenSSL</text>
+<text x="392.81" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 392.81 384)">BoringSSL</text>
+<text x="433.26" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 433.26 384)">PQClean avx2</text>
+<text x="473.71" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 473.71 384)">RustCrypto slh-dsa</text>
+<text x="514.16" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 514.16 384)">wolfSSL</text>
+<text x="554.61" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 554.61 384)">fips205 (Rust)</text>
+<text x="595.06" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 595.06 384)">Botan</text>
+<text x="635.52" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 635.52 384)">CIRCL</text>
+<text x="675.97" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 675.97 384)">liboqs</text>
+<text x="716.42" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 716.42 384)">slhdsa-c</text>
+<text x="756.87" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 756.87 384)">SPHINCS+ ref</text>
+<text x="797.32" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 797.32 384)">PQClean clean</text>
+<text x="837.77" y="384" fill="#00000066" font-size="12" text-anchor="end" transform="rotate(-45 837.77 384)">Bouncy Castle</text>
+<text x="469.71" y="506.07" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle">Library</text>
+</svg>

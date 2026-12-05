@@ -81,6 +81,18 @@ SETS = ("SLH-DSA-SHA2-128s", "SLH-DSA-SHA2-128f", "SLH-DSA-SHA2-192s", "SLH-DSA-
         "SLH-DSA-SHA2-256s", "SLH-DSA-SHA2-256f", "SLH-DSA-SHAKE-128s", "SLH-DSA-SHAKE-128f",
         "SLH-DSA-SHAKE-192s", "SLH-DSA-SHAKE-192f", "SLH-DSA-SHAKE-256s", "SLH-DSA-SHAKE-256f")
 MAIN_SET = "SLH-DSA-SHA2-128s"
+# Shorter chart labels of the comparison's library names (docs/charts/results.md keeps the full names).
+LIBRARY_LABELS = {
+    "fastslhdsa Signer (2 cached layers)": "fastslhdsa Signer",
+    "rust-pq (top-tree cache)": "rust-pq, cached",
+    "rust-pq parallel (top-tree cache)": "rust-pq parallel, cached",
+    "conduition slh-experiments (simd)": "conduition",
+    "conduition slh-experiments (simd, root-tree cache)": "conduition, cached",
+    "conduition slh-experiments (simd, multithread)": "conduition parallel",
+    "Fluhrer parallel-sphincsplus": "parallel-sphincsplus",
+    "fips205 (Rust crate)": "fips205 (Rust)",
+    "Bouncy Castle Java": "Bouncy Castle",
+}
 OS_NAMES = {"Linux": "Linux", "Darwin": "macOS", "Windows": "Windows"}
 
 
@@ -237,6 +249,7 @@ class Chart:
         middle = (plot_top + plot_bottom) / 2
         svg.text(PADDING + LABEL_SIZE, middle, self.y_name, "secondary", anchor="middle", strong=True, rotate=-90)
 
+        plot_left = max(plot_left, self.rotated_label_left(plot_left, plot_right))
         slots = self.layout(plot_left, plot_right)
         label_bottom = self.draw_marks(svg, slots, y_of, plot_bottom, scale)
         if self.reference:
@@ -246,6 +259,15 @@ class Chart:
         if self.legend:
             bottom = self.draw_legend(svg, plot_left, bottom + LEGEND_GAP + 4)
         return svg.document(int(math.ceil(bottom + PADDING)), self.title)
+
+    def rotated_label_left(self, plot_left, plot_right):
+        """The plot's left edge that keeps the first bar's label, if it is rotated, inside the card."""
+        slot = self.layout(plot_left, plot_right)[0][2]
+        first = text_width(self.groups[0][1][0].label, LABEL_SIZE)
+        widest = max(text_width(bar.label, LABEL_SIZE) for bar in self.bars())
+        if widest <= slot - 4:
+            return plot_left
+        return PADDING + first * math.sqrt(0.5) - slot / 2
 
     def layout(self, plot_left, plot_right):
         bars = len(self.bars())
@@ -423,6 +445,11 @@ def native_charts(slug, document):
     return charts
 
 
+def library_bar(row):
+    color = "blue" if row["library"].startswith("fastslhdsa") else "muted"
+    return Bar(LIBRARY_LABELS.get(row["library"], row["library"]), row["median_ms"], color)
+
+
 def compare_charts(document):
     where = "%s, %s" % ("Linux", cpu_name(document["cpu"]))
     charts = []
@@ -431,15 +458,14 @@ def compare_charts(document):
                         key=lambda row: row["median_ms"])
         if not single:
             continue
-        groups = [("1 thread", [Bar(row["library"], row["median_ms"], "blue" if row["library"] == "fastslhdsa" else "muted")
-                                for row in single])]
+        groups = [("1 thread", [library_bar(row) for row in single])]
         if scenario == "sign":
             threaded = sorted((row for row in document["rows"] if row["scenario"] == "sign" and row["threads"] > 1),
                               key=lambda row: row["median_ms"])
             if threaded:
-                groups.append(("%d threads" % threaded[0]["threads"],
-                               [Bar(row["library"], row["median_ms"], "blue" if row["library"] == "fastslhdsa" else "muted")
-                                for row in threaded]))
+                groups.append(("%d threads" % threaded[0]["threads"], [library_bar(row) for row in threaded]))
+        if len(groups) == 1:
+            groups = [("", groups[0][1])]
         charts.append(Chart("compare-%s" % scenario, "%s time of SLH-DSA libraries on %s" % (noun, where),
                             "%s time (ms, log scale)" % noun, "Library", groups, log=True, values=False))
     return charts
