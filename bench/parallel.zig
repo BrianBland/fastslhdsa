@@ -505,8 +505,9 @@ pub fn main(init: std.process.Init) !void {
 /// --trace: one timeline per signature through a runner that wraps the
 /// pool and stamps every job with the TSC and the thread that ran it.
 const trace_jobs_max = 8192;
-/// Tree jobs, then WOTS+ jobs: the batches of one checked signature.
-const trace_batches_max = 2;
+/// Tree jobs, WOTS+ jobs, then the release verification's jobs: the
+/// batches of one hardened signature.
+const trace_batches_max = 3;
 /// Distinct threads a process may stamp: every worker of every bench pool and the caller.
 const trace_thread_slots_max = 1024;
 
@@ -534,8 +535,9 @@ const TracingRunner = struct {
     }
 
     pub fn run(self: *TracingRunner, context: anytype, comptime function: fn (@TypeOf(context), u32) void, job_count: u32) void {
-        std.debug.assert(self.batch_count < trace_batches_max);
-        std.debug.assert(job_count <= trace_jobs_max);
+        // Checked in every build mode: a release build would write past batches.
+        if (self.batch_count >= trace_batches_max) @panic("signing ran more batches than the trace records");
+        if (job_count > trace_jobs_max) @panic("batch has more jobs than the trace records");
         const Wrapped = struct {
             inner: @TypeOf(context),
             batch: *BatchRecord,
@@ -600,7 +602,7 @@ fn batchStats(batch: *const BatchRecord) BatchStats {
     };
 }
 
-const trace_fields = [_][]const u8{ "total", "before trees", "trees wall", "trees busy/threads", "trees caller start", "trees wake median", "trees wake max", "trees imbalance", "trees tail", "combine", "wots wall", "wots busy", "after wots", "cpu ns", "idle cpu ns", "cpu with idle ns" };
+const trace_fields = [_][]const u8{ "total", "before trees", "trees wall", "trees busy/threads", "trees caller start", "trees wake median", "trees wake max", "trees imbalance", "trees tail", "combine", "wots wall", "wots busy", "before release", "release wall", "release busy", "after release", "cpu ns", "idle cpu ns", "cpu with idle ns" };
 /// Pause after each traced signature: idle workers' CPU in it is spin waste,
 /// and the next signature starts with workers as a sporadic caller finds them.
 const trace_idle_ms_default = 20;
@@ -633,16 +635,19 @@ fn traceSignatures(io: Io, writer: *Io.Writer, bench: *Bench, mode: Mode, pool_i
         std.debug.assert(runner.batch_count == trace_batches_max);
         const trees = batchStats(&runner.batches[0]);
         const wots = batchStats(&runner.batches[1]);
+        const release = batchStats(&runner.batches[2]);
         const idle_cpu = try idleCpuNanoseconds(io, arguments.trace_idle_ms);
         const fields = [trace_fields.len]u64{
-            sample.cycles,                                                  runner.batches[0].start -% timer.start_cycles,
-            trees.wall,                                                     trees.busy / threads,
-            trees.caller_start,                                             trees.wake_median,
-            trees.wake_max,                                                 trees.imbalance,
-            trees.tail,                                                     runner.batches[1].start - runner.batches[0].end,
-            wots.wall,                                                      wots.busy,
-            (timer.start_cycles +% sample.cycles) -% runner.batches[1].end, sample.cpu_nanoseconds,
-            idle_cpu,                                                       sample.cpu_nanoseconds + idle_cpu,
+            sample.cycles,                                   runner.batches[0].start -% timer.start_cycles,
+            trees.wall,                                      trees.busy / threads,
+            trees.caller_start,                              trees.wake_median,
+            trees.wake_max,                                  trees.imbalance,
+            trees.tail,                                      runner.batches[1].start - runner.batches[0].end,
+            wots.wall,                                       wots.busy,
+            runner.batches[2].start - runner.batches[1].end, release.wall,
+            release.busy,                                    (timer.start_cycles +% sample.cycles) -% runner.batches[2].end,
+            sample.cpu_nanoseconds,                          idle_cpu,
+            sample.cpu_nanoseconds + idle_cpu,
         };
         for (&values, fields) |*column, value| column[run] = value;
     }
