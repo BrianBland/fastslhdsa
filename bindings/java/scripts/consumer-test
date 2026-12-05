@@ -14,7 +14,11 @@ mode="${1:?usage: consumer-test git <url> [branch] | maven <dir>}"
 source_repo="${2:?repository url or directory}"
 branch="${3:-master}"
 version="$(sed -n 's/^version=//p' "$here/gradle.properties")"
-vectors="$(cd "${FASTSLHDSA_VECTORS:-$here/../../vectors}" && pwd)"
+# Paths written into build.gradle are read by Java: on Windows they must be C:/..., not /c/...
+native_path() {
+    if command -v cygpath >/dev/null; then cygpath -m "$1"; else printf '%s\n' "$1"; fi
+}
+vectors="$(native_path "$(cd "${FASTSLHDSA_VECTORS:-$here/../../vectors}" && pwd)")"
 project="$(mktemp -d "${TMPDIR:-/tmp}/fastslhdsa-consumer.XXXXXX")"
 trap 'rm -rf "$project"' EXIT
 
@@ -36,7 +40,7 @@ EOF
 elif [ "$mode" = maven ]; then
     echo "rootProject.name = 'fastslhdsa-consumer'" > "$project/settings.gradle"
     dependency="implementation 'io.github.gakonst:fastslhdsa:$version'"
-    repository="maven { url = uri('$(cd "$source_repo" && pwd)') }"
+    repository="maven { url = uri('$(native_path "$(cd "$source_repo" && pwd)")') }"
 else
     echo "unknown mode '$mode'" >&2
     exit 2

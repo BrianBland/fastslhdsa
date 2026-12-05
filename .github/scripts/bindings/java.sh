@@ -17,7 +17,10 @@ cd "$(dirname "$0")/../../.."
 case "${1:-}" in
 test)
     git branch --force fastslhdsa-install-test "$FASTSLHDSA_GIT_REV"
-    bindings/java/scripts/consumer-test git "file://$(pwd)" fastslhdsa-install-test
+    # Gradle needs a native path: C:/... on Windows, where pwd says /c/...
+    repository="$(pwd)"
+    if command -v cygpath >/dev/null; then repository="/$(cygpath -m "$repository")"; fi
+    bindings/java/scripts/consumer-test git "file://$repository" fastslhdsa-install-test
     ;;
 package)
     [ "$#" = 3 ] || [ "$#" = 4 ] || exit 2
