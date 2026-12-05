@@ -34,6 +34,7 @@ pub fn build(b: *std.Build) void {
     const bench_library = benchLibrary(b, module, target, optimize, test_options, sha256_options);
     addBench(b, bench_library, target, optimize);
     addSetsBench(b, bench_library, target, optimize);
+    addCompareUnhardened(b, bench_library, target, optimize);
     addParallelBench(b, bench_library, target, optimize);
     addOpsBench(b, bench_library, target, optimize);
     addSimulation(b, target, test_step, test_options, sha256_options);
@@ -686,6 +687,20 @@ fn addFfiBench(b: *std.Build, target: std.Build.ResolvedTarget, static: *std.Bui
     run.step.dependOn(&install.step);
     const step = b.step("bench-ffi", "Benchmark signing and verification through the C ABI");
     step.dependOn(&run.step);
+}
+
+/// zig build compare-unhardened -Doptimize=ReleaseFast -Dunsafe_unhardened_bench=true: the
+/// bench/compare driver of signing without self-checks, installed as zig-out/bin/compare-unhardened.
+fn addCompareUnhardened(b: *std.Build, library: *std.Build.Module, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) void {
+    const module = b.createModule(.{
+        .root_source_file = b.path("bench/compare/zig/unhardened.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "fastslhdsa", .module = library }},
+    });
+    const executable = b.addExecutable(.{ .name = "compare-unhardened", .root_module = module });
+    const step = b.step("compare-unhardened", "Build the bench/compare driver of unhardened signing (needs -Dunsafe_unhardened_bench=true)");
+    step.dependOn(&b.addInstallArtifact(executable, .{}).step);
 }
 
 /// zig build bench-sets -Doptimize=ReleaseFast [-- --set NAME --runs N]: keygen, sign and

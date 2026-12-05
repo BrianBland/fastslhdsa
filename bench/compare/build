@@ -34,6 +34,10 @@ build_fastslhdsa() {
   (cd "$repo" && "$ZIG" build lib -Doptimize=ReleaseFast --prefix "$src/fastslhdsa-out")
   gcc -O2 -std=c11 $include -I"$repo/include" -o "$bin/fastslhdsa" "$harness" "$compare/c/fastslhdsa.c" \
     "$src/fastslhdsa-out/lib/libfastslhdsa.a" -lpthread
+  # Signing without self-checks: a benchmark-only build, not in the public API or the C ABI.
+  (cd "$repo" && "$ZIG" build compare-unhardened -Doptimize=ReleaseFast -Dunsafe_unhardened_bench=true \
+    --prefix "$src/fastslhdsa-unhardened-out")
+  cp "$src/fastslhdsa-unhardened-out/bin/compare-unhardened" "$bin/fastslhdsa-unhardened"
 }
 
 build_openssl() {
@@ -120,15 +124,19 @@ build_fluhrer() {
     "$src/fluhrer/slh-dsa-fast.a" -lpthread
 }
 
+# cargo_driver <crate> <name> <features> <rustflags>. rust-pq builds for the baseline
+# x86-64 target (its SHA-2 kernels dispatch at run time): with -C target-cpu=native its
+# SHA-NI compression runs far slower on the Xeon 8488C (verify 0.65 ms instead of
+# 0.042 ms; see LIBRARIES.md). The other crates are faster with -C target-cpu=native.
 cargo_driver() {
-  local crate=$1 name=$2 features=$3
+  local crate=$1 name=$2 features=$3 rustflags=$4
   step "$name"
   rm -rf "$src/drivers/rust/$crate/src" && mkdir -p "$src/drivers/rust/$crate"
   cp -r "$compare/rust/common.rs" "$src/drivers/rust/"
   cp -r "$compare/rust/$crate/." "$src/drivers/rust/$crate/"
   local feature_flags=()
   [ -n "$features" ] && feature_flags=(--features "$features")
-  (cd "$src/drivers/rust/$crate" && RUSTFLAGS="-C target-cpu=native" CARGO_TARGET_DIR="$src/drivers/rust/target-$name" \
+  (cd "$src/drivers/rust/$crate" && RUSTFLAGS="$rustflags" CARGO_TARGET_DIR="$src/drivers/rust/target-$name" \
     "$CARGO" build -q --release --locked "${feature_flags[@]}")
   cp "$src/drivers/rust/target-$name/release/compare-$crate" "$bin/$name"
 }
@@ -168,12 +176,13 @@ build_sphincsplus
 build_slhdsa_c
 build_fluhrer
 for crate in rust-pq conduition; do mkdir -p "$src/drivers/rust/$crate"; done
-cargo_driver rust-pq rust-pq platform
-cargo_driver rust-pq rust-pq-parallel parallel
-cargo_driver conduition conduition ""
-cargo_driver conduition conduition-multithread multithread
-cargo_driver rustcrypto rustcrypto ""
-cargo_driver fips205 fips205 ""
+native="-C target-cpu=native"
+cargo_driver rust-pq rust-pq platform ""
+cargo_driver rust-pq rust-pq-parallel parallel ""
+cargo_driver conduition conduition "" "$native"
+cargo_driver conduition conduition-multithread multithread "$native"
+cargo_driver rustcrypto rustcrypto "" "$native"
+cargo_driver fips205 fips205 "" "$native"
 build_circl
 build_bouncycastle
 build_pycryptodome

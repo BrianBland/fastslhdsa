@@ -21,6 +21,26 @@
         "sign"
       ]
     },
+    "fastslhdsa-unhardened": {
+      "library": "fastslhdsa without self-checks (benchmark build only)",
+      "version": "0.1.0",
+      "language": "Zig",
+      "hardened": false,
+      "scenarios": [
+        "keygen",
+        "sign",
+        "verify"
+      ]
+    },
+    "fastslhdsa-unhardened-signer": {
+      "library": "fastslhdsa Signer without self-checks (benchmark build only)",
+      "version": "0.1.0",
+      "language": "Zig",
+      "hardened": false,
+      "scenarios": [
+        "sign"
+      ]
+    },
     "openssl": {
       "library": "OpenSSL",
       "version": "4.1.1",
