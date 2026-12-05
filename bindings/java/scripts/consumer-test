@@ -69,4 +69,23 @@ tasks.register('runExample', JavaExec) {
 }
 EOF
 
-"$here/gradlew" --no-daemon --max-workers=2 -p "$project" test runExample
+# Maven Central answers bursts of CI downloads with 429 Too Many Requests, which Gradle
+# does not retry. A run that failed only to download is run again after a pause (what it
+# did download stays in the Gradle cache); any other failure ends the script at once.
+attempts_max=3
+backoff_seconds=60
+log="$project/gradle.log"
+attempt=1
+while true; do
+    if "$here/gradlew" --no-daemon --max-workers=2 -p "$project" test runExample 2>&1 | tee "$log"; then
+        break
+    fi
+    if [ "$attempt" -ge "$attempts_max" ] ||
+        ! grep -Eq 'status code (429|5[0-9][0-9])|Could not (GET|HEAD) |Read timed out|Connection reset' "$log"; then
+        exit 1
+    fi
+    echo "consumer-test: attempt $attempt of $attempts_max failed to download; retrying in $((attempt * backoff_seconds)) s" >&2
+    sleep "$((attempt * backoff_seconds))"
+    attempt=$((attempt + 1))
+done
+[ "$attempt" -le "$attempts_max" ] || exit 1
