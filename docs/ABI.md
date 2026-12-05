@@ -137,6 +137,17 @@ Idiomatic names are fine; the behaviour is fixed.
 - Errors as typed exceptions (or result types) carrying the status code and
   `fastslhdsa_status_string`.
 
+## Cost of the C ABI
+
+Measured through the C ABI against the Zig API on the same build
+(SHA2-128s, Intel Xeon Platinum 8488C, pinned): one-shot `fastslhdsa_sign`
+60.3 ms (Zig sequential hardened signing 55.7 ms; the difference is the
+secret-key check that recomputes PK.root on every one-shot call); a signer
+56.8 ms on 1 thread, 14.3 ms on 4 threads, 11.5 ms on 4 threads with 2
+cached layers (Zig job-scheduled signing 56.1, 14.2 and 11.4 ms);
+verification 0.042 ms. Bindings that sign more than once with a key should
+use a signer.
+
 ## wasm32
 
 `fastslhdsa.wasm` (wasm32-freestanding, single-threaded, portable code path)
