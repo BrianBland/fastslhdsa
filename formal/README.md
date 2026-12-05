@@ -34,7 +34,13 @@ From the repository root, with elan or `lean`/`lake` v4.36.0 on PATH:
     formal/check --proofs-only   # everything but the vectors
     formal/check --full          # every ACVP signing vector too (hours)
 
-Measured on a shared 4-vCPU x86-64 box under heavy load: clean `lake build`
-57 s, peak resident memory of all Lean processes about 1.1 GB. The vector
-run's time is reported by the check itself. Inputs outside this directory:
+Measured: clean `lake build` 57 s on a shared 4-vCPU x86-64 machine under
+heavy load (peak resident memory of all Lean processes about 1.1 GB), 7 s on
+a 192-vCPU machine; the default `formal/check` (proofs plus 696 ACVP cases)
+1,301 s on the 192-vCPU machine (at most 16 threads, --jobs to change);
+`--proofs-only` under 2 minutes. Each step prints its elapsed time.
+
+Related: `formal/gen-vectors` (vectors/formal), `formal/bmc/run` (CBMC on
+the Zig C backend's output; needs zig and cbmc), and the oracle for the
+deterministic simulation: `dst --ref formal/.lake/build/bin/oracle`. Inputs outside this directory:
 `vectors/acvp/` (read only).
