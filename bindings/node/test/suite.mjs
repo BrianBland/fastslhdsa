@@ -31,6 +31,27 @@ function casesOf(backend, setName, tests) {
   return fullKat || setName === 'SLH-DSA-SHA2-128s' ? tests : tests.slice(0, sampleCases(backend));
 }
 
+/** A formal sigVer signature: the referenced signature with signatureEdit applied. */
+function editSignature(signature, edit) {
+  assert.ok(signature !== undefined, 'sigVer refers to a missing sigGen case');
+  switch (edit.op) {
+    case 'none': return signature.slice();
+    case 'xor01': {
+      const edited = signature.slice();
+      edited[edit.index] ^= 0x01;
+      return edited;
+    }
+    case 'truncate': return signature.slice(0, edit.index);
+    case 'append00': {
+      assert.equal(edit.index, signature.length);
+      const edited = new Uint8Array(signature.length + 1);
+      edited.set(signature);
+      return edited;
+    }
+    default: throw new Error('unknown signatureEdit ' + JSON.stringify(edit));
+  }
+}
+
 export function runSuite(api, label) {
   const { ParameterSet, PreHash, PublicKey, SecretKey, Signature, Signer } = api;
   const set = ParameterSet.SHA2_128S;
@@ -119,6 +140,68 @@ export function runSuite(api, label) {
         }
       }
       assert.ok(checked > 0, parameterSet.name);
+    }
+  });
+
+  // vectors/formal: conformance cases from the Lean executable specification
+  // (format in vectors/formal/README.md). Internal-interface cases are not
+  // reachable through the ABI; hedged cases can only be checked by verifying.
+  const formalDir = path.join(vectorsDir, 'formal');
+  test(label + ': formal specification vectors, every parameter set', { skip: existsSync(formalDir) ? false : 'no ' + formalDir }, () => {
+    for (const parameterSet of ParameterSet.values()) {
+      const file = path.join(formalDir, parameterSet.name + '.json');
+      const vectors = JSON.parse(readFileSync(file, 'utf8'));
+      assert.equal(vectors.parameterSet, parameterSet.name);
+      for (const key of vectors.keyGen) {
+        const { publicKey, secretKey } = api.keygenFromSeed(parameterSet, fromHex(key.skSeed + key.skPrf + key.pkSeed));
+        assert.equal(toHex(publicKey.toBytes()), key.pk.toUpperCase(), parameterSet.name + ' keyGen ' + key.tcId);
+        assert.equal(toHex(secretKey.exportBytes()), key.sk.toUpperCase(), parameterSet.name + ' keyGen ' + key.tcId);
+      }
+      const key = vectors.keyGen[0];
+      const secretKey = SecretKey.fromBytes(parameterSet, fromHex(key.sk));
+      const publicKey = PublicKey.fromBytes(parameterSet, fromHex(key.pk));
+      const signatures = new Map();
+      for (const vector of vectors.sigGen) {
+        if (vector.interface === 'internal') continue;
+        const where = parameterSet.name + ' sigGen ' + vector.tcId;
+        const msg = fromHex(vector.message);
+        const options = { context: fromHex(vector.context) };
+        const preHash = vector.interface === 'prehash' ? PreHash.fromName(vector.preHash) : undefined;
+        if (vector.error !== undefined) {
+          assert.equal(vector.error, 'context_too_long', where);
+          assert.throws(() => api.sign(secretKey, msg, options), (error) => error.code === 'ERR_CONTEXT_TOO_LONG', where);
+          continue;
+        }
+        const expected = fromHex(vector.signature);
+        signatures.set(vector.tcId, expected);
+        if (vector.randomness === null) {
+          const signature = preHash === undefined ? api.signDeterministic(secretKey, msg, options)
+            : api.signPrehashDeterministic(secretKey, msg, preHash, options);
+          assert.equal(toHex(signature.toBytes()), toHex(expected), where);
+        }
+        const verified = preHash === undefined ? api.verify(publicKey, msg, expected, options)
+          : api.verifyPrehash(publicKey, msg, expected, preHash, options);
+        assert.equal(verified, true, where);
+      }
+      for (const vector of vectors.sigVer) {
+        if (vector.interface === 'internal') continue;
+        const where = parameterSet.name + ' sigVer ' + vector.tcId + ' (' + vector.reason + ')';
+        const signature = editSignature(signatures.get(vector.sigId), vector.signatureEdit);
+        const pk = PublicKey.fromBytes(parameterSet, fromHex(vector.pk));
+        const msg = fromHex(vector.message);
+        const options = { context: fromHex(vector.context) };
+        const run = () => vector.interface === 'prehash'
+          ? api.verifyPrehash(pk, msg, signature, PreHash.fromName(vector.preHash), options)
+          : api.verify(pk, msg, signature, options);
+        if (options.context.length > api.CONTEXT_BYTES_MAX) {
+          // A context over 255 bytes is a programmer error: it throws instead of returning false.
+          assert.equal(vector.valid, false, where);
+          assert.throws(run, (error) => error.code === 'ERR_CONTEXT_TOO_LONG', where);
+          continue;
+        }
+        assert.equal(run(), vector.valid, where);
+      }
+      secretKey.close();
     }
   });
 
