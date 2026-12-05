@@ -49,9 +49,17 @@ every commit.
 | Workflow | When | What |
 | --- | --- | --- |
 | `.github/workflows/build-and-test.yml` | called by the two below | `native`: Zig (pinned sha256 and minisign signature), `scripts/set-version --check`, `zig fmt --check`, unit tests and KATs in ReleaseSafe and ReleaseFast, C ABI tests (static, shared, wasm32 under Node), `zig build dist` uploaded as the `dist` artifact. `platforms`: unit tests, KATs and C ABI tests on ubuntu-24.04, ubuntu-24.04-arm, macos-15 (arm64), macos-15-intel, windows-2025 and windows-11-arm. One job per binding on the same runners: install from git, run the binding's tests and KATs. |
+| `.github/workflows/bench.yml` | manual run | `bench/run` for every language on each GitHub-hosted runner (the six above); each job uploads `bench/results/github-<os>-<arch>.json`, which `scripts/charts` draws once copied into `bench/results/` |
 | `.github/workflows/bindings.yml` | push to master touching `bindings/`, `src/`, `include/`, `tools/`, `vectors/`, `build.zig`, `build.zig.zon`, `Package.swift`, `scripts/set-version` or `.github/`; manual run | build-and-test.yml; publishes nothing |
 | `.github/workflows/solidity.yml`, `formal.yml` | push to master touching `solidity/` or `formal/` (or `vectors/acvp/`); manual run; called by release.yml | `solidity/check` with Foundry v1.10.1 (bundles Solar 0.3.1) from a sha256-pinned tarball; `formal/check` with elan v4.5.0 from a sha256-pinned tarball and the toolchain of `formal/lean-toolchain` |
 | `.github/workflows/release.yml` | push of a tag `v*`; manual run (`dry_run` defaults to true) | `verify` (tag equals `v` + build.zig.zon version, every manifest agrees, the commit is on master), build-and-test.yml, solidity.yml, formal.yml, one `package-<language>` job per binding (built from the tested dist, tested again as installed), `assets`, then (not on a dry run) `github-release` and `go-module-tag` |
+
+Runners a binding skips, on purpose (every other binding runs on all six):
+
+- Go on windows-11-arm, in both workflows: cgo needs a C compiler for the target, and the
+  image has MinGW-w64 gcc only for x64 (Windows on Arm would need llvm-mingw).
+- Swift runs on ubuntu-24.04, macos-15 and macos-15-intel only: those images ship
+  Swift 6; ubuntu-24.04-arm and the Windows images do not.
 
 Supply chain: every action is pinned to a full commit SHA with its version in
 a comment; every workflow starts from `permissions: {}` and each job asks
