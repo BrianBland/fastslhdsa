@@ -5,7 +5,8 @@
 const std = @import("std");
 const elf = std.elf;
 
-const file_bytes_max = 64 * 1024 * 1024;
+/// Debug builds of the library carry hundreds of MiB of debug information.
+const file_bytes_max = 1024 * 1024 * 1024;
 const names_max = 256;
 const sht_dynsym = 11;
 const stb_global = 1;
