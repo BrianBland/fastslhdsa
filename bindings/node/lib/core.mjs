@@ -285,8 +285,18 @@ function createApi(backend, backendName) {
     throw fail(status);
   }
 
-  // A secret key's bytes are wiped when the key object is collected.
-  const secretWiper = new FinalizationRegistry((bytes) => backend.zeroize(bytes));
+  // A secret key's bytes are wiped when the key object is collected. The
+  // callback must never throw: it also runs while the runtime shuts down,
+  // when calls into the addon fail, and Node 18 retries a throwing cleanup
+  // callback forever at exit. Plain JavaScript fill is enough here: the bytes
+  // stay reachable through the registry until the callback has run.
+  const secretWiper = new FinalizationRegistry((bytes) => {
+    try {
+      bytes.fill(0);
+    } catch {
+      // Nothing else to do while the runtime shuts down.
+    }
+  });
 
   /** An SLH-DSA public key. */
   class PublicKey {

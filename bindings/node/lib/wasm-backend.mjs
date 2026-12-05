@@ -138,10 +138,16 @@ function makeBackend(lib, heap) {
   }
 
   const signers = new WeakMap();
+  // Never throws (see secretWiper in core.mjs): a failed destroy leaks the
+  // block rather than freeing memory a signer still uses.
   const signerWiper = new FinalizationRegistry((state) => {
-    if (!state.destroyed && lib.fastslhdsa_signer_destroy(state.ptr) !== STATUS_OK) return;
-    state.destroyed = true;
-    heap.free(state.ptr);
+    try {
+      if (!state.destroyed && lib.fastslhdsa_signer_destroy(state.ptr) !== STATUS_OK) return;
+      state.destroyed = true;
+      heap.free(state.ptr);
+    } catch {
+      // Nothing else to do while the runtime shuts down.
+    }
   });
 
   function stateOf(handle) {
