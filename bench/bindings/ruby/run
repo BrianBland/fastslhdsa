@@ -7,8 +7,8 @@ set -euo pipefail
 
 here=bench/bindings/ruby
 command -v ruby >/dev/null || { echo "ruby harness: ruby is not on PATH" >&2; exit 1; }
-command -v rake >/dev/null || { echo "ruby harness: rake is not on PATH" >&2; exit 1; }
 
-FASTSLHDSA_REBUILD=1 rake -f bindings/ruby/Rakefile native >&2
+# ruby -S runs rake with this ruby, whatever interpreter rake's shebang names.
+FASTSLHDSA_REBUILD=1 ruby -S rake -f bindings/ruby/Rakefile native >&2
 
 ruby -I bindings/ruby/lib "$here/harness.rb"
