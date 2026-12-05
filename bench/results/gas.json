@@ -1,0 +1,118 @@
+{
+ "library_commit": "2f3d59bafa13",
+ "date": "2026-12-05",
+ "forge": "1.10.1",
+ "solc": "0.8.38",
+ "evm": "osaka",
+ "transaction_gas_limit": 16777216,
+ "results": [
+  {
+   "parameter_set": "SLH-DSA-SHA2-128s",
+   "compiler": "solc",
+   "verify_gas_median": 675926,
+   "verify_gas_min": 646186,
+   "verify_gas_max": 707273,
+   "signatures": 16,
+   "calldata_gas": 127144
+  },
+  {
+   "parameter_set": "SLH-DSA-SHA2-128f",
+   "compiler": "solc",
+   "verify_gas_median": 1964950,
+   "verify_gas_min": 1913690,
+   "verify_gas_max": 1982429,
+   "signatures": 4,
+   "calldata_gas": 274276
+  },
+  {
+   "parameter_set": "SLH-DSA-SHA2-192s",
+   "compiler": "solc",
+   "verify_gas_median": 19050664,
+   "verify_gas_min": 19000037,
+   "verify_gas_max": 19101292,
+   "signatures": 2,
+   "calldata_gas": 260844
+  },
+  {
+   "parameter_set": "SLH-DSA-SHA2-192f",
+   "compiler": "solc",
+   "verify_gas_median": 29529804,
+   "verify_gas_min": 29512083,
+   "verify_gas_max": 29547525,
+   "signatures": 2,
+   "calldata_gas": 570856
+  },
+  {
+   "parameter_set": "SLH-DSA-SHA2-256s",
+   "compiler": "solc",
+   "verify_gas_median": 26491872,
+   "verify_gas_min": 26425199,
+   "verify_gas_max": 26558546,
+   "signatures": 2,
+   "calldata_gas": 477428
+  },
+  {
+   "parameter_set": "SLH-DSA-SHA2-256f",
+   "compiler": "solc",
+   "verify_gas_median": 36331466,
+   "verify_gas_min": 36306341,
+   "verify_gas_max": 36356591,
+   "signatures": 2,
+   "calldata_gas": 797780
+  },
+  {
+   "parameter_set": "SLH-DSA-SHA2-128s",
+   "compiler": "Solar",
+   "verify_gas_median": 645514,
+   "verify_gas_min": 616505,
+   "verify_gas_max": 676276,
+   "signatures": 16,
+   "calldata_gas": 127144
+  },
+  {
+   "parameter_set": "SLH-DSA-SHA2-128f",
+   "compiler": "Solar",
+   "verify_gas_median": 1881584,
+   "verify_gas_min": 1831069,
+   "verify_gas_max": 1898995,
+   "signatures": 4,
+   "calldata_gas": 274276
+  },
+  {
+   "parameter_set": "SLH-DSA-SHA2-192s",
+   "compiler": "Solar",
+   "verify_gas_median": 16223796,
+   "verify_gas_min": 16180718,
+   "verify_gas_max": 16266875,
+   "signatures": 2,
+   "calldata_gas": 260844
+  },
+  {
+   "parameter_set": "SLH-DSA-SHA2-192f",
+   "compiler": "Solar",
+   "verify_gas_median": 25291474,
+   "verify_gas_min": 25280334,
+   "verify_gas_max": 25302615,
+   "signatures": 2,
+   "calldata_gas": 570856
+  },
+  {
+   "parameter_set": "SLH-DSA-SHA2-256s",
+   "compiler": "Solar",
+   "verify_gas_median": 22568014,
+   "verify_gas_min": 22508766,
+   "verify_gas_max": 22627263,
+   "signatures": 2,
+   "calldata_gas": 477428
+  },
+  {
+   "parameter_set": "SLH-DSA-SHA2-256f",
+   "compiler": "Solar",
+   "verify_gas_median": 31048838,
+   "verify_gas_min": 31030972,
+   "verify_gas_max": 31066705,
+   "signatures": 2,
+   "calldata_gas": 797780
+  }
+ ]
+}

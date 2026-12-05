@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Gas of the Solidity verifier with solc and with Solar, for bench/results/gas.json.
+
+  bench/gas/run [--forge PATH] [--threads N] [--output PATH]
+
+Copies solidity/ to a temporary directory, runs its GasTest suite once compiled by solc
+and once by Solar (forge --use solar), and collects from each run the snapshots GasTest
+writes (snapshots/verify_<set>.json): the median verification gas over the checked-in
+signatures and the calldata gas of a verify call carrying the signature. Needs forge
+(Foundry 1.10.1, which bundles Solar 0.3.1) and python3.
+"""
+
+import argparse
+import datetime
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+SETS = ("SHA2-128s", "SHA2-128f", "SHA2-192s", "SHA2-192f", "SHA2-256s", "SHA2-256f")
+# EIP-7825 (osaka): the most gas one transaction may use.
+TRANSACTION_GAS_LIMIT = 16777216
+COMPILERS = {"solc": [], "Solar": ["--use", "solar"]}
+
+
+def forge_version(forge):
+    first = subprocess.run([forge, "--version"], capture_output=True, text=True, check=True).stdout.splitlines()[0]
+    return first.split("Version:", 1)[1].strip()
+
+
+def measure(forge, threads, compiler, flags):
+    with tempfile.TemporaryDirectory(prefix="fastslhdsa-gas-") as directory:
+        copy = Path(directory) / "solidity"
+        shutil.copytree(ROOT / "solidity", copy, ignore=shutil.ignore_patterns("out*", "cache*", "broadcast"))
+        os.symlink(ROOT / "vectors", Path(directory) / "vectors")
+        for snapshot in (copy / "snapshots").glob("verify_*.json"):
+            snapshot.unlink()
+        command = [forge, "test", "--threads", str(threads), "--match-contract", "^GasTest$"] + flags
+        print("bench/gas: %s: %s" % (compiler, " ".join(command)), file=sys.stderr)
+        subprocess.run(command, cwd=copy, check=True, stdout=sys.stderr)
+        rows = []
+        for name in SETS:
+            snapshot = json.loads((copy / "snapshots" / ("verify_%s.json" % name)).read_text())
+            rows.append({
+                "parameter_set": "SLH-DSA-" + name,
+                "compiler": compiler,
+                "verify_gas_median": int(snapshot["optimised_median"]),
+                "verify_gas_min": int(snapshot["optimised_min"]),
+                "verify_gas_max": int(snapshot["optimised_max"]),
+                "signatures": int(snapshot["samples"]),
+                "calldata_gas": int(snapshot["calldata_eip2028"]),
+            })
+        return rows
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--forge", default=shutil.which("forge") or "forge")
+    parser.add_argument("--threads", type=int, default=0)
+    parser.add_argument("--output", default=str(ROOT / "bench" / "results" / "gas.json"))
+    arguments = parser.parse_args()
+    commit = subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+    settings = (ROOT / "solidity" / "foundry.toml").read_text()
+    solc = [line.split("=", 1)[1].strip().strip('"') for line in settings.splitlines() if line.startswith("solc_version")]
+    assert len(solc) == 1, "bench/gas: no solc_version in solidity/foundry.toml"
+    rows = []
+    for compiler, flags in COMPILERS.items():
+        rows += measure(arguments.forge, arguments.threads, compiler, flags)
+    document = {
+        "library_commit": commit,
+        "date": datetime.date.today().isoformat(),
+        "forge": forge_version(arguments.forge),
+        "solc": solc[0],
+        "evm": "osaka",
+        "transaction_gas_limit": TRANSACTION_GAS_LIMIT,
+        "results": rows,
+    }
+    Path(arguments.output).write_text(json.dumps(document, indent=1) + "\n")
+    print("bench/gas: wrote %s" % arguments.output, file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

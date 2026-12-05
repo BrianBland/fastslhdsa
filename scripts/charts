@@ -1,0 +1,575 @@
+#!/usr/bin/env python3
+"""Draws the README charts from bench/results/*.json as static SVG in docs/charts/.
+
+  scripts/charts           write docs/charts/*.svg and docs/charts/results.md
+  scripts/charts --check   exit 1 when those files differ from what bench/results gives
+
+Standard library only. Every chart comes in a light and a dark variant
+(<name>-light.svg, <name>-dark.svg) for <picture> with prefers-color-scheme.
+Inputs: bench/results/<platform>.json (bench/run), bench/results/compare-*.json
+(bench/compare/run) and bench/results/gas.json (bench/gas/run).
+"""
+
+import json
+import math
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+RESULTS = ROOT / "bench" / "results"
+CHARTS = ROOT / "docs" / "charts"
+
+WIDTH = 880
+PADDING = 24
+CARD_RADIUS = 16
+FONT = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif"
+TITLE_SIZE = 16
+TITLE_LINE = 22
+LABEL_SIZE = 12
+LABEL_LINE = 16
+TICK_GAP = 10
+AXIS_NAME_GAP = 12
+LEGEND_GAP = 16
+SWATCH = 8
+SWATCH_RADIUS = 2
+SWATCH_GAP = 6
+PLOT_HEIGHT = 300
+BAR_WIDTH_MAX = 48
+BAR_GAP = 2
+GROUP_GAP = 24
+VALUE_LABEL_SLOT_MIN = 34
+LINE_STROKE = 2
+POINT_RADIUS = 3.5
+GRID_DASH = "2 4"
+REFERENCE_DASH = "6 4"
+REFERENCE_SWATCH = 16
+VALUE_HEADROOM = 1.08
+MICROSECONDS_PER_MILLISECOND = 1000
+LINEAR_INTERVALS = 4
+# Helvetica advance widths (1/1000 em) of ASCII 32..126; Inter runs about 7% wider.
+GLYPH_WIDTHS = [
+    278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556,
+    556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778,
+    722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278,
+    278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+    556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
+]
+WIDTH_FACTOR = 1.07
+STRONG_FACTOR = 1.04
+
+THEMES = {
+    "light": {
+        "card": "#fff", "edge": "#00000014", "primary": "#000", "secondary": "#0000008f",
+        "tertiary": "#00000066", "grid": "#00000014", "muted": "#a3a3a3",
+        "blue": "#4471ed", "cyan": "#00aacb", "violet": "#7e59e4", "magenta": "#cc055b",
+        "olive": "#95b226", "purple": "#ba59dd",
+    },
+    "dark": {
+        "card": "#1a1a1a", "edge": "#ffffff14", "primary": "#fff", "secondary": "#ffffffa3",
+        "tertiary": "#ffffff85", "grid": "#ffffff14", "muted": "#5c5c5c",
+        "blue": "#7498fb", "cyan": "#48cce6", "violet": "#9877f1", "magenta": "#e54088",
+        "olive": "#c4dc65", "purple": "#cf79ef",
+    },
+}
+
+LANGUAGE_ORDER_DEFAULT = ("Zig", "C", "Rust", "Go", "Swift", "C#", "Java", "Node.js", "WebAssembly", "Python", "Ruby")
+SIGN_SCENARIOS = (("sign", "One-shot", "blue"), ("signer_1", "Signer, 1 thread", "cyan"),
+                  ("signer_4", "Signer, 4 threads", "violet"), ("signer_16", "Signer, 16 threads", "magenta"))
+SETS = ("SLH-DSA-SHA2-128s", "SLH-DSA-SHA2-128f", "SLH-DSA-SHA2-192s", "SLH-DSA-SHA2-192f",
+        "SLH-DSA-SHA2-256s", "SLH-DSA-SHA2-256f", "SLH-DSA-SHAKE-128s", "SLH-DSA-SHAKE-128f",
+        "SLH-DSA-SHAKE-192s", "SLH-DSA-SHAKE-192f", "SLH-DSA-SHAKE-256s", "SLH-DSA-SHAKE-256f")
+MAIN_SET = "SLH-DSA-SHA2-128s"
+OS_NAMES = {"Linux": "Linux", "Darwin": "macOS", "Windows": "Windows"}
+
+
+def text_width(text, size, strong=False):
+    units = sum(GLYPH_WIDTHS[ord(c) - 32] if 32 <= ord(c) <= 126 else 1000 for c in text)
+    return units / 1000 * size * WIDTH_FACTOR * (STRONG_FACTOR if strong else 1)
+
+
+def escape(text):
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def number(value):
+    """A coordinate with at most two decimals and no trailing zeros."""
+    text = "%.2f" % value
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def significant(value, digits=3):
+    if value == 0:
+        return "0"
+    decimals = max(0, digits - 1 - int(math.floor(math.log10(abs(value)))))
+    return "{:,.{}f}".format(value, decimals)
+
+
+def tick_text(value):
+    if value >= 1000:
+        return "{:,.0f}".format(value)
+    text = ("%.6f" % value).rstrip("0").rstrip(".")
+    return text
+
+
+def nice_step(target):
+    """The smallest 1, 2, 2.5 or 5 times a power of ten at least target."""
+    assert target > 0
+    power = 10 ** math.floor(math.log10(target))
+    for factor in (1, 2, 2.5, 5, 10):
+        if factor * power >= target * (1 - 1e-12):
+            return float("%.12g" % (factor * power))
+    raise AssertionError(target)
+
+
+class Scale:
+    def __init__(self, values, log, extra=()):
+        everything = list(values) + list(extra)
+        assert everything and min(everything) > 0, "charts: values must be positive"
+        self.log = log
+        if log:
+            low = math.floor(math.log10(min(everything)))
+            high = math.ceil(math.log10(max(everything)))
+            if high == low:
+                high += 1
+            self.low, self.high = 10.0 ** low, 10.0 ** high
+            decades = [10.0 ** exponent for exponent in range(low, high + 1)]
+            if high - low <= 2:
+                decades = sorted(set(decades + [d * m for d in decades[:-1] for m in (2, 5)]))
+            self.ticks = decades
+        else:
+            step = nice_step(max(everything) / LINEAR_INTERVALS)
+            count = math.ceil(max(everything) / step - 1e-9)
+            self.low, self.high = 0.0, step * count
+            self.ticks = [float("%.12g" % (step * index)) for index in range(count + 1)]
+
+    def fraction(self, value):
+        if self.log:
+            return (math.log10(value) - math.log10(self.low)) / (math.log10(self.high) - math.log10(self.low))
+        return (value - self.low) / (self.high - self.low)
+
+
+class Svg:
+    def __init__(self, theme):
+        self.theme = THEMES[theme]
+        self.parts = []
+
+    def text(self, x, y, content, color, anchor="start", strong=False, size=LABEL_SIZE, rotate=None, numeric=False):
+        attributes = 'x="%s" y="%s" fill="%s" font-size="%d"' % (number(x), number(y), self.theme[color], size)
+        if strong:
+            attributes += ' font-weight="500"'
+        if anchor != "start":
+            attributes += ' text-anchor="%s"' % anchor
+        if numeric:
+            attributes += ' font-variant-numeric="tabular-nums"'
+        if rotate is not None:
+            attributes += ' transform="rotate(%s %s %s)"' % (number(rotate), number(x), number(y))
+        self.parts.append("<text %s>%s</text>" % (attributes, escape(content)))
+
+    def rect(self, x, y, width, height, color, radius=0):
+        corner = ' rx="%s"' % number(radius) if radius else ""
+        self.parts.append('<rect x="%s" y="%s" width="%s" height="%s"%s fill="%s"/>' % (
+            number(x), number(y), number(width), number(height), corner, self.theme[color]))
+
+    def line(self, x1, y1, x2, y2, color, dash=None, width=1):
+        extra = ' stroke-dasharray="%s"' % dash if dash else ""
+        self.parts.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="%s"%s/>' % (
+            number(x1), number(y1), number(x2), number(y2), self.theme[color], number(width), extra))
+
+    def polyline(self, points, color):
+        path = " ".join("%s,%s" % (number(x), number(y)) for x, y in points)
+        self.parts.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="%d" stroke-linejoin="round"/>' % (
+            path, self.theme[color], LINE_STROKE))
+
+    def circle(self, x, y, color):
+        self.parts.append('<circle cx="%s" cy="%s" r="%s" fill="%s"/>' % (number(x), number(y), number(POINT_RADIUS), self.theme[color]))
+
+    def document(self, height, title):
+        head = ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" '
+                'aria-label="%s" font-family="%s">' % (WIDTH, height, WIDTH, height, escape(title), FONT))
+        card = '<rect x="0.5" y="0.5" width="%d" height="%d" rx="%d" fill="%s" stroke="%s"/>' % (
+            WIDTH - 1, height - 1, CARD_RADIUS, self.theme["card"], self.theme["edge"])
+        return "\n".join([head, "<title>%s</title>" % escape(title), card] + self.parts + ["</svg>"]) + "\n"
+
+
+class Bar:
+    def __init__(self, label, value, color):
+        assert value > 0, (label, value)
+        self.label, self.value, self.color = label, value, color
+
+
+class Chart:
+    """Vertical bars in groups (or one line through points) with named axes."""
+
+    def __init__(self, name, title, y_name, x_name, groups, legend=None, log=False, reference=None,
+                 values=True, value_format=significant, line=False):
+        self.name, self.title, self.y_name, self.x_name = name, title, y_name, x_name
+        self.groups = [(label, bars) for label, bars in groups if bars]
+        assert self.groups, name
+        self.legend, self.log, self.reference = legend, log, reference
+        self.values, self.value_format, self.line = values, value_format, line
+
+    def bars(self):
+        return [bar for _, bars in self.groups for bar in bars]
+
+    def render(self, theme):
+        svg = Svg(theme)
+        values = [bar.value for bar in self.bars()]
+        extra = [self.reference[0]] if self.reference else []
+        if self.values and not self.log:
+            extra.append(max(values) * VALUE_HEADROOM)
+        scale = Scale(values, self.log, extra)
+        tick_labels = [tick_text(tick) for tick in scale.ticks]
+        tick_width = max(text_width(label, LABEL_SIZE) for label in tick_labels)
+        plot_left = PADDING + LABEL_LINE + AXIS_NAME_GAP + tick_width + TICK_GAP
+        plot_right = WIDTH - PADDING
+        plot_top = PADDING + TITLE_LINE + LABEL_LINE + 8
+        plot_bottom = plot_top + PLOT_HEIGHT
+        svg.text(PADDING, PADDING + TITLE_SIZE, self.title, "primary", strong=True, size=TITLE_SIZE)
+
+        def y_of(value):
+            return plot_bottom - scale.fraction(value) * PLOT_HEIGHT
+
+        for tick, label in zip(scale.ticks, tick_labels):
+            svg.line(plot_left, y_of(tick), plot_right, y_of(tick), "grid", dash=GRID_DASH)
+            svg.text(plot_left - TICK_GAP, y_of(tick) + 4, label, "tertiary", anchor="end", numeric=True)
+        middle = (plot_top + plot_bottom) / 2
+        svg.text(PADDING + LABEL_SIZE, middle, self.y_name, "secondary", anchor="middle", strong=True, rotate=-90)
+
+        slots = self.layout(plot_left, plot_right)
+        label_bottom = self.draw_marks(svg, slots, y_of, plot_bottom, scale)
+        if self.reference:
+            svg.line(plot_left, y_of(self.reference[0]), plot_right, y_of(self.reference[0]), "secondary", dash=REFERENCE_DASH)
+        bottom = label_bottom + AXIS_NAME_GAP + LABEL_SIZE
+        svg.text((plot_left + plot_right) / 2, bottom, self.x_name, "secondary", anchor="middle", strong=True)
+        if self.legend:
+            bottom = self.draw_legend(svg, plot_left, bottom + LEGEND_GAP + 4)
+        return svg.document(int(math.ceil(bottom + PADDING)), self.title)
+
+    def layout(self, plot_left, plot_right):
+        bars = len(self.bars())
+        gaps = (len(self.groups) - 1) * GROUP_GAP
+        slot = min((plot_right - plot_left - gaps - 2 * BAR_GAP) / bars, BAR_WIDTH_MAX + BAR_GAP)
+        used = slot * bars + gaps
+        x = plot_left + (plot_right - plot_left - used) / 2
+        slots = []
+        for label, group in self.groups:
+            start = x
+            for bar in group:
+                slots.append((bar, x, slot))
+                x += slot
+            slots.append((label, start, x - start))
+            x += GROUP_GAP
+        return slots
+
+    def draw_marks(self, svg, slots, y_of, plot_bottom, scale):
+        bar_slots = [(bar, x, slot) for bar, x, slot in slots if isinstance(bar, Bar)]
+        group_slots = [(label, x, width) for label, x, width in slots if not isinstance(label, Bar)]
+        slot = bar_slots[0][2]
+        if self.line:
+            points = [(x + slot / 2, y_of(bar.value)) for bar, x, _ in bar_slots]
+            svg.polyline(points, bar_slots[0][0].color)
+        for bar, x, width in bar_slots:
+            top = y_of(bar.value)
+            if self.line:
+                svg.circle(x + width / 2, top, bar.color)
+            else:
+                svg.rect(x + BAR_GAP / 2, top, width - BAR_GAP, plot_bottom - top, bar.color)
+            if self.values and width >= VALUE_LABEL_SLOT_MIN:
+                svg.text(x + width / 2, top - 6, self.value_format(bar.value), "secondary", anchor="middle", numeric=True)
+        widest = max(text_width(bar.label, LABEL_SIZE) for bar, _, _ in bar_slots)
+        label_top = plot_bottom + TICK_GAP
+        if widest == 0:
+            bottom = plot_bottom
+        elif widest <= slot - 4:
+            for bar, x, width in bar_slots:
+                svg.text(x + width / 2, label_top + LABEL_SIZE, bar.label, "tertiary", anchor="middle")
+            bottom = label_top + LABEL_LINE
+        else:
+            for bar, x, width in bar_slots:
+                anchor_x, anchor_y = x + width / 2 + 4, label_top + 4
+                svg.text(anchor_x, anchor_y, bar.label, "tertiary", anchor="end", rotate=-45)
+            bottom = label_top + widest * math.sqrt(0.5) + LABEL_SIZE
+        if len(group_slots) > 1 or group_slots[0][0]:
+            for label, x, width in group_slots:
+                svg.text(x + width / 2, bottom + AXIS_NAME_GAP + LABEL_SIZE - 4, label, "secondary", anchor="middle")
+            bottom += AXIS_NAME_GAP + LABEL_LINE
+        return bottom
+
+    def draw_legend(self, svg, left, baseline):
+        x = left
+        for label, color in self.legend:
+            svg.rect(x, baseline - SWATCH, SWATCH, SWATCH, color, radius=SWATCH_RADIUS)
+            svg.text(x + SWATCH + SWATCH_GAP, baseline, label, "secondary")
+            x += SWATCH + SWATCH_GAP + text_width(label, LABEL_SIZE) + LEGEND_GAP
+        if self.reference:
+            middle = baseline - SWATCH / 2
+            svg.line(x, middle, x + REFERENCE_SWATCH, middle, "secondary", dash=REFERENCE_DASH)
+            svg.text(x + REFERENCE_SWATCH + SWATCH_GAP, baseline, self.reference[1], "secondary")
+            x += REFERENCE_SWATCH + SWATCH_GAP + text_width(self.reference[1], LABEL_SIZE) + LEGEND_GAP
+        assert x <= WIDTH - PADDING + LEGEND_GAP, "charts: legend wider than the chart"
+        return baseline
+
+
+def cpu_name(cpu):
+    name = re.sub(r"\((R|TM|tm|r)\)", "", cpu)
+    name = re.sub(r"\s+CPU\s+@.*$", "", name)
+    name = re.sub(r"\s+@\s.*$", "", name)
+    name = re.sub(r"\s+\d+-Core Processor$", "", name)
+    name = re.sub(r"\s+Processor$", "", name)
+    return re.sub(r"\s+", " ", name).strip()
+
+
+def machine(document):
+    return "%s, %s" % (OS_NAMES.get(document["os"], document["os"]), cpu_name(document["cpu"]))
+
+
+def ms(value):
+    return significant(value)
+
+
+def time_bars(entries, color):
+    """Bars of (label, milliseconds) and the unit that keeps their labels readable: µs below 1 ms."""
+    factor, unit = (MICROSECONDS_PER_MILLISECOND, "µs") if max(value for _, value in entries) < 1 else (1, "ms")
+    return [Bar(label, value * factor, color) for label, value in entries], unit
+
+
+def rows_of(document, language=None, parameter_set=MAIN_SET):
+    table = {}
+    for row in document["results"]:
+        if parameter_set and row["parameter_set"] != parameter_set:
+            continue
+        if language and row["language"] != language:
+            continue
+        table[(row["language"], row["parameter_set"], row["scenario"])] = row
+    return table
+
+
+def language_charts(slug, document, order):
+    table = rows_of(document)
+    present = [language for language in order if any(key[0] == language for key in table)]
+    where = machine(document)
+    charts = []
+    groups = []
+    legend = []
+    for scenario, label, color in SIGN_SCENARIOS:
+        bars = [Bar(language, table[(language, MAIN_SET, scenario)]["median_ms"], color)
+                for language in present if (language, MAIN_SET, scenario) in table]
+        if bars:
+            groups.append((label, bars))
+            legend.append((label, color))
+    if groups:
+        charts.append(Chart("sign-" + slug, "Signing time by language on " + where, "Signing time (ms)", "Language",
+                            groups, values=False))
+    for scenario, noun, name in (("verify", "Verification", "verify"), ("keygen", "Key generation", "keygen")):
+        entries = [(language, table[(language, MAIN_SET, scenario)]["median_ms"])
+                   for language in present if (language, MAIN_SET, scenario) in table]
+        if entries:
+            bars, unit = time_bars(entries, "blue")
+            charts.append(Chart("%s-%s" % (name, slug), "%s time by language on %s" % (noun, where),
+                                "%s time (%s)" % (noun, unit), "Language", [("", bars)]))
+    return charts
+
+
+def short_set(name):
+    return name.replace("SLH-DSA-", "")
+
+
+def native_charts(slug, document):
+    table = rows_of(document, language="Zig", parameter_set=None)
+    where = machine(document)
+    charts = []
+    complete = [name for name in SETS if (("Zig", name, "sign") in table and ("Zig", name, "verify") in table)]
+    if len(complete) == len(SETS):
+        scenarios = [entry for entry in SIGN_SCENARIOS if all(("Zig", name, entry[0]) in table for name in SETS)]
+        groups = [(short_set(name), [Bar(label, table[("Zig", name, scenario)]["median_ms"], color)
+                                     for scenario, label, color in scenarios]) for name in SETS]
+        charts.append(Chart("sets-sign-" + slug, "Signing time by parameter set on " + where, "Signing time (ms, log scale)",
+                            "Parameter set", [(label, bars) for label, bars in groups], log=True, values=False,
+                            legend=[(label, color) for _, label, color in scenarios]))
+        charts[-1].groups = [(label, [Bar("", bar.value, bar.color) for bar in bars]) for label, bars in charts[-1].groups]
+        for scenario, noun, name in (("verify", "Verification", "verify"), ("keygen", "Key generation", "keygen")):
+            if all(("Zig", set_name, scenario) in table for set_name in SETS):
+                bars, unit = time_bars([(short_set(set_name), table[("Zig", set_name, scenario)]["median_ms"])
+                                        for set_name in SETS], "blue")
+                charts.append(Chart("sets-%s-%s" % (name, slug), "%s time by parameter set on %s" % (noun, where),
+                                    "%s time (%s)" % (noun, unit), "Parameter set", [("", bars)]))
+    threads = sorted(int(scenario.split("_")[1]) for language, set_name, scenario in table
+                     if set_name == MAIN_SET and re.fullmatch(r"signer_\d+", scenario))
+    if len(threads) >= 5:
+        bars = [Bar(str(count), table[("Zig", MAIN_SET, "signer_%d" % count)]["median_ms"], "blue") for count in threads]
+        charts.append(Chart("threads-" + slug, "Signing time by thread count on " + where, "Signing time (ms)",
+                            "Threads", [("", bars)], line=True))
+    return charts
+
+
+def compare_charts(document):
+    where = "%s, %s" % ("Linux", cpu_name(document["cpu"]))
+    charts = []
+    for scenario, noun in (("sign", "Signing"), ("verify", "Verification"), ("keygen", "Key generation")):
+        single = sorted((row for row in document["rows"] if row["scenario"] == scenario and row["threads"] == 1),
+                        key=lambda row: row["median_ms"])
+        if not single:
+            continue
+        groups = [("1 thread", [Bar(row["library"], row["median_ms"], "blue" if row["library"] == "fastslhdsa" else "muted")
+                                for row in single])]
+        if scenario == "sign":
+            threaded = sorted((row for row in document["rows"] if row["scenario"] == "sign" and row["threads"] > 1),
+                              key=lambda row: row["median_ms"])
+            if threaded:
+                groups.append(("%d threads" % threaded[0]["threads"],
+                               [Bar(row["library"], row["median_ms"], "blue" if row["library"] == "fastslhdsa" else "muted")
+                                for row in threaded]))
+        charts.append(Chart("compare-%s" % scenario, "%s time of SLH-DSA libraries on %s" % (noun, where),
+                            "%s time (ms, log scale)" % noun, "Library", groups, log=True, values=False))
+    return charts
+
+
+def gas_chart(document):
+    table = {(row["parameter_set"], row["compiler"]): row for row in document["results"]}
+    sets = [name for name in SETS if (name, "solc") in table]
+    series = (("Verification, solc", "blue", lambda name: table[(name, "solc")]["verify_gas_median"]),
+              ("Verification, Solar", "cyan", lambda name: table[(name, "Solar")]["verify_gas_median"]),
+              ("Calldata", "violet", lambda name: table[(name, "solc")]["calldata_gas"]))
+    groups = [(short_set(name), [Bar("", value(name), color) for _, color, value in series]) for name in sets]
+    limit = document["transaction_gas_limit"]
+    return Chart("gas", "Gas of on-chain verification by parameter set", "Gas (log scale)", "Parameter set", groups,
+                 legend=[(label, color) for label, color, _ in series], log=True, values=False,
+                 reference=(limit, "Transaction gas limit, {:,}".format(limit)))
+
+
+def platform_documents():
+    documents = []
+    for path in sorted(RESULTS.glob("*.json")):
+        if path.name == "gas.json" or path.name.startswith("compare-"):
+            continue
+        documents.append((path.stem, json.loads(path.read_text())))
+    return documents
+
+
+def language_order(documents):
+    """Languages by one-shot signing time on the machine with the most cores, the order of every chart."""
+    if not documents:
+        return list(LANGUAGE_ORDER_DEFAULT)
+    _, reference = max(documents, key=lambda entry: (entry[1]["cores"], entry[0]))
+    table = rows_of(reference)
+    timed = sorted((row["median_ms"], language) for (language, _, scenario), row in table.items() if scenario == "sign")
+    order = [language for _, language in timed]
+    return order + [language for language in LANGUAGE_ORDER_DEFAULT if language not in order]
+
+
+def results_table(documents, order):
+    lines = ["# Benchmark results", "",
+             "Generated by scripts/charts from bench/results; medians in milliseconds (minimum in parentheses),",
+             "SLH-DSA-SHA2-128s unless the heading names the parameter set.", ""]
+    for slug, document in documents:
+        sessions = document["sessions"]
+        lines += ["## %s" % machine(document), "",
+                  "%s logical CPUs, library commit %s, %s, file bench/results/%s.json." % (
+                      document["cores"], document["library_commit"], sessions[-1]["date"], slug), ""]
+        table = rows_of(document)
+        scenarios = [scenario for scenario in ("keygen", "sign", "signer_1", "signer_4", "signer_16", "verify")
+                     if any(key[2] == scenario for key in table)]
+        lines.append("| Language | " + " | ".join(scenarios) + " |")
+        lines.append("|---|" + "---:|" * len(scenarios))
+        for language in order:
+            cells = []
+            for scenario in scenarios:
+                row = table.get((language, MAIN_SET, scenario))
+                cells.append("%s (%s)" % (ms(row["median_ms"]), ms(row["min_ms"])) if row else "")
+            if any(cells):
+                lines.append("| %s | %s |" % (language, " | ".join(cells)))
+        lines.append("")
+        native = rows_of(document, language="Zig", parameter_set=None)
+        sets = [name for name in SETS if ("Zig", name, "sign") in native and name != MAIN_SET]
+        if sets:
+            lines += ["Zig, every parameter set:", "", "| Parameter set | keygen | sign | signer_4 | signer_16 | verify |",
+                      "|---|---:|---:|---:|---:|---:|"]
+            for name in [MAIN_SET] + sets:
+                cells = []
+                for scenario in ("keygen", "sign", "signer_4", "signer_16", "verify"):
+                    row = native.get(("Zig", name, scenario))
+                    cells.append("%s (%s)" % (ms(row["median_ms"]), ms(row["min_ms"])) if row else "")
+                lines.append("| %s | %s |" % (name, " | ".join(cells)))
+            lines.append("")
+    return "\n".join(lines) + "\n"
+
+
+def compare_table(document, file_name):
+    lines = ["## SLH-DSA libraries on Linux, %s" % cpu_name(document["cpu"]), "",
+             "%s, fastslhdsa commit %s, %s, file bench/results/%s." % (
+                 document["parameter_set"], document["library_commit"], document["date"], file_name), "",
+             "| Library | Version | Hardened signing | Threads | Operation | Runs | Median ms | Minimum ms |",
+             "|---|---|---|---:|---|---:|---:|---:|"]
+    for row in sorted(document["rows"], key=lambda row: (row["scenario"], row["threads"], row["median_ms"])):
+        lines.append("| %s | %s | %s | %d | %s | %d | %s | %s |" % (
+            row["library"], row["version"], "yes" if row["hardened"] else "no", row["threads"], row["scenario"],
+            row["runs"], ms(row["median_ms"]), ms(row["min_ms"])))
+    return "\n".join(lines + [""]) + "\n"
+
+
+def gas_table(document):
+    lines = ["## Solidity verifier gas", "",
+             "forge %s, solc %s and Solar (forge --use solar), EVM %s, commit %s, %s, file bench/results/gas.json." % (
+                 document["forge"], document["solc"], document["evm"], document["library_commit"], document["date"]),
+             "Median verification gas over the checked-in signatures; calldata gas of a verify call carrying the signature.", "",
+             "| Parameter set | Compiler | Verification gas (median) | Minimum | Maximum | Signatures | Calldata gas |",
+             "|---|---|---:|---:|---:|---:|---:|"]
+    for row in document["results"]:
+        lines.append("| %s | %s | {:,} | {:,} | {:,} | %d | {:,} |".format(
+            row["verify_gas_median"], row["verify_gas_min"], row["verify_gas_max"], row["calldata_gas"]) % (
+            row["parameter_set"], row["compiler"], row["signatures"]))
+    return "\n".join(lines + [""]) + "\n"
+
+
+def all_outputs():
+    documents = platform_documents()
+    order = language_order(documents)
+    charts = []
+    for slug, document in documents:
+        charts += language_charts(slug, document, order)
+        charts += native_charts(slug, document)
+    for path in sorted(RESULTS.glob("compare-*.json")):
+        charts += compare_charts(json.loads(path.read_text()))
+    if (RESULTS / "gas.json").exists():
+        charts.append(gas_chart(json.loads((RESULTS / "gas.json").read_text())))
+    names = [chart.name for chart in charts]
+    assert len(names) == len(set(names)), "charts: duplicate chart names"
+    outputs = {}
+    for chart in charts:
+        for theme in THEMES:
+            outputs["%s-%s.svg" % (chart.name, theme)] = chart.render(theme)
+    table = results_table(documents, order)
+    for path in sorted(RESULTS.glob("compare-*.json")):
+        table += compare_table(json.loads(path.read_text()), path.name)
+    if (RESULTS / "gas.json").exists():
+        table += gas_table(json.loads((RESULTS / "gas.json").read_text()))
+    outputs["results.md"] = table
+    return outputs
+
+
+def main():
+    check = sys.argv[1:] == ["--check"]
+    if sys.argv[1:] not in ([], ["--check"]):
+        sys.exit("usage: scripts/charts [--check]")
+    outputs = all_outputs()
+    existing = {path.name for path in CHARTS.glob("*.svg")} | ({"results.md"} if (CHARTS / "results.md").exists() else set())
+    if check:
+        stale = sorted(name for name, content in outputs.items()
+                       if not (CHARTS / name).exists() or (CHARTS / name).read_text() != content)
+        extra = sorted(existing - set(outputs))
+        for name in stale:
+            print("charts: docs/charts/%s is out of date (run scripts/charts)" % name, file=sys.stderr)
+        for name in extra:
+            print("charts: docs/charts/%s has no source in bench/results" % name, file=sys.stderr)
+        sys.exit(1 if stale or extra else 0)
+    CHARTS.mkdir(parents=True, exist_ok=True)
+    for name in existing - set(outputs):
+        (CHARTS / name).unlink()
+    for name, content in outputs.items():
+        (CHARTS / name).write_text(content)
+    print("charts: wrote %d files to docs/charts" % len(outputs), file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

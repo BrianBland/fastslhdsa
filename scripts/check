@@ -55,6 +55,7 @@ export work
 if [ -d src/slhdsa ]; then step "build reference (tools/ref)" tools/ref/build.sh; fi
 prerequisites=$step_count
 step "versions agree (scripts/set-version --check)" scripts/set-version --check
+step "charts match bench/results (scripts/charts --check)" scripts/charts --check
 step "fmt" "$ZIG" fmt --check build.zig src dst tools/ffi
 # Longest first, so the slowest start at once on a big machine: emulated and full-KAT runs.
 step "test aarch64 sha2 (qemu) ReleaseSafe" "$ZIG" build test -fqemu -Doptimize=ReleaseSafe -Dtarget=aarch64-linux -Dcpu=generic+sha2

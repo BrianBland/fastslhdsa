@@ -11,6 +11,7 @@ here="bench/bindings/c"
 build="$here/.build"
 "$ZIG" build lib "${jobs[@]}" --prefix "$build/out" >&2
 library="$build/out/lib/libfastslhdsa.a"
-if [ ! -f "$library" ]; then library="$build/out/lib/fastslhdsa.lib"; fi
+# Windows names the static library fastslhdsa_static.lib (fastslhdsa.lib imports the DLL).
+if [ ! -f "$library" ]; then library="$build/out/lib/fastslhdsa_static.lib"; fi
 "$ZIG" cc -std=c11 -O2 -Wall -Wextra -Werror -DFASTSLHDSA_STATIC -I include "$here/bench.c" "$library" -o "$build/bench-c" >&2
 exec "$build/bench-c"
