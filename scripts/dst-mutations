@@ -125,6 +125,8 @@ library_mutation() {
         record library "$name" "does-not-build"
         return
     fi
+    # The installed binary is all the simulation needs; the cache of each worktree is large.
+    rm -rf "$tree/.zig-cache"
     # shellcheck disable=SC2046
     record library "$name" "$(simulate "$tree/out/bin/dst" "$tree.log" $(python3 -I dst/mutate.py args dst/mutations/library.txt "$name"))"
 }
