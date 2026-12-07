@@ -242,7 +242,7 @@ FASTSLHDSA_API const char *fastslhdsa_version(void);
 /* A static English description of a status; never NULL. */
 FASTSLHDSA_API const char *fastslhdsa_status_string(int32_t status);
 /* Name of the SHA-256 code path picked for this CPU at the first call
- * ("avx512_sha", "avx512", "sha_ni", "avx2", "sha2", "portable", or
+ * ("avx512_sha", "avx512", "sha_ni", "avx2", "sha3", "sha2", "portable", or
  * "target" for a build fixed to one CPU); static storage, never NULL. */
 FASTSLHDSA_API const char *fastslhdsa_cpu_variant(void);
 /* "SLH-DSA-SHA2-128s" and so on, or NULL for an unknown param. */

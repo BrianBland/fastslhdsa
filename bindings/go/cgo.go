@@ -50,7 +50,7 @@ func LibraryVersion() string {
 }
 
 // CPUVariant names the SHA-256 code path the native library picked for this
-// CPU ("avx512_sha", "sha_ni", "avx2", "sha2", "portable", ...).
+// CPU ("avx512_sha", "sha_ni", "avx2", "sha3", "sha2", "portable", ...).
 func CPUVariant() string {
 	return C.GoString(C.fastslhdsa_cpu_variant())
 }

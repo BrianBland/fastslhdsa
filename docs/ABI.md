@@ -20,7 +20,7 @@ The contract every language binding follows. Read it with
   C tests sign on a 256 KiB thread). The library's thread-local storage is
   under 128 bytes per thread, and it installs no signal handlers.
 - One x86_64 or aarch64 binary runs on every CPU of its architecture: the
-  library picks its SHA-256 code path (AVX-512, SHA-NI, AVX2, Armv8 SHA2,
+  library picks its SHA-256 code path (AVX-512, SHA-NI, AVX2, Armv8.2 SHA3, Armv8 SHA2,
   portable) from the running CPU at the first call.
   `fastslhdsa_cpu_variant()` names the choice. A build with `-Dcpu=...` is
   fixed to that CPU and reports `target`.

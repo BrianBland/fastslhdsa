@@ -390,5 +390,5 @@ def test_wrong_platform_is_refused(monkeypatch):
 
 
 def test_cpu_variant_reported():
-    assert fastslhdsa.cpu_variant() in ("avx512_sha", "avx512", "sha_ni", "avx2", "sha2", "portable", "target")
+    assert fastslhdsa.cpu_variant() in ("avx512_sha", "avx512", "sha_ni", "avx2", "sha3", "sha2", "portable", "target")
     assert sys.version_info >= (3, 9)

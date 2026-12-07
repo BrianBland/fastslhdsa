@@ -17,7 +17,7 @@ Ruby and Swift, plus an on-chain verifier in Solidity.
 - A Signer handle signs on several threads and caches the top hypertree layers
   of its key; one-shot functions need no setup.
 - One binary per architecture picks its SHA-256 and SHA-512 code paths
-  (AVX-512, SHA-NI, AVX2, Armv8 SHA2, portable) from the running CPU.
+  (AVX-512, SHA-NI, AVX2, Armv8.2 SHA3, Armv8 SHA2, portable) from the running CPU.
 
 ## Install
 

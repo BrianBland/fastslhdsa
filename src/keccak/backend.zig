@@ -2,9 +2,9 @@
 //!
 //! The target CPU features fix it: AVX-512 runs 8 states in 512-bit vectors, AVX2 4 in
 //! 256-bit vectors, any other x86_64 2 in SSE2 vectors (measured 20% under the scalar
-//! permutation per state on Zen 5 built for the x86_64 baseline), AArch64 NEON 2 in 128-bit
-//! vectors (with the SHA3 instructions eor3, rax1, xar and bcax when the target has them),
-//! anything else the scalar permutation one state at a time. Tests and benchmarks instantiate every width explicitly; a build for a narrower
+//! permutation per state on Zen 5 built for the x86_64 baseline), AArch64 NEON 4 (two in
+//! 128-bit vectors and two in general registers, keccak.NeonScalar; the SHA3 instructions
+//! when the target has them), anything else the scalar permutation one state at a time. Tests and benchmarks instantiate every width explicitly; a build for a narrower
 //! CPU (-Dcpu=x86_64_v3, baseline) selects the narrower backend.
 
 const std = @import("std");
@@ -19,14 +19,14 @@ pub const Backend = enum {
     avx512,
     /// lanes_sse2 states in 128-bit vectors (x86_64 without AVX2).
     sse2,
-    /// lanes_neon states in 128-bit vectors.
+    /// lanes_neon states: two in 128-bit vectors, two in general registers.
     neon,
 };
 
 pub const lanes_avx2 = 4;
 pub const lanes_avx512 = 8;
 pub const lanes_sse2 = 2;
-pub const lanes_neon = 2;
+pub const lanes_neon = 4;
 
 const has_avx512 = builtin.cpu.arch == .x86_64 and
     builtin.cpu.has(.x86, .avx512f) and

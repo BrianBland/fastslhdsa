@@ -204,11 +204,19 @@ fn x86Features() Feature.Set {
 }
 
 const aarch64_sha2_index: Feature.Set.Index = @backingInt(std.Target.aarch64.Feature.sha2);
-/// Linux auxiliary vector key AT_HWCAP, and its bit of the Armv8 SHA-256 instructions.
+/// LLVM's sha3 feature: the Armv8.2 SHA3 instructions and the SHA-512 ones.
+const aarch64_sha3_index: Feature.Set.Index = @backingInt(std.Target.aarch64.Feature.sha3);
+/// Linux auxiliary vector key AT_HWCAP, and its bits of the Armv8 SHA-256 instructions, the
+/// Armv8.2 SHA3 (eor3, rax1, xar, bcax) and SHA-512 ones.
 const linux_at_hwcap: usize = 16;
 const linux_hwcap_sha2: usize = 1 << 6;
-/// Windows PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE: AES, SHA-1 and SHA-256.
+const linux_hwcap_sha3: usize = 1 << 17;
+const linux_hwcap_sha512: usize = 1 << 21;
+/// Windows PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE: AES, SHA-1 and SHA-256; PF_ARM_SHA3 and
+/// PF_ARM_SHA512_INSTRUCTIONS_AVAILABLE, which Windows releases before them report absent.
 const windows_pf_arm_v8_crypto = 30;
+const windows_pf_arm_sha3 = 64;
+const windows_pf_arm_sha512 = 65;
 
 extern "c" fn getauxval(kind: usize) usize;
 extern "kernel32" fn IsProcessorFeaturePresent(feature: u32) callconv(.winapi) i32;
@@ -217,12 +225,16 @@ fn aarch64Features() Feature.Set {
     comptime {
         var allowed: Feature.Set = .empty;
         allowed.addFeature(aarch64_sha2_index);
+        allowed.addFeature(aarch64_sha3_index);
         for (requirements) |requirement| {
-            if (!allowed.isSuperSetOf(requirement)) @compileError("aarch64 detection covers only sha2");
+            if (!allowed.isSuperSetOf(requirement)) @compileError("aarch64 detection covers only sha2 and sha3");
         }
     }
     var features = builtin.cpu.features;
-    if (aarch64HasSha2()) features.addFeature(aarch64_sha2_index);
+    if (aarch64HasSha2()) {
+        features.addFeature(aarch64_sha2_index);
+        if (aarch64HasSha3()) features.addFeature(aarch64_sha3_index);
+    }
     return features;
 }
 
@@ -233,6 +245,41 @@ fn aarch64HasSha2() bool {
         .windows => IsProcessorFeaturePresent(windows_pf_arm_v8_crypto) != 0,
         else => false,
     };
+}
+
+/// Both halves of LLVM's sha3: the SHA3 and the SHA-512 instructions.
+fn aarch64HasSha3() bool {
+    return switch (builtin.os.tag) {
+        .linux => {
+            const hwcap = getauxval(linux_at_hwcap);
+            const needed = linux_hwcap_sha3 | linux_hwcap_sha512;
+            return hwcap & needed == needed;
+        },
+        .macos, .ios, .tvos, .watchos, .visionos => darwinHas("hw.optional.armv8_2_sha3") and
+            darwinHas("hw.optional.armv8_2_sha512"),
+        .windows => IsProcessorFeaturePresent(windows_pf_arm_sha3) != 0 and
+            IsProcessorFeaturePresent(windows_pf_arm_sha512) != 0,
+        else => false,
+    };
+}
+
+/// A Darwin hw.optional flag; a name the kernel lacks reads as absent.
+fn darwinHas(comptime name: [:0]const u8) bool {
+    var value: u32 = 0;
+    var size: usize = @sizeOf(u32);
+    if (std.c.sysctlbyname(name, &value, &size, null, 0) != 0) return false;
+    std.debug.assert(size <= @sizeOf(u32));
+    return value != 0;
+}
+
+test "aarch64 detection reports sha3 only with sha2" {
+    if (builtin.cpu.arch != .aarch64) return error.SkipZigTest;
+    const features = aarch64Features();
+    if (features.isEnabled(aarch64_sha3_index)) {
+        try std.testing.expect(features.isEnabled(aarch64_sha2_index));
+    }
+    // Every Darwin arm64 CPU has both, and the baseline (apple_m1) declares them.
+    if (builtin.os.tag.isDarwin()) try std.testing.expect(features.isEnabled(aarch64_sha3_index));
 }
 
 test "pick takes the first variant the features cover" {

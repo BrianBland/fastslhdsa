@@ -3,7 +3,8 @@
 //!
 //! Multi(lane_count) holds lane x + 5y of every state in one vector, so each step of a round
 //! is one vector operation for all states: AVX-512 runs 8 states (vprolq for rho, vpternlogq
-//! for the parities of theta and for chi), AVX2 4, SSE2 and NEON 2. The scalar permutation
+//! for the parities of theta and for chi), AVX2 4, SSE2 2. On AArch64 Multi(4) is NeonScalar:
+//! two states in NEON vectors and two in general registers, in one loop. The scalar permutation
 //! uses the plain round where BMI1 gives a fused and-not and AVX-512 is absent (870 against
 //! 942 cycles on Zen 5 built for x86_64_v3); elsewhere the lane-complementing transform of the
 //! Keccak team's implementation notes, which trades the 25 NOTs of chi for 6 complements per
@@ -203,6 +204,95 @@ pub fn permute(state: *State) void {
     }
 }
 
+const has_neon = builtin.cpu.arch == .aarch64 and builtin.cpu.has(.aarch64, .neon);
+
+/// Four states on AArch64: states 0 and 1 in one 128-bit NEON vector per lane, states 2 and 3
+/// in general registers, each round of all three in one loop body so the vector and integer
+/// pipelines run at once. A second vector pair would share the vector pipelines and a third
+/// scalar state spills general registers. Per permutation and state on Neoverse V2: 248 ns
+/// for two vector pairs, 276 for scalar, 174 for this split.
+pub const NeonScalar = struct {
+    pub const vector_states = 2;
+    pub const scalar_states = 2;
+    pub const lanes = vector_states + scalar_states;
+    const Pair = @Vector(vector_states, u64);
+    const Quad = @Vector(lanes, u64);
+    const PairRounds = Rounds(Pair);
+
+    /// Whether the vector round lets the compiler fuse theta's parities into EOR3, its rotate
+    /// by one into RAX1 and chi into BCAX (FEAT_SHA3). Apple cores run those on every vector
+    /// pipeline; Neoverse V2 runs them on one of four, where the unfused round, whose rotations
+    /// still become XAR, signs SHAKE-128s in 630 ms against 778 fused.
+    pub const fuse_default = std.mem.startsWith(u8, builtin.cpu.model.name, "apple_");
+
+    /// value, through an empty asm the compiler cannot see into: the operation that made it
+    /// stays its own instruction instead of fusing into EOR3, BCAX or RAX1.
+    inline fn unfused(value: Pair) Pair {
+        return asm (""
+            : [out] "=w" (-> Pair),
+            : [in] "0" (value),
+        );
+    }
+
+    /// Rounds(Pair).round with every partial parity, theta's rotate by one and chi's
+    /// and-not kept as their own instructions.
+    inline fn roundUnfused(lanes_of: *[state_lanes]Pair, round_constant: u64) void {
+        @setEvalBranchQuota(unroll_branch_quota);
+        var parity: [row_lanes]Pair = undefined;
+        inline for (0..row_lanes) |x| {
+            var sum = lanes_of[x];
+            inline for (1..row_lanes) |y| sum = unfused(sum ^ lanes_of[x + row_lanes * y]);
+            parity[x] = sum;
+        }
+        var moved: [state_lanes]Pair = undefined;
+        inline for (0..row_lanes) |x| {
+            const column_effect = parity[(x + 4) % row_lanes] ^ unfused(PairRounds.rotate(parity[(x + 1) % row_lanes], 1));
+            inline for (0..row_lanes) |y| {
+                const index = x + row_lanes * y;
+                moved[comptime piTarget(index)] = PairRounds.rotate(unfused(lanes_of[index] ^ column_effect), rotations[index]);
+            }
+        }
+        inline for (0..row_lanes) |y| {
+            const row = row_lanes * y;
+            inline for (0..row_lanes) |x| {
+                lanes_of[row + x] = moved[row + x] ^ unfused(~moved[row + (x + 1) % row_lanes] & moved[row + (x + 2) % row_lanes]);
+            }
+        }
+        lanes_of[0] ^= PairRounds.splat(round_constant);
+    }
+
+    inline fn round(comptime fuse: bool, pair: *[state_lanes]Pair, scalar: *[scalar_states]State, round_constant: u64) void {
+        if (fuse) {
+            PairRounds.round(pair, round_constant);
+        } else {
+            roundUnfused(pair, round_constant);
+        }
+        inline for (scalar) |*state| Scalar.round(state, round_constant);
+    }
+
+    /// Keccak-f[1600] on four states; the first and last rounds stay outside the loop so
+    /// lanes the caller fixed or never reads fold, as in permuteLanesInline.
+    pub inline fn permuteInline(comptime fuse: bool, states: *[state_lanes]Quad) void {
+        @setEvalBranchQuota(unroll_branch_quota);
+        var pair: [state_lanes]Pair = undefined;
+        var scalar: [scalar_states]State = undefined;
+        inline for (0..state_lanes) |index| {
+            const word: [lanes]u64 = states[index];
+            pair[index] = word[0..vector_states].*;
+            inline for (0..scalar_states) |state| scalar[state][index] = word[vector_states + state];
+        }
+        round(fuse, &pair, &scalar, round_constants[0]);
+        for (round_constants[1 .. rounds - 1]) |round_constant| round(fuse, &pair, &scalar, round_constant);
+        round(fuse, &pair, &scalar, round_constants[rounds - 1]);
+        inline for (0..state_lanes) |index| {
+            var word: [lanes]u64 = undefined;
+            word[0..vector_states].* = pair[index];
+            inline for (0..scalar_states) |state| word[vector_states + state] = scalar[state][index];
+            states[index] = word;
+        }
+    }
+};
+
 /// lane_count states, lane x + 5y of state i in element i of vector x + 5y.
 pub fn Multi(comptime lane_count: usize) type {
     comptime assert(lane_count >= 2);
@@ -213,13 +303,22 @@ pub fn Multi(comptime lane_count: usize) type {
         pub const States = [state_lanes]Word;
         const R = Rounds(Word);
         pub const splat = R.splat;
+        const split = has_neon and lane_count == NeonScalar.lanes;
 
         pub fn permute(states: *States) void {
-            R.permuteLanes(states);
+            if (split) {
+                NeonScalar.permuteInline(NeonScalar.fuse_default, states);
+            } else {
+                R.permuteLanes(states);
+            }
         }
 
         pub inline fn permuteInline(states: *States) void {
-            R.permuteLanesInline(states);
+            if (split) {
+                NeonScalar.permuteInline(NeonScalar.fuse_default, states);
+            } else {
+                R.permuteLanesInline(states);
+            }
         }
 
         /// The states with lane index of state lane set from states[lane].
@@ -356,6 +455,25 @@ test "scalar, complemented and multi-state permutations equal std's Keccak-f[160
             for (&inputs) |*input| input.* = randomState(random);
             var states = M.transpose(&inputs);
             M.permute(&states);
+            const outputs = M.untranspose(&states);
+            for (&inputs, &outputs) |*input, *output| {
+                try testing.expectEqualSlices(u64, &stdPermute(input), output);
+            }
+        }
+    }
+}
+
+test "NeonScalar fused and unfused equal std's Keccak-f[1600]" {
+    if (!has_neon) return error.SkipZigTest;
+    var prng = std.Random.DefaultPrng.init(0x6b656363_616b0003);
+    const random = prng.random();
+    const M = Multi(NeonScalar.lanes);
+    for (0..16) |_| {
+        var inputs: [NeonScalar.lanes]State = undefined;
+        for (&inputs) |*input| input.* = randomState(random);
+        inline for (.{ false, true }) |fuse| {
+            var states = M.transpose(&inputs);
+            NeonScalar.permuteInline(fuse, &states);
             const outputs = M.untranspose(&states);
             for (&inputs, &outputs) |*input, *output| {
                 try testing.expectEqualSlices(u64, &stdPermute(input), output);
