@@ -200,10 +200,12 @@ pub const scalar_plain = (builtin.cpu.arch == .x86_64 and
 const has_neon = builtin.cpu.arch == .aarch64 and builtin.cpu.has(.aarch64, .neon);
 const has_apple_sha3 = backend.apple_sha3;
 
-/// Keccak-f[1600] on one state.
+/// Keccak-f[1600] on one state: as row vectors with AVX-512, else in general registers.
 pub fn permute(state: *State) void {
     if (comptime has_apple_sha3) {
         Sha3Single.permute(state);
+    } else if (rows.supported) {
+        rows.permute(state);
     } else if (scalar_plain) {
         Scalar.permuteLanes(state);
     } else {
@@ -639,6 +641,13 @@ pub const Shake256 = struct {
             }
         }
         while (rest.len > 0) {
+            if (rows.supported and self.offset == 0 and rest.len >= shake256_rate_bytes) {
+                // Whole blocks stay in vector registers between permutations.
+                const length = rest.len - rest.len % shake256_rate_bytes;
+                rows.absorbBlocks(&self.state, rest[0..length]);
+                rest = rest[length..];
+                continue;
+            }
             if (self.offset % lane_bytes == 0 and rest.len >= lane_bytes) {
                 const lane_count = @min(rest.len, shake256_rate_bytes - self.offset) / lane_bytes;
                 for (0..lane_count) |index| {
