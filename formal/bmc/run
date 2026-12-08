@@ -12,9 +12,8 @@ mkdir -p "$out"
 B=formal/bmc
 zig build-obj -ofmt=c -OReleaseSafe -target x86_64-linux-gnu \
     --dep fastslhdsa -Mroot=$B/digest.zig \
-    --dep fault_options --dep hardening_options --dep test_options --dep sha256_options -Mfastslhdsa=src/root.zig \
-    -Mfault_options=$B/options/fault_options.zig -Mhardening_options=$B/options/hardening_options.zig \
-    -Mtest_options=$B/options/test_options.zig -Msha256_options=$B/options/sha256_options.zig \
+    --dep fault_options --dep test_options --dep sha256_options -Mfastslhdsa=src/root.zig \
+    -Mfault_options=$B/options/fault_options.zig -Mtest_options=$B/options/test_options.zig -Msha256_options=$B/options/sha256_options.zig \
     --name digest -femit-bin="$out/digest.c"
 zig_lib="$(zig env | sed -n 's/.*lib_dir[" =:]*"\([^"]*\)".*/\1/p')"
 goto-cc -I "$zig_lib" "$out/digest.c" $B/check_digest.c -o "$out/digest.goto"

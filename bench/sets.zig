@@ -1,9 +1,8 @@
-//! zig build bench-sets -Doptimize=ReleaseFast [-Dunsafe_unhardened_bench=true] [-- --set NAME
+//! zig build bench-sets -Doptimize=ReleaseFast [-- --set NAME
 //! --runs N --phases --threads T --cached --verify-only --verify-phases]: keygen, sign and verify of every
 //! SLH-DSA-SHA2 parameter set on one thread; with --threads T also scheduled signing on a pool
 //! of T threads ("sched"), and with --cached on the 2-layer key cache ("cached", after its
-//! build); with -Dunsafe_unhardened_bench=true each signing row also runs without its
-//! self-checks ("-unh"); --verify-only times verification alone, --verify-phases its phases. Each operation reports the
+//! build); each signing row also runs without its self-checks ("-unh", same bytes checked); --verify-only times verification alone, --verify-phases its phases. Each operation reports the
 //! median and fastest wall time and TSC cycles, and the median user-mode cycles and
 //! instructions of the calling thread from the kernel's performance counters when the system
 //! grants them.
@@ -24,7 +23,6 @@ const sets = .{
 const workers_max = 191;
 const BenchPool = slhdsa.Pool(workers_max);
 const cached_layers = 2;
-const unhardened_available = slhdsa.hardening.unhardened_available;
 const runs_default = 9;
 const runs_max = 401;
 const verify_runs_factor = 10;
@@ -155,17 +153,17 @@ fn benchSet(comptime Scheme: type, io: Io, writer: *Io.Writer, counters: *const 
         std.mem.doNotOptimizeAway(&signature);
     }
     try report(writer, name, "sign", samples[0..runs]);
-    if (unhardened_available) {
-        var unhardened: Scheme.Signature = undefined;
-        for (samples[0..runs], 0..) |*sample, run| {
-            message[0] = @truncate(run);
-            const timer = Timer.begin(io, counters);
-            try Scheme.Unhardened.sign(&key_pair.secret_key, &message, "", null, &unhardened);
-            sample.* = timer.end();
-            std.mem.doNotOptimizeAway(&unhardened);
-        }
-        try report(writer, name, "sign-unh", samples[0..runs]);
+    var unhardened: Scheme.Signature = undefined;
+    for (samples[0..runs], 0..) |*sample, run| {
+        message[0] = @truncate(run);
+        const timer = Timer.begin(io, counters);
+        try Scheme.Unhardened.sign(&key_pair.secret_key, &message, "", null, &unhardened);
+        sample.* = timer.end();
+        std.mem.doNotOptimizeAway(&unhardened);
     }
+    // Both loops end on the same message: the last signatures must be equal.
+    if (!std.mem.eql(u8, &signature, &unhardened)) return error.SignatureMismatch;
+    try report(writer, name, "sign-unh", samples[0..runs]);
     if (pool) |runner| try benchScheduled(Scheme, io, writer, counters, arguments, runner, &key_pair.secret_key);
     const verify_runs = @min(runs_max, runs * verify_runs_factor);
     for (samples[0..verify_runs]) |*sample| {
@@ -368,10 +366,8 @@ fn benchScheduled(comptime Scheme: type, io: Io, writer: *Io.Writer, counters: *
     var state: Uncached.State = .init;
     try timeScheduled(Uncached, .hardened, io, counters, pool, &state, {}, secret_key, &message, &expected, samples[0..runs]);
     try report(writer, name, "sched", samples[0..runs]);
-    if (unhardened_available) {
-        try timeScheduled(Uncached, .unhardened, io, counters, pool, &state, {}, secret_key, &message, &expected, samples[0..runs]);
-        try report(writer, name, "sched-unh", samples[0..runs]);
-    }
+    try timeScheduled(Uncached, .unhardened, io, counters, pool, &state, {}, secret_key, &message, &expected, samples[0..runs]);
+    try report(writer, name, "sched-unh", samples[0..runs]);
     if (arguments.cached) {
         const Cached = Scheme.Scheduled(cached_layers);
         const cache = try std.heap.page_allocator.create(Cached.Cache);
@@ -384,10 +380,8 @@ fn benchScheduled(comptime Scheme: type, io: Io, writer: *Io.Writer, counters: *
         var cached_state: Cached.State = .init;
         try timeScheduled(Cached, .hardened, io, counters, pool, &cached_state, cache, secret_key, &message, &expected, samples[0..runs]);
         try report(writer, name, "cached", samples[0..runs]);
-        if (unhardened_available) {
-            try timeScheduled(Cached, .unhardened, io, counters, pool, &cached_state, cache, secret_key, &message, &expected, samples[0..runs]);
-            try report(writer, name, "cached-unh", samples[0..runs]);
-        }
+        try timeScheduled(Cached, .unhardened, io, counters, pool, &cached_state, cache, secret_key, &message, &expected, samples[0..runs]);
+        try report(writer, name, "cached-unh", samples[0..runs]);
     }
     try writer.flush();
 }
@@ -410,7 +404,7 @@ fn timeScheduled(
         const timer = Timer.begin(io, counters);
         switch (mode) {
             .hardened => try Signer.sign(pool, state, cache, secret_key, message, "", null, &signature),
-            .unhardened => if (comptime unhardened_available) try Signer.Unhardened.sign(pool, state, cache, secret_key, message, "", null, &signature) else unreachable,
+            .unhardened => try Signer.Unhardened.sign(pool, state, cache, secret_key, message, "", null, &signature),
         }
         sample.* = timer.end();
         if (!std.mem.eql(u8, &signature, expected)) return error.SignatureMismatch;

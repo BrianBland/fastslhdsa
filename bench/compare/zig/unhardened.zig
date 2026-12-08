@@ -1,7 +1,7 @@
-//! bench/compare driver for fastslhdsa signing without its self-checks, a build-only
-//! variant (zig build compare-unhardened -Doptimize=ReleaseFast
-//! -Dunsafe_unhardened_bench=true) that the public API and the C ABI do not offer.
-//! It exists so the comparison can show the cost of hardening like for like with
+//! bench/compare driver for fastslhdsa signing without its self-checks through the
+//! Zig API (SlhDsa(p).Unhardened, Scheduled(c).Unhardened; zig build compare-unhardened
+//! -Doptimize=ReleaseFast). The C driver times the same through the C ABI's *_unhardened
+//! functions with HARDENING=unhardened. It exists so the comparison can show the cost of hardening like for like with
 //! libraries that sign without a self-check. Prints the JSON line of
 //! bench/compare/c/harness.c. Environment: KEYGEN_RUNS, SIGN_RUNS, VERIFY_RUNS;
 //! MODE=oneshot, or MODE=signer with THREADS (Scheduled signing with two cached
@@ -22,10 +22,6 @@ const assert = std.debug.assert;
 const message_bytes = 32;
 const runs_max = 100_000;
 const tamper_offset = 100;
-
-comptime {
-    if (!slhdsa.hardening.unhardened_available) @compileError("build with -Dunsafe_unhardened_bench=true");
-}
 
 const message: [message_bytes]u8 = blk: {
     var bytes: [message_bytes]u8 = undefined;

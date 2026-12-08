@@ -157,10 +157,10 @@ pub fn KeyCache(comptime p: Params, comptime cached_layers: u32, comptime lowest
             return self.buildMode(runner, secret_key, .hardened);
         }
 
-        /// build; unhardened (no twin trees) only in builds with
-        /// -Dunsafe_unhardened_bench=true.
+        /// build in mode; unhardened builds no twin trees (an explicit
+        /// opt-in, never the default). The top root is checked against
+        /// PK.root in both modes.
         pub fn buildMode(self: *Self, runner: anytype, secret_key: *const [p.secretKeyBytes()]u8, comptime mode: hardening.Mode) BuildError!void {
-            comptime hardening.require(mode);
             assert(self.trees.len == tree_count);
             self.built = false;
             self.pk_seed = secret_key[2 * n .. 3 * n].*;

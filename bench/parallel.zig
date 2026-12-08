@@ -1,10 +1,10 @@
-//! zig build bench-parallel -Doptimize=ReleaseFast [-Dunsafe_unhardened_bench=true]
+//! zig build bench-parallel -Doptimize=ReleaseFast
 //! [-- --runs N --threads-max T | --threads A,B,.. --cache-layers-3 --scaling --shapes
 //! --trace N --trace-idle-ms M --spin-us S --throughput K]:
 //! SLH-DSA-SHA2-128s signing on 1..T threads (or on each listed thread count, ascending)
 //! with and without the key cache,
-//! cache build time and verify; with -Dunsafe_unhardened_bench=true every
-//! signing and cache build row also runs without its self-checks. Configurations are interleaved run by run; medians in ms and
+//! cache build time and verify; every signing and cache build row also runs
+//! without its self-checks. Configurations are interleaved run by run; medians in ms and
 //! TSC cycles. Every signature is checked byte for byte against sequential
 //! signing. T independent sequential signatures at once give this machine's
 //! floor for T-thread signing (shared cores, frequency). --scaling keeps the
@@ -57,7 +57,6 @@ const thread_counts_max = 16;
 /// cached, the four finer shapes, plus the fixed rows.
 const configs_max = 8 * thread_counts_max + 8;
 const message = "bench-parallel message";
-const unhardened_available = slhdsa.hardening.unhardened_available;
 
 /// Wall time, TSC cycles and CPU time of all threads of the process: on a
 /// machine shared with other work the CPU time moves least.
@@ -166,11 +165,11 @@ const Bench = struct {
         assert(pool.threadCount() == config.threads);
         switch (config.mode) {
             .sequential => try Scheme.sign(secret_key, message, "", null, signature),
-            .sequential_unhardened => if (comptime unhardened_available) try Scheme.Unhardened.sign(secret_key, message, "", null, signature) else unreachable,
+            .sequential_unhardened => try Scheme.Unhardened.sign(secret_key, message, "", null, signature),
             .uncached => try Uncached.sign(pool, &self.uncached_state, {}, secret_key, message, "", null, signature),
-            .uncached_unhardened => if (comptime unhardened_available) try Uncached.Unhardened.sign(pool, &self.uncached_state, {}, secret_key, message, "", null, signature) else unreachable,
+            .uncached_unhardened => try Uncached.Unhardened.sign(pool, &self.uncached_state, {}, secret_key, message, "", null, signature),
             .cached => try Cached.sign(pool, &self.cached_state, self.cache, secret_key, message, "", null, signature),
-            .cached_unhardened => if (comptime unhardened_available) try Cached.Unhardened.sign(pool, &self.cached_state, self.cache, secret_key, message, "", null, signature) else unreachable,
+            .cached_unhardened => try Cached.Unhardened.sign(pool, &self.cached_state, self.cache, secret_key, message, "", null, signature),
             .coarse => try Coarse.sign(pool, &self.coarse_state, {}, secret_key, message, "", null, signature),
             .cached_full => try CachedFull.sign(pool, &self.cached_full_state, self.cache_full, secret_key, message, "", null, signature),
             .fine4 => try Fine4.sign(pool, &self.fine4_state, {}, secret_key, message, "", null, signature),
@@ -326,10 +325,8 @@ fn buildConfigs(configs: *[configs_max]Config, thread_counts: []const u32, scali
     var count: usize = 0;
     configs[count] = .{ .name = "sequential (core sign)", .mode = .sequential, .threads = thread_counts[0], .pool_index = 0 };
     count += 1;
-    if (unhardened_available) {
-        configs[count] = .{ .name = "sequential unhardened", .mode = .sequential_unhardened, .threads = thread_counts[0], .pool_index = 0 };
-        count += 1;
-    }
+    configs[count] = .{ .name = "sequential unhardened", .mode = .sequential_unhardened, .threads = thread_counts[0], .pool_index = 0 };
+    count += 1;
     configs[count] = .{ .name = "independent sequential, wall", .mode = .independent, .threads = thread_counts[last], .pool_index = last };
     count += 1;
     const scaled = [_]struct { Mode, Mode, []const u8, []const u8 }{
@@ -340,7 +337,6 @@ fn buildConfigs(configs: *[configs_max]Config, thread_counts: []const u32, scali
         for (thread_counts, 0..) |threads, pool_index| {
             configs[count] = .{ .name = row[2], .mode = row[0], .threads = threads, .pool_index = @intCast(pool_index) };
             count += 1;
-            if (!unhardened_available) continue;
             configs[count] = .{ .name = row[3], .mode = row[1], .threads = threads, .pool_index = @intCast(pool_index) };
             count += 1;
         }
@@ -444,10 +440,8 @@ pub fn main(init: std.process.Init) !void {
     const cache = try std.heap.page_allocator.create(Cached.Cache);
     defer std.heap.page_allocator.destroy(cache);
     defer cache.zeroize();
-    if (unhardened_available) {
-        try timeCacheBuild(io, writer, &pools[0], cache, &key_pair.secret_key, .unhardened);
-        try timeCacheBuild(io, writer, pool_last, cache, &key_pair.secret_key, .unhardened);
-    }
+    try timeCacheBuild(io, writer, &pools[0], cache, &key_pair.secret_key, .unhardened);
+    try timeCacheBuild(io, writer, pool_last, cache, &key_pair.secret_key, .unhardened);
     try timeCacheBuild(io, writer, &pools[0], cache, &key_pair.secret_key, .hardened);
     try timeCacheBuild(io, writer, pool_last, cache, &key_pair.secret_key, .hardened);
     const cache_full = try std.heap.page_allocator.create(CachedFull.Cache);

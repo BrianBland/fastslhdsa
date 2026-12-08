@@ -34,8 +34,8 @@ build_fastslhdsa() {
   (cd "$repo" && "$ZIG" build lib -Doptimize=ReleaseFast --prefix "$src/fastslhdsa-out")
   gcc -O2 -std=c11 $include -I"$repo/include" -o "$bin/fastslhdsa" "$harness" "$compare/c/fastslhdsa.c" \
     "$src/fastslhdsa-out/lib/libfastslhdsa.a" -lpthread
-  # Signing without self-checks: a benchmark-only build, not in the public API or the C ABI.
-  (cd "$repo" && "$ZIG" build compare-unhardened -Doptimize=ReleaseFast -Dunsafe_unhardened_bench=true \
+  # Signing without self-checks: the explicit unhardened mode (docs/HARDENING.md).
+  (cd "$repo" && "$ZIG" build compare-unhardened -Doptimize=ReleaseFast \
     --prefix "$src/fastslhdsa-unhardened-out")
   cp "$src/fastslhdsa-unhardened-out/bin/compare-unhardened" "$bin/fastslhdsa-unhardened"
 }

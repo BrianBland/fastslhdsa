@@ -1,8 +1,8 @@
-//! zig build bench -Doptimize=ReleaseFast [-Dsha256_backend=...] [-Dunsafe_unhardened_bench=true]:
+//! zig build bench -Doptimize=ReleaseFast [-Dsha256_backend=...]:
 //! SLH-DSA-SHA2-128s keygen, sign and verify medians in nanoseconds and TSC cycles on one
-//! thread, then the signing breakdown: PRF_msg + H_msg, FORS, and each hypertree layer. With
-//! -Dunsafe_unhardened_bench=true it also times signing without its self-checks, interleaved
-//! run by run with the hardened signing.
+//! thread, then the signing breakdown: PRF_msg + H_msg, FORS, and each hypertree layer.
+//! Signing is timed hardened and unhardened (without its self-checks), interleaved run by
+//! run, and the two signatures are checked byte for byte.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -23,7 +23,6 @@ const breakdown_runs = 15;
 const cpuinfo_bytes_max = 1 << 16;
 
 const Sample = struct { nanoseconds: u64, cycles: u64 };
-const unhardened_available = slhdsa.hardening.unhardened_available;
 
 fn rdtsc() u64 {
     if (builtin.cpu.arch != .x86_64) return 0;
@@ -135,16 +134,14 @@ pub fn main(init: std.process.Init) !void {
         try Scheme.sign(&key_pair.secret_key, &message, "", null, &signature);
         sample.* = timer.end();
         std.mem.doNotOptimizeAway(&signature);
-        if (comptime unhardened_available) {
-            var unhardened: Scheme.Signature = undefined;
-            const unhardened_timer = Timer.begin(io);
-            try Scheme.Unhardened.sign(&key_pair.secret_key, &message, "", null, &unhardened);
-            unhardened_sample.* = unhardened_timer.end();
-            if (!std.mem.eql(u8, &signature, &unhardened)) return error.SignatureMismatch;
-        }
+        var unhardened: Scheme.Signature = undefined;
+        const unhardened_timer = Timer.begin(io);
+        try Scheme.Unhardened.sign(&key_pair.secret_key, &message, "", null, &unhardened);
+        unhardened_sample.* = unhardened_timer.end();
+        if (!std.mem.eql(u8, &signature, &unhardened)) return error.SignatureMismatch;
     }
     try report(writer, "sign", samples[0..sign_runs]);
-    if (comptime unhardened_available) try report(writer, "sign unhardened", &unhardened_samples);
+    try report(writer, "sign unhardened", &unhardened_samples);
     try writer.flush();
 
     try breakdown(io, writer, &key_pair.secret_key);

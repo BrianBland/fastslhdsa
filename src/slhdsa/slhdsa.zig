@@ -30,7 +30,7 @@ pub const KeyError = error{ KeyLength, KeyInconsistent };
 /// Job-decomposed signing adds CacheMismatch (a cached layer failed its
 /// check against PK.root) and CacheKeyMismatch (the cache belongs to another key).
 pub const ScheduledSignError = SignError || schedule_mod.Error || error{CacheKeyMismatch};
-pub const unhardened_available = hardening.unhardened_available;
+pub const Hardening = hardening.Mode;
 
 pub fn SlhDsa(comptime p: Params) type {
     comptime p.validate();
@@ -179,8 +179,7 @@ pub fn SlhDsa(comptime p: Params) type {
         /// against PK.root), then checkRelease; on any mismatch the
         /// signature is zeroed and FaultDetected.
         fn signMessage(message: *const hash.Message, secret_key: *const SecretKey, opt_rand: ?*const Seed, signature: *Signature, comptime mode: hardening.Mode) SignError!void {
-            comptime hardening.require(mode);
-            if (!hardening.checks(mode)) return signUnchecked(message, secret_key, opt_rand, signature);
+            if (comptime !hardening.checks(mode)) return signUnchecked(message, secret_key, opt_rand, signature);
             errdefer std.crypto.secureZero(u8, signature);
             const layout: *SignatureLayout = @ptrCast(signature);
             const indices = prepare(message, secret_key, opt_rand, &layout.randomizer);
@@ -296,9 +295,10 @@ pub fn SlhDsa(comptime p: Params) type {
             return signMessage(&parts, secret_key, opt_rand, signature, mode);
         }
 
-        /// Signing without self-checks, only in builds with
-        /// -Dunsafe_unhardened_bench=true (benchmarks, simulation); empty otherwise.
-        pub const Unhardened = if (hardening.unhardened_available) struct {
+        /// Signing without self-checks (docs/HARDENING.md): an explicit
+        /// opt-in, never the default. Same bytes as sign, signPrehash and
+        /// signInternal; a fault during signing may release a wrong signature.
+        pub const Unhardened = struct {
             pub fn sign(secret_key: *const SecretKey, message: []const u8, context: []const u8, opt_rand: ?*const Seed, signature: *Signature) SignError!void {
                 return signMode(secret_key, message, context, opt_rand, signature, .unhardened);
             }
@@ -308,7 +308,7 @@ pub fn SlhDsa(comptime p: Params) type {
             pub fn signInternal(message: []const u8, secret_key: *const SecretKey, opt_rand: ?*const Seed, signature: *Signature) SignError!void {
                 return signInternalMode(message, secret_key, opt_rand, signature, .unhardened);
             }
-        } else struct {};
+        };
 
         /// Signing as independent jobs run by a caller-provided runner (a
         /// pool.Pool or pool.Serial), with the top cached_layers layers taken
@@ -341,9 +341,10 @@ pub fn SlhDsa(comptime p: Params) type {
                     return signParts(runner, state, cache, &parts, secret_key, opt_rand, signature, .hardened);
                 }
 
-                /// Scheduled signing without self-checks, only in builds with
-                /// -Dunsafe_unhardened_bench=true; empty otherwise.
-                pub const Unhardened = if (hardening.unhardened_available) struct {
+                /// Scheduled signing without self-checks: no twin roots, no
+                /// cached-path check, no release verification. An explicit
+                /// opt-in, never the default; same bytes as the hardened functions.
+                pub const Unhardened = struct {
                     pub fn sign(runner: anytype, state: *State, cache: CachePointer, secret_key: *const SecretKey, message: []const u8, context: []const u8, opt_rand: ?*const Seed, signature: *Signature) ScheduledSignError!void {
                         return scheduledPure(runner, state, cache, secret_key, message, context, opt_rand, signature, .unhardened);
                     }
@@ -354,7 +355,7 @@ pub fn SlhDsa(comptime p: Params) type {
                         const parts = hash.Message.init(&.{message});
                         return signParts(runner, state, cache, &parts, secret_key, opt_rand, signature, .unhardened);
                     }
-                } else struct {};
+                };
 
                 fn scheduledPure(runner: anytype, state: *State, cache: CachePointer, secret_key: *const SecretKey, message: []const u8, context: []const u8, opt_rand: ?*const Seed, signature: *Signature, comptime mode: hardening.Mode) ScheduledSignError!void {
                     if (context.len > context_bytes_max) return error.ContextTooLong;
@@ -376,7 +377,6 @@ pub fn SlhDsa(comptime p: Params) type {
                 /// roots and checks the cached path; then checkReleaseJobs on
                 /// the same runner. On any error the signature is zeroed.
                 fn signParts(runner: anytype, state: *State, cache: CachePointer, message: *const hash.Message, secret_key: *const SecretKey, opt_rand: ?*const Seed, signature: *Signature, comptime mode: hardening.Mode) ScheduledSignError!void {
-                    comptime hardening.require(mode);
                     errdefer std.crypto.secureZero(u8, signature);
                     if (cached_layers > 0 and !cache.matches(pkSeed(secret_key), pkRoot(secret_key))) return error.CacheKeyMismatch;
                     const layout: *State.Layout = @ptrCast(signature);
@@ -390,7 +390,7 @@ pub fn SlhDsa(comptime p: Params) type {
                         .leaf_index = indices.leaf_index,
                     };
                     try state.signMode(runner, &request, cache, layout, mode);
-                    if (!hardening.checks(mode)) return;
+                    if (comptime !hardening.checks(mode)) return;
                     var roots: [p.d]Seed = undefined;
                     roots[0] = state.fors_public_key;
                     for (roots[1..], state.layer_roots[0 .. p.d - 1]) |*root, *below| root.* = below.*;

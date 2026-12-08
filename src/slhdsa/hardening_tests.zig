@@ -190,7 +190,7 @@ fn verifyEveryFlip(comptime point: fault.Point, key_pair: *const Scheme.KeyPair,
 // is consistent with the signature, which verifies: every tree below the
 // top needs its off-path nodes computed twice (docs/HARDENING.md).
 test "unhardened, verification misses exactly the faults off the signing path below the top tree" {
-    if (!fault.enabled or !slhdsa.unhardened_available) return error.SkipZigTest;
+    if (!fault.enabled) return error.SkipZigTest;
     const p = Scheme.params;
     const leaves: u64 = p.xmssLeaves();
     const nodes_above_leaves = leaves - 1;

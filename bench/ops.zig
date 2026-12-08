@@ -1,6 +1,6 @@
 //! zig build bench-ops -Doptimize=ReleaseFast [-- --runs N --raw --only NAME]: SLH-DSA-SHA2-128s
-//! keygen, hardened signing on one thread (sequential, scheduled uncached and scheduled with
-//! the two-layer key cache), verify and the XMSS leaf kernel, with wall time and the user-mode
+//! keygen, signing on one thread (sequential, scheduled uncached and scheduled with the
+//! two-layer key cache), each hardened and unhardened (_unh), verify and the XMSS leaf kernel, with wall time and the user-mode
 //! cycles and instructions of the calling thread from the performance counters. Counters move
 //! far less than wall time when other work shares the machine, so A/B comparisons should read
 //! both. --raw prints one line per sample (name, nanoseconds, cycles, instructions) for scripts
@@ -96,7 +96,7 @@ const Meter = struct {
     }
 };
 
-const Op = enum { keygen, sign, sign_scheduled, sign_cached, verify, leaves };
+const Op = enum { keygen, sign, sign_unh, sign_scheduled, sign_scheduled_unh, sign_cached, sign_cached_unh, verify, leaves };
 
 const Arguments = struct { runs: u32, raw: bool, only: ?Op };
 
@@ -130,7 +130,7 @@ const Bench = struct {
     fn measure(bench: *Bench, op: Op) !Sample {
         switch (op) {
             .keygen => return bench.keygen(),
-            .sign, .sign_scheduled, .sign_cached => return bench.sign(op),
+            .sign, .sign_unh, .sign_scheduled, .sign_scheduled_unh, .sign_cached, .sign_cached_unh => return bench.sign(op),
             .verify => return bench.verify(),
             .leaves => return bench.leaves(),
         }
@@ -153,7 +153,10 @@ const Bench = struct {
             .sign => try Scheme.sign(secret_key, message, "", null, &signature),
             .sign_scheduled => try Uncached.sign(bench.pool, &bench.uncached_state, {}, secret_key, message, "", null, &signature),
             .sign_cached => try Cached.sign(bench.pool, &bench.cached_state, bench.cache, secret_key, message, "", null, &signature),
-            else => unreachable,
+            .sign_unh => try Scheme.Unhardened.sign(secret_key, message, "", null, &signature),
+            .sign_scheduled_unh => try Uncached.Unhardened.sign(bench.pool, &bench.uncached_state, {}, secret_key, message, "", null, &signature),
+            .sign_cached_unh => try Cached.Unhardened.sign(bench.pool, &bench.cached_state, bench.cache, secret_key, message, "", null, &signature),
+            .keygen, .verify, .leaves => unreachable,
         }
         const sample = bench.meter.end(start, 1);
         if (!std.mem.eql(u8, &signature, bench.expected)) return error.SignatureMismatch;
@@ -233,7 +236,7 @@ pub fn main(init: std.process.Init) !void {
     const cache = try std.heap.page_allocator.create(Cached.Cache);
     defer std.heap.page_allocator.destroy(cache);
     defer cache.zeroize();
-    const wants_cache = arguments.only == null or arguments.only.? == .sign_cached;
+    const wants_cache = arguments.only == null or arguments.only.? == .sign_cached or arguments.only.? == .sign_cached_unh;
     if (wants_cache) try cache.build(&pool, &key_pair.secret_key);
     var bench: Bench = .{ .meter = &meter, .pool = &pool, .key_pair = &key_pair, .cache = cache, .expected = &expected };
     const ops = comptime std.enums.values(Op);
@@ -252,7 +255,7 @@ pub fn main(init: std.process.Init) !void {
             for (taken) |sample| try writer.print("{s} {d} {d} {d}\n", .{ @tagName(op), sample.nanoseconds, sample.cycles, sample.instructions });
             continue;
         }
-        try writer.print("{s:<15} median {d:>11} ns {d:>11} cycles {d:>11} instr   min {d:>11} ns {d:>11} cycles\n", .{
+        try writer.print("{s:<18} median {d:>11} ns {d:>11} cycles {d:>11} instr   min {d:>11} ns {d:>11} cycles\n", .{
             @tagName(op),                    medianOf(taken, "nanoseconds"),  medianOf(taken, "cycles"),
             medianOf(taken, "instructions"), minimumOf(taken, "nanoseconds"), minimumOf(taken, "cycles"),
         });

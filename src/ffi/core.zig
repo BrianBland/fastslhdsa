@@ -46,10 +46,6 @@ comptime {
     @export(&table, .{ .name = interface.tableSymbol(variant.name), .visibility = .hidden });
 }
 
-comptime {
-    if (slhdsa.slhdsa.unhardened_available) @compileError("the C ABI is built only on a library without unchecked signing");
-}
-
 fn paramOf(param: u32) Param {
     assert(param >= 1);
     assert(param <= interface.param_count);

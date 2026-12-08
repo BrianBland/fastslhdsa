@@ -22,6 +22,7 @@ pub const release = @import("release.zig");
 pub const Params = params.Params;
 pub const SlhDsa = slhdsa.SlhDsa;
 pub const PreHash = prehash.PreHash;
+pub const Hardening = slhdsa.Hardening;
 pub const SignError = slhdsa.SignError;
 pub const VerifyError = slhdsa.VerifyError;
 pub const KeyError = slhdsa.KeyError;
@@ -50,4 +51,5 @@ test {
     _ = @import("tests.zig");
     _ = @import("schedule_tests.zig");
     _ = @import("hardening_tests.zig");
+    _ = @import("unhardened_tests.zig");
 }

@@ -27,10 +27,6 @@ const Pool = slhdsa.Pool(pool_workers);
 const Runner = enum { sequential, serial, pool };
 const Mode = slhdsa.hardening.Mode;
 
-comptime {
-    assert(slhdsa.hardening.unhardened_available);
-}
-
 const Variant = struct {
     name: []const u8,
     runner: Runner,

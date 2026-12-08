@@ -201,7 +201,6 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
         }
 
         pub fn signMode(self: *Self, runner: anytype, request: *const Request, cache: CachePointer, layout: *Layout, comptime mode: hardening.Mode) Error!void {
-            comptime hardening.require(mode);
             self.begin(request, cache, mode, layout);
             errdefer self.reset();
             runner.run(self, runTreeSlot, self.tree_job_count);
@@ -253,8 +252,7 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
             assert(layer_tree == 0);
         }
 
-        /// Whether this signing computes and compares twin roots; always
-        /// without the unhardened mode compiled in.
+        /// Whether this signing computes and compares twin roots.
         fn twins(self: *const Self) bool {
             return hardening.checks(self.mode);
         }
