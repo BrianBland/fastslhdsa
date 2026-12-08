@@ -19,7 +19,7 @@ pub const Backend = enum {
     avx512,
     /// lanes_sse2 states in 128-bit vectors (x86_64 without AVX2).
     sse2,
-    /// lanes_neon_sha3 states on Apple Silicon FEAT_SHA3: 3x2 NEON SHA3 + 2x1 scalar (3:2 cadence).
+    /// lanes_neon_sha3 states on Apple Silicon FEAT_SHA3, two at a time in NEON vectors.
     neon_sha3,
     /// lanes_neon states: two in 128-bit vectors, two in general registers.
     neon,
