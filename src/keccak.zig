@@ -190,10 +190,11 @@ pub fn Rounds(comptime Word: type) type {
 
 const Scalar = Rounds(u64);
 
-/// Whether the scalar permutation runs the plain round: and-not without AVX-512.
-pub const scalar_plain = builtin.cpu.arch == .x86_64 and
+/// Whether the scalar permutation runs the plain round: and-not without AVX-512 (or AArch64 BIC).
+pub const scalar_plain = (builtin.cpu.arch == .x86_64 and
     builtin.cpu.has(.x86, .bmi) and
-    !builtin.cpu.has(.x86, .avx512f);
+    !builtin.cpu.has(.x86, .avx512f)) or
+    builtin.cpu.arch == .aarch64;
 
 /// Keccak-f[1600] on one state.
 pub fn permute(state: *State) void {
