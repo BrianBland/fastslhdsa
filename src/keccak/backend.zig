@@ -19,6 +19,8 @@ pub const Backend = enum {
     avx512,
     /// lanes_sse2 states in 128-bit vectors (x86_64 without AVX2).
     sse2,
+    /// lanes_neon_sha3 states on Apple Silicon FEAT_SHA3: 3x2 NEON SHA3 + 2x1 scalar (3:2 cadence).
+    neon_sha3,
     /// lanes_neon states: two in 128-bit vectors, two in general registers.
     neon,
 };
@@ -26,6 +28,7 @@ pub const Backend = enum {
 pub const lanes_avx2 = 4;
 pub const lanes_avx512 = 8;
 pub const lanes_sse2 = 2;
+pub const lanes_neon_sha3 = 8;
 pub const lanes_neon = 4;
 
 const has_avx512 = builtin.cpu.arch == .x86_64 and
@@ -36,6 +39,8 @@ const has_sse2 = builtin.cpu.arch == .x86_64 and builtin.cpu.has(.x86, .sse2);
 const has_neon = builtin.cpu.arch == .aarch64 and builtin.cpu.has(.aarch64, .neon);
 /// FEAT_SHA3 lets the NEON path fuse theta's parities (eor3), rotate-xor (rax1, xar) and chi (bcax).
 pub const has_sha3 = has_neon and builtin.cpu.has(.aarch64, .sha3);
+/// Apple cores run FEAT_SHA3 across every vector pipeline; Linux Neoverse V2 runs them on one of four.
+pub const apple_sha3 = has_sha3 and (builtin.os.tag == .macos or std.mem.startsWith(u8, builtin.cpu.model.name, "apple_"));
 
 pub fn supported(backend: Backend) bool {
     return switch (backend) {
@@ -43,6 +48,7 @@ pub fn supported(backend: Backend) bool {
         .avx2 => has_avx2,
         .avx512 => has_avx512,
         .sse2 => has_sse2,
+        .neon_sha3 => apple_sha3,
         .neon => has_neon,
     };
 }
@@ -51,6 +57,7 @@ fn widest() Backend {
     if (supported(.avx512)) return .avx512;
     if (supported(.avx2)) return .avx2;
     if (supported(.sse2)) return .sse2;
+    if (supported(.neon_sha3)) return .neon_sha3;
     if (supported(.neon)) return .neon;
     return .portable;
 }
@@ -64,6 +71,7 @@ pub fn lanesOf(backend: Backend) usize {
         .avx2 => lanes_avx2,
         .avx512 => lanes_avx512,
         .sse2 => lanes_sse2,
+        .neon_sha3 => lanes_neon_sha3,
         .neon => lanes_neon,
     };
 }

@@ -196,16 +196,277 @@ pub const scalar_plain = (builtin.cpu.arch == .x86_64 and
     !builtin.cpu.has(.x86, .avx512f)) or
     builtin.cpu.arch == .aarch64;
 
+const has_neon = builtin.cpu.arch == .aarch64 and builtin.cpu.has(.aarch64, .neon);
+const has_apple_sha3 = backend.apple_sha3;
+
 /// Keccak-f[1600] on one state.
 pub fn permute(state: *State) void {
-    if (scalar_plain) {
+    if (comptime has_apple_sha3) {
+        Sha3Single.permute(state);
+    } else if (scalar_plain) {
         Scalar.permuteLanes(state);
     } else {
         Scalar.permuteLanesComplemented(state);
     }
 }
 
-const has_neon = builtin.cpu.arch == .aarch64 and builtin.cpu.has(.aarch64, .neon);
+/// Single-state Keccak-f[1600] on Apple Silicon FEAT_SHA3: duplicates each word into a
+/// 128-bit NEON vector so theta/rho/pi/chi execute with EOR3, RAX1, XAR and BCAX, and
+/// keeps all 25 vectors live across consecutive SHAKE256 rate blocks.
+pub const Sha3Single = struct {
+    const Pair = @Vector(2, u64);
+    const PairRounds = Rounds(Pair);
+
+    pub fn permute(state: *State) void {
+        var lanes: [state_lanes]Pair = undefined;
+        inline for (0..state_lanes) |index| lanes[index] = @splat(state[index]);
+        PairRounds.permuteLanes(&lanes);
+        inline for (0..state_lanes) |index| state[index] = lanes[index][0];
+    }
+
+    pub fn absorbBlocks(state: *State, blocks: []const u8) void {
+        assert(blocks.len % shake256_rate_bytes == 0);
+        var lanes: [state_lanes]Pair = undefined;
+        inline for (0..state_lanes) |index| lanes[index] = @splat(state[index]);
+        var offset: usize = 0;
+        while (offset < blocks.len) : (offset += shake256_rate_bytes) {
+            const block = blocks[offset..][0..shake256_rate_bytes];
+            inline for (0..shake256_rate_lanes) |index| {
+                const word = std.mem.readInt(u64, block[index * lane_bytes ..][0..lane_bytes], .little);
+                lanes[index] ^= @as(Pair, @splat(word));
+            }
+            PairRounds.permuteLanes(&lanes);
+        }
+        inline for (0..state_lanes) |index| state[index] = lanes[index][0];
+    }
+};
+
+/// Eight states on Apple Silicon FEAT_SHA3: three 2-lane NEON SHA3 pairs (6 states) and
+/// two scalar states interleaved at a 3:2 round cadence (72 NEON pair rounds paired with
+/// 48 scalar rounds) to saturate both vector crypto pipes and integer ALUs simultaneously.
+pub const Sha3Hybrid = struct {
+    pub const lanes = 8;
+    const Pair = @Vector(2, u64);
+    const Oct = @Vector(lanes, u64);
+    const Table = [state_lanes][lanes]u64;
+    const PairRounds = Rounds(Pair);
+    const sha3_asm = has_apple_sha3 and builtin.zig_backend == .stage2_llvm;
+    const sha3_ext = ".arch_extension sha3\n";
+
+    inline fn eor3(x: Pair, y: Pair, z: Pair) Pair {
+        if (comptime sha3_asm) {
+            return asm (sha3_ext ++ "eor3 %[out].16b, %[x].16b, %[y].16b, %[z].16b"
+                : [out] "=w" (-> Pair),
+                : [x] "w" (x),
+                  [y] "w" (y),
+                  [z] "w" (z),
+            );
+        }
+        return x ^ y ^ z;
+    }
+
+    inline fn rax1(x: Pair, y: Pair) Pair {
+        if (comptime sha3_asm) {
+            return asm (sha3_ext ++ "rax1 %[out].2d, %[x].2d, %[y].2d"
+                : [out] "=w" (-> Pair),
+                : [x] "w" (x),
+                  [y] "w" (y),
+            );
+        }
+        return x ^ PairRounds.rotate(y, 1);
+    }
+
+    inline fn xar(x: Pair, y: Pair, comptime rotl: u6) Pair {
+        if (comptime sha3_asm) {
+            const rotr: u6 = @intCast((64 - @as(usize, rotl)) % 64);
+            const digits = [2]u8{ '0' + (rotr / 10), '0' + (rotr % 10) };
+            const imm: []const u8 = if (rotr >= 10) &digits else digits[1..2];
+            return asm (sha3_ext ++ "xar %[out].2d, %[x].2d, %[y].2d, #" ++ imm
+                : [out] "=w" (-> Pair),
+                : [x] "w" (x),
+                  [y] "w" (y),
+            );
+        }
+        return PairRounds.rotate(x ^ y, rotl);
+    }
+
+    inline fn bcax(x: Pair, z: Pair, y: Pair) Pair {
+        if (comptime sha3_asm) {
+            return asm (sha3_ext ++ "bcax %[out].16b, %[x].16b, %[z].16b, %[y].16b"
+                : [out] "=w" (-> Pair),
+                : [x] "w" (x),
+                  [z] "w" (z),
+                  [y] "w" (y),
+            );
+        }
+        return x ^ (~y & z);
+    }
+
+    /// In-place NEON SHA3 round: follows the 24-lane pi/rho cycle with one temporary vector
+    /// and explicit EOR3/RAX1/XAR/BCAX instructions so all 25 vectors stay in v0..v31.
+    inline fn roundPairInplace(a: *[state_lanes]Pair, round_constant: u64) void {
+        @setEvalBranchQuota(unroll_branch_quota);
+        var c: [row_lanes]Pair = undefined;
+        inline for (0..row_lanes) |x| {
+            c[x] = eor3(a[x], a[x + 5], eor3(a[x + 10], a[x + 15], a[x + 20]));
+        }
+        var d: [row_lanes]Pair = undefined;
+        inline for (0..row_lanes) |x| {
+            d[x] = rax1(c[(x + 4) % row_lanes], c[(x + 1) % row_lanes]);
+        }
+        const t = xar(a[1], d[1], 1);
+        a[0] ^= d[0];
+        a[1] = xar(a[6], d[1], 44);
+        a[6] = xar(a[9], d[4], 20);
+        a[9] = xar(a[22], d[2], 61);
+        a[22] = xar(a[14], d[4], 39);
+        a[14] = xar(a[20], d[0], 18);
+        a[20] = xar(a[2], d[2], 62);
+        a[2] = xar(a[12], d[2], 43);
+        a[12] = xar(a[13], d[3], 25);
+        a[13] = xar(a[19], d[4], 8);
+        a[19] = xar(a[23], d[3], 56);
+        a[23] = xar(a[15], d[0], 41);
+        a[15] = xar(a[4], d[4], 27);
+        a[4] = xar(a[24], d[4], 14);
+        a[24] = xar(a[21], d[1], 2);
+        a[21] = xar(a[8], d[3], 55);
+        a[8] = xar(a[16], d[1], 45);
+        a[16] = xar(a[5], d[0], 36);
+        a[5] = xar(a[3], d[3], 28);
+        a[3] = xar(a[18], d[3], 21);
+        a[18] = xar(a[17], d[2], 15);
+        a[17] = xar(a[11], d[1], 10);
+        a[11] = xar(a[7], d[2], 6);
+        a[7] = xar(a[10], d[0], 3);
+        a[10] = t;
+        inline for (0..row_lanes) |y| {
+            const row = row_lanes * y;
+            const b0 = a[row];
+            const b1 = a[row + 1];
+            const b2 = a[row + 2];
+            const b3 = a[row + 3];
+            const b4 = a[row + 4];
+            a[row] = bcax(b0, b2, b1);
+            a[row + 1] = bcax(b1, b3, b2);
+            a[row + 2] = bcax(b2, b4, b3);
+            a[row + 3] = bcax(b3, b0, b4);
+            a[row + 4] = bcax(b4, b1, b0);
+        }
+        a[0] ^= @as(Pair, @splat(round_constant));
+    }
+
+    /// In-place scalar Keccak round running on integer ALUs concurrently with NEON SHA3.
+    inline fn roundScalarInplace(a: *State, round_constant: u64) void {
+        @setEvalBranchQuota(unroll_branch_quota);
+        const c0 = a[0] ^ a[5] ^ a[10] ^ a[15] ^ a[20];
+        const c1 = a[1] ^ a[6] ^ a[11] ^ a[16] ^ a[21];
+        const c2 = a[2] ^ a[7] ^ a[12] ^ a[17] ^ a[22];
+        const c3 = a[3] ^ a[8] ^ a[13] ^ a[18] ^ a[23];
+        const c4 = a[4] ^ a[9] ^ a[14] ^ a[19] ^ a[24];
+        const d0 = c4 ^ std.math.rotl(u64, c1, 1);
+        const d1 = c0 ^ std.math.rotl(u64, c2, 1);
+        const d2 = c1 ^ std.math.rotl(u64, c3, 1);
+        const d3 = c2 ^ std.math.rotl(u64, c4, 1);
+        const d4 = c3 ^ std.math.rotl(u64, c0, 1);
+        inline for (0..row_lanes) |y| {
+            const row = row_lanes * y;
+            a[row] ^= d0;
+            a[row + 1] ^= d1;
+            a[row + 2] ^= d2;
+            a[row + 3] ^= d3;
+            a[row + 4] ^= d4;
+        }
+        const t = std.math.rotl(u64, a[1], 1);
+        a[1] = std.math.rotl(u64, a[6], 44);
+        a[6] = std.math.rotl(u64, a[9], 20);
+        a[9] = std.math.rotl(u64, a[22], 61);
+        a[22] = std.math.rotl(u64, a[14], 39);
+        a[14] = std.math.rotl(u64, a[20], 18);
+        a[20] = std.math.rotl(u64, a[2], 62);
+        a[2] = std.math.rotl(u64, a[12], 43);
+        a[12] = std.math.rotl(u64, a[13], 25);
+        a[13] = std.math.rotl(u64, a[19], 8);
+        a[19] = std.math.rotl(u64, a[23], 56);
+        a[23] = std.math.rotl(u64, a[15], 41);
+        a[15] = std.math.rotl(u64, a[4], 27);
+        a[4] = std.math.rotl(u64, a[24], 14);
+        a[24] = std.math.rotl(u64, a[21], 2);
+        a[21] = std.math.rotl(u64, a[8], 55);
+        a[8] = std.math.rotl(u64, a[16], 45);
+        a[16] = std.math.rotl(u64, a[5], 36);
+        a[5] = std.math.rotl(u64, a[3], 28);
+        a[3] = std.math.rotl(u64, a[18], 21);
+        a[18] = std.math.rotl(u64, a[17], 15);
+        a[17] = std.math.rotl(u64, a[11], 10);
+        a[11] = std.math.rotl(u64, a[7], 6);
+        a[7] = std.math.rotl(u64, a[10], 3);
+        a[10] = t;
+        inline for (0..row_lanes) |y| {
+            const row = row_lanes * y;
+            const b0 = a[row];
+            const b1 = a[row + 1];
+            const b2 = a[row + 2];
+            const b3 = a[row + 3];
+            const b4 = a[row + 4];
+            a[row] = b0 ^ (~b1 & b2);
+            a[row + 1] = b1 ^ (~b2 & b3);
+            a[row + 2] = b2 ^ (~b3 & b4);
+            a[row + 3] = b3 ^ (~b4 & b0);
+            a[row + 4] = b4 ^ (~b0 & b1);
+        }
+        a[0] ^= round_constant;
+    }
+
+    inline fn loadPair(table: *const Table, comptime offset: usize) [state_lanes]Pair {
+        var out: [state_lanes]Pair = undefined;
+        inline for (0..state_lanes) |index| out[index] = table[index][offset..][0..2].*;
+        return out;
+    }
+
+    inline fn storePair(table: *Table, comptime offset: usize, pair: *const [state_lanes]Pair) void {
+        inline for (0..state_lanes) |index| table[index][offset..][0..2].* = pair[index];
+    }
+
+    inline fn loadScalar(table: *const Table, comptime offset: usize) State {
+        var out: State = undefined;
+        inline for (0..state_lanes) |index| out[index] = table[index][offset];
+        return out;
+    }
+
+    inline fn storeScalar(table: *Table, comptime offset: usize, scalar: *const State) void {
+        inline for (0..state_lanes) |index| table[index][offset] = scalar[index];
+    }
+
+    inline fn step3to2(pair: *[state_lanes]Pair, scalar: *State, pair_round: usize, scalar_round: usize) void {
+        roundPairInplace(pair, round_constants[pair_round]);
+        roundPairInplace(pair, round_constants[pair_round + 1]);
+        roundScalarInplace(scalar, round_constants[scalar_round]);
+        roundPairInplace(pair, round_constants[pair_round + 2]);
+        roundScalarInplace(scalar, round_constants[scalar_round + 1]);
+    }
+
+    pub fn permute(states: *[state_lanes]Oct) void {
+        const table: *Table = @ptrCast(states);
+        var a0 = loadPair(table, 0);
+        var s = loadScalar(table, 6);
+        for (0..8) |k| step3to2(&a0, &s, 3 * k, 2 * k);
+        storePair(table, 0, &a0);
+
+        var a1 = loadPair(table, 2);
+        for (0..4) |k| step3to2(&a1, &s, 3 * k, 16 + 2 * k);
+        storeScalar(table, 6, &s);
+
+        s = loadScalar(table, 7);
+        for (0..4) |k| step3to2(&a1, &s, 12 + 3 * k, 2 * k);
+        storePair(table, 2, &a1);
+
+        var a2 = loadPair(table, 4);
+        for (0..8) |k| step3to2(&a2, &s, 3 * k, 8 + 2 * k);
+        storePair(table, 4, &a2);
+        storeScalar(table, 7, &s);
+    }
+};
 
 /// Four states on AArch64: states 0 and 1 in one 128-bit NEON vector per lane, states 2 and 3
 /// in general registers, each round of all three in one loop body so the vector and integer
@@ -224,7 +485,8 @@ pub const NeonScalar = struct {
     /// by one into RAX1 and chi into BCAX (FEAT_SHA3). Apple cores run those on every vector
     /// pipeline; Neoverse V2 runs them on one of four, where the unfused round, whose rotations
     /// still become XAR, signs SHAKE-128s in 630 ms against 778 fused.
-    pub const fuse_default = std.mem.startsWith(u8, builtin.cpu.model.name, "apple_");
+    pub const fuse_default = builtin.os.tag == .macos or
+        std.mem.startsWith(u8, builtin.cpu.model.name, "apple_");
 
     /// value, through an empty asm the compiler cannot see into: the operation that made it
     /// stays its own instruction instead of fusing into EOR3, BCAX or RAX1.
@@ -305,9 +567,12 @@ pub fn Multi(comptime lane_count: usize) type {
         const R = Rounds(Word);
         pub const splat = R.splat;
         const split = has_neon and lane_count == NeonScalar.lanes;
+        const hybrid_sha3 = has_apple_sha3 and lane_count == Sha3Hybrid.lanes;
 
         pub fn permute(states: *States) void {
-            if (split) {
+            if (hybrid_sha3) {
+                Sha3Hybrid.permute(states);
+            } else if (split) {
                 NeonScalar.permuteInline(NeonScalar.fuse_default, states);
             } else {
                 R.permuteLanes(states);
@@ -315,7 +580,9 @@ pub fn Multi(comptime lane_count: usize) type {
         }
 
         pub inline fn permuteInline(states: *States) void {
-            if (split) {
+            if (hybrid_sha3) {
+                Sha3Hybrid.permute(states);
+            } else if (split) {
                 NeonScalar.permuteInline(NeonScalar.fuse_default, states);
             } else {
                 R.permuteLanesInline(states);
@@ -363,6 +630,13 @@ pub const Shake256 = struct {
     pub fn update(self: *Shake256, bytes: []const u8) void {
         assert(self.offset < shake256_rate_bytes);
         var rest = bytes;
+        if (comptime has_apple_sha3) {
+            if (self.offset == 0 and rest.len >= shake256_rate_bytes) {
+                const whole = (rest.len / shake256_rate_bytes) * shake256_rate_bytes;
+                Sha3Single.absorbBlocks(&self.state, rest[0..whole]);
+                rest = rest[whole..];
+            }
+        }
         while (rest.len > 0) {
             if (self.offset % lane_bytes == 0 and rest.len >= lane_bytes) {
                 const lane_count = @min(rest.len, shake256_rate_bytes - self.offset) / lane_bytes;
@@ -460,6 +734,42 @@ test "scalar, complemented and multi-state permutations equal std's Keccak-f[160
             for (&inputs, &outputs) |*input, *output| {
                 try testing.expectEqualSlices(u64, &stdPermute(input), output);
             }
+        }
+    }
+}
+
+test "Sha3Single and Sha3Hybrid equal std's Keccak-f[1600]" {
+    var prng = std.Random.DefaultPrng.init(0x6b656363_616b0004);
+    const random = prng.random();
+    for (0..16) |_| {
+        const input = randomState(random);
+        var actual = input;
+        Sha3Single.permute(&actual);
+        try testing.expectEqualSlices(u64, &stdPermute(&input), &actual);
+    }
+    var blocks: [3 * shake256_rate_bytes]u8 = undefined;
+    random.bytes(&blocks);
+    var expected_blocks = randomState(random);
+    var actual_blocks = expected_blocks;
+    Sha3Single.absorbBlocks(&actual_blocks, &blocks);
+    var offset: usize = 0;
+    while (offset < blocks.len) : (offset += shake256_rate_bytes) {
+        for (0..shake256_rate_lanes) |index| {
+            expected_blocks[index] ^= std.mem.readInt(u64, blocks[offset + index * lane_bytes ..][0..lane_bytes], .little);
+        }
+        expected_blocks = stdPermute(&expected_blocks);
+    }
+    try testing.expectEqualSlices(u64, &expected_blocks, &actual_blocks);
+
+    const M = Multi(Sha3Hybrid.lanes);
+    for (0..16) |_| {
+        var inputs: [Sha3Hybrid.lanes]State = undefined;
+        for (&inputs) |*input| input.* = randomState(random);
+        var states = M.transpose(&inputs);
+        Sha3Hybrid.permute(&states);
+        const outputs = M.untranspose(&states);
+        for (&inputs, &outputs) |*input, *output| {
+            try testing.expectEqualSlices(u64, &stdPermute(input), output);
         }
     }
 }
