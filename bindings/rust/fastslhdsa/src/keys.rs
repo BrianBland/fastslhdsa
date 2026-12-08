@@ -5,41 +5,46 @@ use core::marker::PhantomData;
 
 use crate::error::{check, Error};
 use crate::ffi::{self, Randomness, SignRequest};
-use crate::params::{ByteArray, ParameterSet, PreHash};
+use crate::params::{ByteArray, ParameterSet, PreHash, SignOptions};
 
 /// Generates the eight signing methods (hedged / deterministic, pure /
-/// pre-hash, with / without context) on top of `self.sign_request`.
+/// pre-hash, with / without context) and `sign_with_options` on top of
+/// `self.sign_request`.
 macro_rules! signing_methods {
     () => {
         /// Signs `message` (hedged: fresh randomness per signature, the FIPS 205 default).
         pub fn sign(&self, message: &[u8]) -> Result<Signature<P>, Error> {
-            self.sign_request(crate::ffi::Randomness::Hedged, None, message, &[])
+            self.sign_request(crate::SignOptions::default(), message, &[])
         }
         /// Signs `message` under `context` (at most 255 bytes), hedged.
         pub fn sign_with_context(&self, message: &[u8], context: &[u8]) -> Result<Signature<P>, Error> {
-            self.sign_request(crate::ffi::Randomness::Hedged, None, message, context)
+            self.sign_request(crate::SignOptions::default(), message, context)
         }
         /// Signs `message` deterministically: the same key and message always
         /// give the same signature. Prefer [`Self::sign`] unless you need that.
         pub fn sign_deterministic(&self, message: &[u8]) -> Result<Signature<P>, Error> {
-            self.sign_request(crate::ffi::Randomness::Deterministic, None, message, &[])
+            self.sign_request(crate::SignOptions { deterministic: true, ..Default::default() }, message, &[])
         }
         /// Deterministic signing under `context` (at most 255 bytes).
         pub fn sign_deterministic_with_context(&self, message: &[u8], context: &[u8]) -> Result<Signature<P>, Error> {
-            self.sign_request(crate::ffi::Randomness::Deterministic, None, message, context)
+            self.sign_request(crate::SignOptions { deterministic: true, ..Default::default() }, message, context)
         }
         /// HashSLH-DSA, hedged: the library hashes `message` with `prehash` and
         /// signs the digest. Verify with `verify_prehash` and the same function.
         pub fn sign_prehash(&self, message: &[u8], prehash: PreHash) -> Result<Signature<P>, Error> {
-            self.sign_request(crate::ffi::Randomness::Hedged, Some(prehash), message, &[])
+            self.sign_request(crate::SignOptions { prehash: Some(prehash), ..Default::default() }, message, &[])
         }
         /// HashSLH-DSA under `context` (at most 255 bytes), hedged.
         pub fn sign_prehash_with_context(&self, message: &[u8], prehash: PreHash, context: &[u8]) -> Result<Signature<P>, Error> {
-            self.sign_request(crate::ffi::Randomness::Hedged, Some(prehash), message, context)
+            self.sign_request(crate::SignOptions { prehash: Some(prehash), ..Default::default() }, message, context)
         }
         /// HashSLH-DSA, deterministic.
         pub fn sign_prehash_deterministic(&self, message: &[u8], prehash: PreHash) -> Result<Signature<P>, Error> {
-            self.sign_request(crate::ffi::Randomness::Deterministic, Some(prehash), message, &[])
+            self.sign_request(
+                crate::SignOptions { deterministic: true, prehash: Some(prehash), ..Default::default() },
+                message,
+                &[],
+            )
         }
         /// HashSLH-DSA, deterministic, under `context` (at most 255 bytes).
         pub fn sign_prehash_deterministic_with_context(
@@ -48,7 +53,22 @@ macro_rules! signing_methods {
             prehash: PreHash,
             context: &[u8],
         ) -> Result<Signature<P>, Error> {
-            self.sign_request(crate::ffi::Randomness::Deterministic, Some(prehash), message, context)
+            self.sign_request(
+                crate::SignOptions { deterministic: true, prehash: Some(prehash), ..Default::default() },
+                message,
+                context,
+            )
+        }
+        /// Signs `message` under `context` (at most 255 bytes) with explicit
+        /// `options`. The only way to sign unhardened
+        /// (`Hardening::Unhardened`): same bytes, no fault self-checks.
+        pub fn sign_with_options(
+            &self,
+            message: &[u8],
+            context: &[u8],
+            options: crate::SignOptions,
+        ) -> Result<Signature<P>, Error> {
+            self.sign_request(options, message, context)
         }
     };
 }
@@ -56,13 +76,9 @@ macro_rules! signing_methods {
 pub(crate) use signing_methods;
 
 /// Builds the request of one signature for the C ABI.
-pub(crate) fn request<'a>(
-    randomness: Randomness,
-    prehash: Option<PreHash>,
-    message: &'a [u8],
-    context: &'a [u8],
-) -> SignRequest<'a> {
-    SignRequest { randomness, prehash: prehash.map(PreHash::abi_value), message, context }
+pub(crate) fn request<'a>(options: SignOptions, message: &'a [u8], context: &'a [u8]) -> SignRequest<'a> {
+    let randomness = if options.deterministic { Randomness::Deterministic } else { Randomness::Hedged };
+    SignRequest { randomness, hardening: options.hardening, prehash: options.prehash.map(PreHash::abi_value), message, context }
 }
 
 /// A public key of parameter set `P`.
@@ -258,20 +274,9 @@ impl<P: ParameterSet> SecretKey<P> {
         self.bytes.bytes()
     }
 
-    fn sign_request(
-        &self,
-        randomness: Randomness,
-        prehash: Option<PreHash>,
-        message: &[u8],
-        context: &[u8],
-    ) -> Result<Signature<P>, Error> {
+    fn sign_request(&self, options: SignOptions, message: &[u8], context: &[u8]) -> Result<Signature<P>, Error> {
         let mut signature: Signature<P> = Signature::zeroed();
-        ffi::sign(
-            P::ID.abi_value(),
-            self.secret_bytes(),
-            request(randomness, prehash, message, context),
-            signature.bytes.bytes_mut(),
-        )?;
+        ffi::sign(P::ID.abi_value(), self.secret_bytes(), request(options, message, context), signature.bytes.bytes_mut())?;
         Ok(signature)
     }
 

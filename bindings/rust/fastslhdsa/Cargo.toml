@@ -48,5 +48,9 @@ name = "formal"
 required-features = ["std"]
 
 [[test]]
+name = "hardening"
+required-features = ["std"]
+
+[[test]]
 name = "rustcrypto"
 required-features = ["std", "signature"]

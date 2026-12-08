@@ -154,6 +154,33 @@ parameter_sets! {
 /// The documented default parameter set, SLH-DSA-SHA2-128s.
 pub type DefaultParameterSet = Sha2_128s;
 
+/// Whether signing runs the library's fault self-checks (docs/HARDENING.md of
+/// the repository). [`Hardening::Hardened`] is the default and the only mode
+/// the plain signing methods use.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+pub enum Hardening {
+    /// Every signature is checked before release (twin roots and a final
+    /// verification); a fault returns [`crate::ErrorKind::FaultDetected`].
+    #[default]
+    Hardened,
+    /// No self-checks: faster, but a fault during signing can release a
+    /// signature that leaks key material. Opt in only where that risk is
+    /// handled outside the library. Output bytes equal the hardened mode's.
+    Unhardened,
+}
+
+/// Options of the `sign_with_options` methods; the default is hedged, pure
+/// (no pre-hash) and hardened, exactly like `sign_with_context`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+pub struct SignOptions {
+    /// opt_rand = PK.seed instead of fresh randomness (see `sign_deterministic`).
+    pub deterministic: bool,
+    /// HashSLH-DSA with this function instead of pure signing.
+    pub prehash: Option<PreHash>,
+    /// Whether the signature is self-checked.
+    pub hardening: Hardening,
+}
+
 /// The hash function of pre-hash signing (HashSLH-DSA, FIPS 205 section 10.2).
 /// The discriminants are the C ABI's `FASTSLHDSA_PREHASH_*` values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

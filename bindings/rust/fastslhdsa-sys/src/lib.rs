@@ -225,7 +225,31 @@ functions! {
         sig_capacity: usize,
         sig_len_out: *mut usize,
     ) -> i32;
+    fn fastslhdsa_sign_unhardened(
+        param: i32,
+        sk: *const u8,
+        sk_len: usize,
+        msg: *const u8,
+        msg_len: usize,
+        ctx: *const u8,
+        ctx_len: usize,
+        sig_out: *mut u8,
+        sig_capacity: usize,
+        sig_len_out: *mut usize,
+    ) -> i32;
     fn fastslhdsa_sign_deterministic(
+        param: i32,
+        sk: *const u8,
+        sk_len: usize,
+        msg: *const u8,
+        msg_len: usize,
+        ctx: *const u8,
+        ctx_len: usize,
+        sig_out: *mut u8,
+        sig_capacity: usize,
+        sig_len_out: *mut usize,
+    ) -> i32;
+    fn fastslhdsa_sign_deterministic_unhardened(
         param: i32,
         sk: *const u8,
         sk_len: usize,
@@ -250,7 +274,33 @@ functions! {
         sig_capacity: usize,
         sig_len_out: *mut usize,
     ) -> i32;
+    fn fastslhdsa_sign_prehash_unhardened(
+        param: i32,
+        prehash: i32,
+        sk: *const u8,
+        sk_len: usize,
+        msg: *const u8,
+        msg_len: usize,
+        ctx: *const u8,
+        ctx_len: usize,
+        sig_out: *mut u8,
+        sig_capacity: usize,
+        sig_len_out: *mut usize,
+    ) -> i32;
     fn fastslhdsa_sign_prehash_deterministic(
+        param: i32,
+        prehash: i32,
+        sk: *const u8,
+        sk_len: usize,
+        msg: *const u8,
+        msg_len: usize,
+        ctx: *const u8,
+        ctx_len: usize,
+        sig_out: *mut u8,
+        sig_capacity: usize,
+        sig_len_out: *mut usize,
+    ) -> i32;
+    fn fastslhdsa_sign_prehash_deterministic_unhardened(
         param: i32,
         prehash: i32,
         sk: *const u8,
@@ -307,7 +357,27 @@ functions! {
         sig_capacity: usize,
         sig_len_out: *mut usize,
     ) -> i32;
+    fn fastslhdsa_signer_sign_unhardened(
+        signer: *mut c_void,
+        msg: *const u8,
+        msg_len: usize,
+        ctx: *const u8,
+        ctx_len: usize,
+        sig_out: *mut u8,
+        sig_capacity: usize,
+        sig_len_out: *mut usize,
+    ) -> i32;
     fn fastslhdsa_signer_sign_deterministic(
+        signer: *mut c_void,
+        msg: *const u8,
+        msg_len: usize,
+        ctx: *const u8,
+        ctx_len: usize,
+        sig_out: *mut u8,
+        sig_capacity: usize,
+        sig_len_out: *mut usize,
+    ) -> i32;
+    fn fastslhdsa_signer_sign_deterministic_unhardened(
         signer: *mut c_void,
         msg: *const u8,
         msg_len: usize,
@@ -328,7 +398,29 @@ functions! {
         sig_capacity: usize,
         sig_len_out: *mut usize,
     ) -> i32;
+    fn fastslhdsa_signer_sign_prehash_unhardened(
+        signer: *mut c_void,
+        prehash: i32,
+        msg: *const u8,
+        msg_len: usize,
+        ctx: *const u8,
+        ctx_len: usize,
+        sig_out: *mut u8,
+        sig_capacity: usize,
+        sig_len_out: *mut usize,
+    ) -> i32;
     fn fastslhdsa_signer_sign_prehash_deterministic(
+        signer: *mut c_void,
+        prehash: i32,
+        msg: *const u8,
+        msg_len: usize,
+        ctx: *const u8,
+        ctx_len: usize,
+        sig_out: *mut u8,
+        sig_capacity: usize,
+        sig_len_out: *mut usize,
+    ) -> i32;
+    fn fastslhdsa_signer_sign_prehash_deterministic_unhardened(
         signer: *mut c_void,
         prehash: i32,
         msg: *const u8,

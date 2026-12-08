@@ -6,9 +6,9 @@ use core::num::NonZeroU32;
 use std::sync::Mutex;
 
 use crate::error::Error;
-use crate::ffi::{self, Randomness};
+use crate::ffi;
 use crate::keys::{request, signing_methods, PublicKey, SecretKey, Signature};
-use crate::params::{ByteArray, ParameterSet, PreHash};
+use crate::params::{ByteArray, ParameterSet, PreHash, SignOptions};
 
 /// Threads a signer runs, the calling thread included.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -112,16 +112,10 @@ impl<P: ParameterSet> Signer<P> {
         self.memory.destroy()
     }
 
-    fn sign_request(
-        &self,
-        randomness: Randomness,
-        prehash: Option<PreHash>,
-        message: &[u8],
-        context: &[u8],
-    ) -> Result<Signature<P>, Error> {
+    fn sign_request(&self, options: SignOptions, message: &[u8], context: &[u8]) -> Result<Signature<P>, Error> {
         let mut signature: Signature<P> = Signature::zeroed();
         let guard = self.lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let result = self.memory.sign(request(randomness, prehash, message, context), signature.bytes_mut());
+        let result = self.memory.sign(request(options, message, context), signature.bytes_mut());
         drop(guard);
         result.map(|()| signature)
     }

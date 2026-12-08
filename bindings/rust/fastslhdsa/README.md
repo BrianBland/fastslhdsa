@@ -2,8 +2,9 @@
 
 Safe Rust API (`fastslhdsa`) and raw declarations (`fastslhdsa-sys`) for
 fastslhdsa, a fast zero-allocation SLH-DSA (FIPS 205) library. Signing is
-always fault-hardened inside the library: every signature is checked before
-it is released.
+fault-hardened by default: every signature is checked before it is released.
+`sign_with_options` with `Hardening::Unhardened` skips the checks (same bytes,
+faster, no fault protection) for callers that explicitly opt out.
 
 ## Install
 
@@ -57,7 +58,7 @@ Run the example: `cargo run --release --example quickstart`.
 | --- | --- |
 | Parameter sets | zero-sized types `Sha2_128s` (default, `DefaultParameterSet`), `Sha2_128f`, `Sha2_192s`, `Sha2_192f`, `Sha2_256s`, `Sha2_256f`, `Shake_128s` ... `Shake_256f`; runtime enum `ParameterSetId` with names and sizes |
 | Keys | `keygen::<P>()`, `keygen_from_seed::<P>(seed)`, `SecretKey::generate/from_seed/from_bytes`, `PublicKey::from_bytes` |
-| Signing | `sign` (hedged), `sign_deterministic`, `sign_prehash(msg, PreHash)`, `sign_prehash_deterministic`, each with a `_with_context` variant; on `SecretKey` and `Signer` |
+| Signing | `sign` (hedged), `sign_deterministic`, `sign_prehash(msg, PreHash)`, `sign_prehash_deterministic`, each with a `_with_context` variant, and `sign_with_options(msg, ctx, SignOptions { deterministic, prehash, hardening })`; on `SecretKey` and `Signer` |
 | Verifying | `verify` / `verify_prehash` -> `bool`; `_with_context` and `verify_bytes` (untrusted bytes) -> `Result<bool, Error>` |
 | Errors | `Error` with `kind()` (`ErrorKind`), `status()` and the library's `message()`; implements `std::error::Error` |
 

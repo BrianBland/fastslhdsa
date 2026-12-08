@@ -11,6 +11,7 @@ use core::sync::atomic::{AtomicBool, Ordering};
 use fastslhdsa_sys as sys;
 
 use crate::error::{check, Error};
+use crate::params::Hardening;
 
 /// The ABI version this crate was written for.
 pub(crate) const ABI_VERSION: i32 = sys::FASTSLHDSA_ABI_VERSION;
@@ -113,9 +114,61 @@ pub(crate) enum Randomness {
 #[derive(Clone, Copy)]
 pub(crate) struct SignRequest<'a> {
     pub(crate) randomness: Randomness,
+    pub(crate) hardening: Hardening,
     pub(crate) prehash: Option<i32>,
     pub(crate) message: &'a [u8],
     pub(crate) context: &'a [u8],
+}
+
+type SignFn = unsafe extern "C" fn(i32, *const u8, usize, *const u8, usize, *const u8, usize, *mut u8, usize, *mut usize) -> i32;
+type SignPrehashFn =
+    unsafe extern "C" fn(i32, i32, *const u8, usize, *const u8, usize, *const u8, usize, *mut u8, usize, *mut usize) -> i32;
+#[cfg(feature = "std")]
+type SignerSignFn = unsafe extern "C" fn(*mut c_void, *const u8, usize, *const u8, usize, *mut u8, usize, *mut usize) -> i32;
+#[cfg(feature = "std")]
+type SignerSignPrehashFn =
+    unsafe extern "C" fn(*mut c_void, i32, *const u8, usize, *const u8, usize, *mut u8, usize, *mut usize) -> i32;
+
+/// The one-shot pure signing function of a request.
+fn sign_fn(request: &SignRequest<'_>) -> SignFn {
+    match (request.randomness, request.hardening) {
+        (Randomness::Hedged, Hardening::Hardened) => sys::fastslhdsa_sign,
+        (Randomness::Deterministic, Hardening::Hardened) => sys::fastslhdsa_sign_deterministic,
+        (Randomness::Hedged, Hardening::Unhardened) => sys::fastslhdsa_sign_unhardened,
+        (Randomness::Deterministic, Hardening::Unhardened) => sys::fastslhdsa_sign_deterministic_unhardened,
+    }
+}
+
+/// The one-shot pre-hash signing function of a request.
+fn sign_prehash_fn(request: &SignRequest<'_>) -> SignPrehashFn {
+    match (request.randomness, request.hardening) {
+        (Randomness::Hedged, Hardening::Hardened) => sys::fastslhdsa_sign_prehash,
+        (Randomness::Deterministic, Hardening::Hardened) => sys::fastslhdsa_sign_prehash_deterministic,
+        (Randomness::Hedged, Hardening::Unhardened) => sys::fastslhdsa_sign_prehash_unhardened,
+        (Randomness::Deterministic, Hardening::Unhardened) => sys::fastslhdsa_sign_prehash_deterministic_unhardened,
+    }
+}
+
+/// The signer's pure signing function of a request.
+#[cfg(feature = "std")]
+fn signer_sign_fn(request: &SignRequest<'_>) -> SignerSignFn {
+    match (request.randomness, request.hardening) {
+        (Randomness::Hedged, Hardening::Hardened) => sys::fastslhdsa_signer_sign,
+        (Randomness::Deterministic, Hardening::Hardened) => sys::fastslhdsa_signer_sign_deterministic,
+        (Randomness::Hedged, Hardening::Unhardened) => sys::fastslhdsa_signer_sign_unhardened,
+        (Randomness::Deterministic, Hardening::Unhardened) => sys::fastslhdsa_signer_sign_deterministic_unhardened,
+    }
+}
+
+/// The signer's pre-hash signing function of a request.
+#[cfg(feature = "std")]
+fn signer_sign_prehash_fn(request: &SignRequest<'_>) -> SignerSignPrehashFn {
+    match (request.randomness, request.hardening) {
+        (Randomness::Hedged, Hardening::Hardened) => sys::fastslhdsa_signer_sign_prehash,
+        (Randomness::Deterministic, Hardening::Hardened) => sys::fastslhdsa_signer_sign_prehash_deterministic,
+        (Randomness::Hedged, Hardening::Unhardened) => sys::fastslhdsa_signer_sign_prehash_unhardened,
+        (Randomness::Deterministic, Hardening::Unhardened) => sys::fastslhdsa_signer_sign_prehash_deterministic_unhardened,
+    }
 }
 
 /// Checks the signature length the library reported and returns the status.
@@ -133,8 +186,8 @@ pub(crate) fn sign(param: i32, sk: &[u8], request: SignRequest<'_>, signature: &
     // SAFETY: every pointer comes from a live slice with its own length; the
     // output is an exclusive borrow, so it overlaps no input.
     let status = unsafe {
-        match (request.randomness, request.prehash) {
-            (Randomness::Hedged, None) => sys::fastslhdsa_sign(
+        match request.prehash {
+            None => sign_fn(&request)(
                 param,
                 sk.as_ptr(),
                 sk.len(),
@@ -146,32 +199,7 @@ pub(crate) fn sign(param: i32, sk: &[u8], request: SignRequest<'_>, signature: &
                 out.1,
                 out.2,
             ),
-            (Randomness::Deterministic, None) => sys::fastslhdsa_sign_deterministic(
-                param,
-                sk.as_ptr(),
-                sk.len(),
-                message.as_ptr(),
-                message.len(),
-                context.as_ptr(),
-                context.len(),
-                out.0,
-                out.1,
-                out.2,
-            ),
-            (Randomness::Hedged, Some(prehash)) => sys::fastslhdsa_sign_prehash(
-                param,
-                prehash,
-                sk.as_ptr(),
-                sk.len(),
-                message.as_ptr(),
-                message.len(),
-                context.as_ptr(),
-                context.len(),
-                out.0,
-                out.1,
-                out.2,
-            ),
-            (Randomness::Deterministic, Some(prehash)) => sys::fastslhdsa_sign_prehash_deterministic(
+            Some(prehash) => sign_prehash_fn(&request)(
                 param,
                 prehash,
                 sk.as_ptr(),
@@ -283,8 +311,8 @@ mod signer {
             let signer = self.raw();
             // SAFETY: the signer memory is live; slices as in [`sign`].
             let status = unsafe {
-                match (request.randomness, request.prehash) {
-                    (Randomness::Hedged, None) => sys::fastslhdsa_signer_sign(
+                match request.prehash {
+                    None => signer_sign_fn(&request)(
                         signer,
                         message.as_ptr(),
                         message.len(),
@@ -294,28 +322,7 @@ mod signer {
                         out.1,
                         out.2,
                     ),
-                    (Randomness::Deterministic, None) => sys::fastslhdsa_signer_sign_deterministic(
-                        signer,
-                        message.as_ptr(),
-                        message.len(),
-                        context.as_ptr(),
-                        context.len(),
-                        out.0,
-                        out.1,
-                        out.2,
-                    ),
-                    (Randomness::Hedged, Some(prehash)) => sys::fastslhdsa_signer_sign_prehash(
-                        signer,
-                        prehash,
-                        message.as_ptr(),
-                        message.len(),
-                        context.as_ptr(),
-                        context.len(),
-                        out.0,
-                        out.1,
-                        out.2,
-                    ),
-                    (Randomness::Deterministic, Some(prehash)) => sys::fastslhdsa_signer_sign_prehash_deterministic(
+                    Some(prehash) => signer_sign_prehash_fn(&request)(
                         signer,
                         prehash,
                         message.as_ptr(),

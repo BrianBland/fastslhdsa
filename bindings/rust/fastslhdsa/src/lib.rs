@@ -13,8 +13,9 @@
 //! - Parameter sets are zero-sized types ([`Sha2_128s`], the default, and the
 //!   other eleven); key and signature sizes are compile-time constants and a
 //!   key of one set cannot be used with another.
-//! - Signing is hedged by default and always fault-hardened inside the
-//!   library; deterministic and pre-hash signing have their own names.
+//! - Signing is hedged and fault-hardened by default; deterministic and
+//!   pre-hash signing have their own names, and `sign_with_options` with
+//!   [`Hardening::Unhardened`] is the explicit opt-out of the self-checks.
 //! - [`Signer`] (feature `std`, on by default) keeps the key, threads and a
 //!   verified cache for the fastest repeated signing.
 //! - Feature `signature` implements the RustCrypto `signature` traits.
@@ -39,8 +40,8 @@ mod traits;
 pub use error::{Error, ErrorKind};
 pub use keys::{PublicKey, SecretKey, SecretKeyBytes, Signature};
 pub use params::{
-    ByteArray, DefaultParameterSet, ParameterSet, ParameterSetId, PreHash, Sha2_128f, Sha2_128s, Sha2_192f, Sha2_192s, Sha2_256f,
-    Sha2_256s, Shake_128f, Shake_128s, Shake_192f, Shake_192s, Shake_256f, Shake_256s,
+    ByteArray, DefaultParameterSet, Hardening, ParameterSet, ParameterSetId, PreHash, Sha2_128f, Sha2_128s, Sha2_192f, Sha2_192s,
+    Sha2_256f, Sha2_256s, Shake_128f, Shake_128s, Shake_192f, Shake_192s, Shake_256f, Shake_256s, SignOptions,
 };
 #[cfg(feature = "signature")]
 pub use signature;
