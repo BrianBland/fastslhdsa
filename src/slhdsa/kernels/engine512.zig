@@ -205,6 +205,49 @@ pub fn Grouped(comptime lane_count: usize, comptime group_lanes: usize) type {
             }
             return joinStates(&parts);
         }
+
+        /// Multi-block state kept split by group across blocks until finishFinal.
+        pub const Batch = struct {
+            parts: [groups_count]G.States,
+            half: if (has_half) Half.States else void,
+
+            pub fn init(midstate: *const sha512.State) Batch {
+                return .{
+                    .parts = @splat(G.splat(midstate)),
+                    .half = if (has_half) Half.splat(midstate) else {},
+                };
+            }
+
+            pub fn compress(self: *Batch, words: *const [block_words]Word, valid: usize) void {
+                if (comptime has_half) {
+                    if (valid <= 8) {
+                        Half.compress(&self.half, &halfWords(block_words, words));
+                        return;
+                    }
+                }
+                const active = groupsActive(valid);
+                inline for (0..groups_count) |group| {
+                    if (group < active) G.compress(&self.parts[group], &groupWords(block_words, words, group));
+                }
+            }
+
+            pub fn finishFinal(self: *Batch, comptime final_block: FinalBlock, data_words: *const [final_block.dataWordsCount()]Word, valid: usize) States {
+                if (comptime has_half) {
+                    if (valid <= 8) {
+                        Half.compressFinal(final_block, &self.half, &halfWords(final_block.dataWordsCount(), data_words));
+                        const zero_half: Half.Word = @splat(0);
+                        var out: States = undefined;
+                        inline for (0..state_words) |index| out[index] = @shuffle(u64, self.half[index], zero_half, halfPadMask());
+                        return out;
+                    }
+                }
+                const active = groupsActive(valid);
+                inline for (0..groups_count) |group| {
+                    if (group < active) G.compressFinal(final_block, &self.parts[group], &groupWords(final_block.dataWordsCount(), data_words, group));
+                }
+                return joinStates(&self.parts);
+            }
+        };
     };
 }
 
@@ -270,10 +313,43 @@ pub fn Streams(comptime arch_module: type, comptime stream_count: usize) type {
             comptime assert(final_block.prefix_bytes == sha512.block_bytes);
             comptime assert(final_block.blocksCount() == 1);
             assert(prefix.rounds_done == rounds_done);
+            const blocks = L.finalWords(final_block, data_words);
+            if (comptime rounds_done >= arch_module.vector_words) {
+                const midstate = arch_module.pack(&prefix.midstate);
+                const after_step0 = arch_module.step0(midstate, .{ prefix.words[0], prefix.words[1] });
+                var packed_states: [stream_count]arch_module.Packed = undefined;
+                arch_module.compressStreamsAfterStep0Uniform(stream_count, midstate, after_step0, &streamWords(&blocks[0]), &packed_states);
+                return unpackStates(&packed_states);
+            }
             var states = splat(&prefix.midstate);
-            compressFinal(final_block, &states, data_words, valid);
+            compress(&states, &blocks[0], valid);
             return states;
         }
+
+        /// Multi-block stream state that stays packed across blocks until finishFinal.
+        pub const Batch = struct {
+            states: [stream_count]arch_module.Packed,
+
+            pub fn init(midstate: *const sha512.State) Batch {
+                return .{ .states = @splat(arch_module.pack(midstate)) };
+            }
+
+            pub fn compress(self: *Batch, words: *const [block_words]Word, valid: usize) void {
+                assert(valid >= 1);
+                assert(valid <= stream_count);
+                arch_module.compressStreams(stream_count, &self.states, &streamWords(words));
+            }
+
+            pub fn finishFinal(self: *Batch, comptime final_block: FinalBlock, data_words: *const [final_block.dataWordsCount()]Word, valid: usize) States {
+                assert(valid >= 1);
+                assert(valid <= stream_count);
+                const blocks = L.finalWords(final_block, data_words);
+                inline for (&blocks) |*words| {
+                    arch_module.compressStreams(stream_count, &self.states, &streamWords(words));
+                }
+                return unpackStates(&self.states);
+            }
+        };
     };
 }
 

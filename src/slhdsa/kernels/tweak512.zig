@@ -134,17 +134,17 @@ pub fn Tweak512(comptime E: type, comptime W: type, comptime n: usize) type {
             const full_blocks = comptime bytes / sha512.block_bytes;
             const tail_bytes = comptime bytes % sha512.block_bytes;
             const final_block = comptime engine512.FinalBlock.init(sha512.block_bytes * (1 + full_blocks), tail_bytes);
-            var states = W.splat(midstate);
+            var batch = W.Batch.init(midstate);
             if (full_blocks > 0) {
-                W.compress(&states, &wideWordsAt(input_words, sha512.block_words, 0, address, input), valid);
+                batch.compress(&wideWordsAt(input_words, sha512.block_words, 0, address, input), valid);
             }
             var block: usize = 1;
             while (block < full_blocks) : (block += 1) {
-                W.compress(&states, &blockInner(input_words, block, input), valid);
+                batch.compress(&blockInner(input_words, block, input), valid);
             }
             const tail_words = comptime final_block.dataWordsCount();
             const tail = wideWordsAt(input_words, tail_words, full_blocks * narrow_per_block, address, input);
-            W.compressFinal(final_block, &states, &tail, valid);
+            const states = batch.finishFinal(final_block, &tail, valid);
             return valueOf(&states);
         }
     };

@@ -18,16 +18,14 @@ pub const rounds_uniform = 3;
 const half_bits = 16;
 const byte_bits = 8;
 const word_bytes = 4;
-/// Message words of the F block after the PK.seed midstate for n = 16.
-const stream_n = 16;
-
+/// SHA-256 stream packed chain supports every FIPS 205 security level (n = 16, 24, 32).
 pub fn Chains(comptime E: type, comptime n: usize) type {
     return struct {
         const T = tweak.Tweak(E, n);
         pub const lanes = E.lanes;
         const Word = T.Word;
         const Value = T.Value;
-        const packed_streams = @hasDecl(E, "arch") and n == stream_n;
+        pub const packed_streams = @hasDecl(E, "arch");
 
         inline fn injectLanes(value: *Value, active: Word, valid: usize) void {
             if (comptime !fault.enabled) return;
@@ -125,18 +123,24 @@ pub fn Chains(comptime E: type, comptime n: usize) type {
 
         /// The F chain in each stream's packed form: block vectors 0 and 3 are fixed per
         /// chain, vectors 1 and 2 are byte shuffles of the digest words a, b, c, d.
-        const Packed = struct {
+        pub const Packed = struct {
             const arch = E.arch;
             const Vector = arch.Vector;
             const Bytes = @Vector(16, u8);
             const final_block = T.singleBlock(T.value_words);
             const zero_bytes: Bytes = @splat(0);
-            /// Byte j of digest word i is byte 4i + j of the little-endian vector {a, b, c, d}.
+            const has_high = n > 16;
+            /// Byte j of digest word i is byte 4i + j of the little-endian vector {w0, w1, w2, w3}.
             const none: i32 = -1;
             const vector1_mask = shuffleMask(.{ none, none, none, none, 2, 3, none, none, 6, 7, 0, 1, 10, 11, 4, 5 });
-            const vector2_mask = shuffleMask(.{ 14, 15, 8, 9, none, none, 12, 13, none, none, none, none, none, none, none, none });
+            const vector2_mask_16 = shuffleMask(.{ 14, 15, 8, 9, none, none, 12, 13, none, none, none, none, none, none, none, none });
+            const vector2_mask_24 = [16]i32{ 14, 15, 8, 9, ~@as(i32, 2), ~@as(i32, 3), 12, 13, ~@as(i32, 6), ~@as(i32, 7), ~@as(i32, 0), ~@as(i32, 1), 0, 0, ~@as(i32, 4), ~@as(i32, 5) };
+            const vector2_mask_32 = [16]i32{ 14, 15, 8, 9, ~@as(i32, 2), ~@as(i32, 3), 12, 13, ~@as(i32, 6), ~@as(i32, 7), ~@as(i32, 0), ~@as(i32, 1), ~@as(i32, 10), ~@as(i32, 11), ~@as(i32, 4), ~@as(i32, 5) };
+            const vector3_mask_32 = shuffleMask(.{ 14, 15, 8, 9, none, none, 12, 13, none, none, none, none, none, none, none, none });
             const padding_word: u32 = @as(u32, sha256.padding_byte) << byte_bits;
             const length_bits: u64 = final_block.messageBits();
+            const length_hi: u32 = @truncate(length_bits >> 32);
+            const length_lo: u32 = @truncate(length_bits);
 
             fn shuffleMask(comptime sources: [16]i32) [16]i32 {
                 var mask: [16]i32 = undefined;
@@ -144,65 +148,381 @@ pub fn Chains(comptime E: type, comptime n: usize) type {
                 return mask;
             }
 
-            fn digestWords(state: arch.Packed) Vector {
+            fn digestLow(state: arch.Packed) Vector {
                 if (arch == sha256.x86) return @shuffle(u32, state.abef, state.cdgh, [4]i32{ 3, 2, ~@as(i32, 3), ~@as(i32, 2) });
                 return state.abcd;
             }
 
-            fn blockWords(fixed: *const [2]Vector, digest: Vector, hash_word: u32) arch.BlockWords {
-                const bytes: Bytes = @bitCast(digest);
-                const vector1: Vector = @bitCast(@shuffle(u8, bytes, zero_bytes, vector1_mask));
-                const vector2: Vector = @bitCast(@shuffle(u8, bytes, zero_bytes, vector2_mask));
-                return .{
-                    fixed[0],
-                    vector1 | fixed[1] | Vector{ 0, hash_word, 0, 0 },
-                    vector2 | Vector{ 0, padding_word, 0, 0 },
-                    Vector{ 0, 0, @truncate(length_bits >> 32), @truncate(length_bits) },
-                };
+            fn digestHigh(state: arch.Packed) Vector {
+                if (arch == sha256.x86) return @shuffle(u32, state.abef, state.cdgh, [4]i32{ 1, 0, ~@as(i32, 1), ~@as(i32, 0) });
+                return state.efgh;
+            }
+
+            fn blockWords(w0: Vector, w4: u32, d0: Vector, d1: Vector, hash_word: u32) arch.BlockWords {
+                const bytes0: Bytes = @bitCast(d0);
+                const vector1: Vector = @bitCast(@shuffle(u8, bytes0, zero_bytes, vector1_mask));
+                const v1 = vector1 | Vector{ w4, hash_word, 0, 0 };
+                if (n == 16) {
+                    const vector2: Vector = @bitCast(@shuffle(u8, bytes0, zero_bytes, vector2_mask_16));
+                    return .{ w0, v1, vector2 | Vector{ 0, padding_word, 0, 0 }, Vector{ 0, 0, length_hi, length_lo } };
+                } else if (n == 24) {
+                    const bytes1: Bytes = @bitCast(d1);
+                    const vector2_raw: Vector = @bitCast(@shuffle(u8, bytes0, bytes1, vector2_mask_24));
+                    const v2 = (vector2_raw & Vector{ 0xffff_ffff, 0xffff_ffff, 0xffff_ffff, 0xffff_0000 }) | Vector{ 0, 0, 0, padding_word };
+                    return .{ w0, v1, v2, Vector{ 0, 0, length_hi, length_lo } };
+                } else {
+                    comptime assert(n == 32);
+                    const bytes1: Bytes = @bitCast(d1);
+                    const v2: Vector = @bitCast(@shuffle(u8, bytes0, bytes1, vector2_mask_32));
+                    const vector3: Vector = @bitCast(@shuffle(u8, bytes1, zero_bytes, vector3_mask_32));
+                    return .{ w0, v1, v2, vector3 | Vector{ 0, padding_word, length_hi, length_lo } };
+                }
+            }
+
+            fn writeDigestBytes(d0: Vector, d1: Vector, out: *[n]u8) void {
+                inline for (0..4) |index| std.mem.writeInt(u32, out[index * word_bytes ..][0..word_bytes], d0[index], .big);
+                if (has_high) {
+                    inline for (4..T.value_words) |index| std.mem.writeInt(u32, out[index * word_bytes ..][0..word_bytes], d1[index - 4], .big);
+                }
+            }
+
+            fn readDigestBytes(bytes: *const [n]u8, d0: *Vector, d1: *Vector) void {
+                var lo: [4]u32 = undefined;
+                inline for (0..4) |index| lo[index] = std.mem.readInt(u32, bytes[index * word_bytes ..][0..word_bytes], .big);
+                d0.* = lo;
+                if (has_high) {
+                    var hi: [4]u32 = @splat(0);
+                    inline for (4..T.value_words) |index| hi[index - 4] = std.mem.readInt(u32, bytes[index * word_bytes ..][0..word_bytes], .big);
+                    d1.* = hi;
+                }
+            }
+
+            fn storeValue(d0: *const [lanes]Vector, d1: *const [lanes]Vector, value: *Value) void {
+                inline for (0..4) |index| {
+                    var word: [lanes]u32 = undefined;
+                    inline for (0..lanes) |lane| word[lane] = d0[lane][index];
+                    value[index] = word;
+                }
+                if (has_high) {
+                    inline for (4..T.value_words) |index| {
+                        var word: [lanes]u32 = undefined;
+                        inline for (0..lanes) |lane| word[lane] = d1[lane][index - 4];
+                        value[index] = word;
+                    }
+                }
             }
 
             fn run(prefix: *const engine.RoundsPrefix, address: *const T.AddressWords, starts: Word, steps: Word, value: *Value, valid: usize, comptime inject: bool) void {
-                comptime assert(final_block.dataWordsCount() == 10);
-                var fixed: [lanes][2]Vector = undefined;
-                var digests: [lanes]Vector = undefined;
+                comptime assert(final_block.dataWordsCount() == 6 + T.value_words);
+                const midstate = arch.pack(&prefix.midstate);
+                var fixed_w0: [lanes]Vector = undefined;
+                var fixed_w4: [lanes]u32 = undefined;
+                var after_quad0: [lanes]arch.Packed = undefined;
+                var d0: [lanes]Vector = undefined;
+                var d1: [lanes]Vector = @splat(@splat(0));
                 inline for (0..lanes) |lane| {
-                    fixed[lane] = .{
-                        .{ address[0][lane], address[1][lane], address[2][lane], address[3][lane] },
-                        .{ address[4][lane], 0, 0, 0 },
-                    };
-                    digests[lane] = .{ value[0][lane], value[1][lane], value[2][lane], value[3][lane] };
+                    fixed_w0[lane] = .{ address[0][lane], address[1][lane], address[2][lane], address[3][lane] };
+                    fixed_w4[lane] = address[4][lane];
+                    after_quad0[lane] = arch.quad0(midstate, fixed_w0[lane]);
+                    d0[lane] = .{ value[0][lane], value[1][lane], value[2][lane], value[3][lane] };
+                    if (has_high) {
+                        var hi: [4]u32 = @splat(0);
+                        inline for (4..T.value_words) |index| hi[index - 4] = value[index][lane];
+                        d1[lane] = hi;
+                    }
                 }
                 const starts_array: [lanes]u32 = starts;
                 const steps_array: [lanes]u32 = steps;
                 const steps_max = @reduce(.Max, steps);
-                const midstate = arch.pack(&prefix.midstate);
                 var step: u32 = 0;
                 while (step < steps_max) : (step += 1) {
                     var words: [lanes]arch.BlockWords = undefined;
                     inline for (0..lanes) |lane| {
-                        words[lane] = blockWords(&fixed[lane], digests[lane], (starts_array[lane] +% step) << half_bits);
+                        words[lane] = blockWords(fixed_w0[lane], fixed_w4[lane], d0[lane], d1[lane], (starts_array[lane] +% step) << half_bits);
                     }
-                    var states: [lanes]arch.Packed = @splat(midstate);
-                    arch.compressStreams(lanes, &states, &words);
+                    var states: [lanes]arch.Packed = undefined;
+                    arch.compressStreamsAfterQuad0Uniform(lanes, midstate, &after_quad0, &words, &states);
                     inline for (0..lanes) |lane| {
-                        if (step < steps_array[lane]) digests[lane] = digestWords(states[lane]);
+                        if (step < steps_array[lane]) {
+                            d0[lane] = digestLow(states[lane]);
+                            if (has_high) d1[lane] = digestHigh(states[lane]);
+                        }
                     }
-                    if (fault.enabled and inject) injectStreams(&digests, &steps_array, step, valid);
+                    if (fault.enabled and inject) injectStreams(.wots_chain, &d0, &d1, &steps_array, step, valid);
                 }
-                inline for (0..T.value_words) |index| {
-                    var word: [lanes]u32 = undefined;
-                    inline for (0..lanes) |lane| word[lane] = digests[lane][index];
-                    value[index] = word;
-                }
+                storeValue(&d0, &d1, value);
             }
 
-            fn injectStreams(digests: *[lanes]Vector, steps_array: *const [lanes]u32, step: u32, valid: usize) void {
-                for (digests[0..valid], steps_array[0..valid]) |*digest, lane_steps| {
-                    if (step >= lane_steps) continue;
+            /// Fused PRF + WOTS+ chain + optional signature capture across all chains of a key-pair batch.
+            /// Precomputes quad 0 once for PRF and once for WOTS_HASH (shared across every chain and step).
+            pub const WotsBatch = struct {
+                midstate: arch.Packed,
+                prf_w0: [lanes]Vector,
+                hash_w0: [lanes]Vector,
+                prf_quad0: [lanes]arch.Packed,
+                hash_quad0: [lanes]arch.Packed,
+                sk_d0: Vector,
+                sk_d1: Vector,
+
+                pub fn init(midstate_raw: *const sha256.State, prf_address: *const T.AddressWords, hash_address: *const T.AddressWords, sk_seed: *const Value) WotsBatch {
+                    const midstate = arch.pack(midstate_raw);
+                    var batch: WotsBatch = .{
+                        .midstate = midstate,
+                        .prf_w0 = undefined,
+                        .hash_w0 = undefined,
+                        .prf_quad0 = undefined,
+                        .hash_quad0 = undefined,
+                        .sk_d0 = .{ sk_seed[0][0], sk_seed[1][0], sk_seed[2][0], sk_seed[3][0] },
+                        .sk_d1 = @splat(0),
+                    };
+                    if (has_high) {
+                        var hi: [4]u32 = @splat(0);
+                        inline for (4..T.value_words) |index| hi[index - 4] = sk_seed[index][0];
+                        batch.sk_d1 = hi;
+                    }
+                    inline for (0..lanes) |lane| {
+                        batch.prf_w0[lane] = .{ prf_address[0][lane], prf_address[1][lane], prf_address[2][lane], prf_address[3][lane] };
+                        batch.hash_w0[lane] = .{ hash_address[0][lane], hash_address[1][lane], hash_address[2][lane], hash_address[3][lane] };
+                        batch.prf_quad0[lane] = arch.quad0(midstate, batch.prf_w0[lane]);
+                        batch.hash_quad0[lane] = arch.quad0(midstate, batch.hash_w0[lane]);
+                    }
+                    return batch;
+                }
+
+                inline fn runChainPacked(
+                    self: *const WotsBatch,
+                    comptime capturing: bool,
+                    chain_index: u32,
+                    steps: u32,
+                    capture_step: if (capturing) u32 else void,
+                    capture_lane: if (capturing) usize else void,
+                    capture_out: if (capturing) *[n]u8 else void,
+                    valid: usize,
+                    d0: *[lanes]Vector,
+                    d1: *[lanes]Vector,
+                ) void {
+                    assert(chain_index <= std.math.maxInt(u16));
+                    assert(steps <= std.math.maxInt(u16));
+                    assert(valid >= 1 and valid <= lanes);
+                    const w4 = chain_index << half_bits;
+                    var words: [lanes]arch.BlockWords = undefined;
+                    inline for (0..lanes) |lane| {
+                        words[lane] = blockWords(self.prf_w0[lane], w4, self.sk_d0, self.sk_d1, 0);
+                    }
+                    var states: [lanes]arch.Packed = undefined;
+                    arch.compressStreamsAfterQuad0Uniform(lanes, self.midstate, &self.prf_quad0, &words, &states);
+                    inline for (0..lanes) |lane| {
+                        d0[lane] = digestLow(states[lane]);
+                        if (has_high) d1[lane] = digestHigh(states[lane]);
+                    }
+                    if (capturing and capture_step == 0) {
+                        writeDigestBytes(d0[capture_lane], d1[capture_lane], capture_out);
+                    }
+                    const all_steps: [lanes]u32 = @splat(steps);
+                    var step: u32 = 0;
+                    while (step < steps) : (step += 1) {
+                        const hash_word = step << half_bits;
+                        inline for (0..lanes) |lane| {
+                            words[lane] = blockWords(self.hash_w0[lane], w4, d0[lane], d1[lane], hash_word);
+                        }
+                        arch.compressStreamsAfterQuad0Uniform(lanes, self.midstate, &self.hash_quad0, &words, &states);
+                        inline for (0..lanes) |lane| {
+                            d0[lane] = digestLow(states[lane]);
+                            if (has_high) d1[lane] = digestHigh(states[lane]);
+                        }
+                        if (fault.enabled) injectStreams(.wots_chain, d0, d1, &all_steps, step, valid);
+                        if (capturing and capture_step == step + 1) {
+                            writeDigestBytes(d0[capture_lane], d1[capture_lane], capture_out);
+                        }
+                    }
+                }
+
+                pub fn runChain(self: *const WotsBatch, chain_index: u32, steps: u32, capture_step: ?u32, capture_lane: usize, capture_out: ?*[n]u8, valid: usize, end: *Value) void {
+                    var d0: [lanes]Vector = undefined;
+                    var d1: [lanes]Vector = @splat(@splat(0));
+                    if (capture_step) |target_step| {
+                        self.runChainPacked(true, chain_index, steps, target_step, capture_lane, capture_out.?, valid, &d0, &d1);
+                    } else {
+                        self.runChainPacked(false, chain_index, steps, {}, {}, {}, valid, &d0, &d1);
+                    }
+                    storeValue(&d0, &d1, end);
+                }
+
+                inline fn compressPkBlock(pk_states: *[lanes]arch.Packed, pk_buf: *const [lanes][sha256.block_bytes / word_bytes]u32) void {
+                    var pk_words: [lanes]arch.BlockWords = undefined;
+                    inline for (0..lanes) |lane| {
+                        inline for (0..4) |quad| {
+                            pk_words[lane][quad] = pk_buf[lane][quad * 4 ..][0..4].*;
+                        }
+                    }
+                    arch.compressStreams(lanes, pk_states, &pk_words);
+                }
+
+                /// Runs all len WOTS+ chains (with optional capture) and streams T_len directly
+                /// into packed SHA-256 states for category 1 (n == 16), avoiding intermediate
+                /// [len]Value transposes and per-block state packing.
+                pub fn runPublicKeysSha256(
+                    self: *const WotsBatch,
+                    comptime len: usize,
+                    steps: u32,
+                    pk_address: *const T.AddressWords,
+                    capture_lengths: ?*const [len]u32,
+                    capture_lane: usize,
+                    capture_sig: ?*[len][n]u8,
+                    valid: usize,
+                ) Value {
+                    comptime assert(n == 16);
+                    comptime assert(T.value_words == 4);
+                    const total_data_words = 5 + len * 4;
+                    const tail_pos = total_data_words % 16;
+                    comptime assert(tail_pos <= 13);
+                    const zero_word: Word = @splat(0);
+                    assert(@reduce(.And, pk_address[4] == zero_word));
+                    assert(@reduce(.And, pk_address[5] == zero_word));
+
+                    var pk_states: [lanes]arch.Packed = @splat(self.midstate);
+                    var pk_buf: [lanes][16]u32 = undefined;
+                    inline for (0..lanes) |lane| {
+                        inline for (0..4) |index| pk_buf[lane][index] = pk_address[index][lane];
+                        pk_buf[lane][4] = 0;
+                    }
+                    var carry: [lanes]u32 = @splat(0);
+                    var pos: usize = 5;
+                    var d0: [lanes]Vector = undefined;
+                    var d1: [lanes]Vector = @splat(@splat(0));
+
+                    if (capture_lengths) |lengths| {
+                        const sig = capture_sig.?;
+                        for (0..len) |chain_index| {
+                            self.runChainPacked(true, @intCast(chain_index), steps, lengths[chain_index], capture_lane, &sig[chain_index], valid, &d0, &d1);
+                            inline for (0..4) |j| {
+                                inline for (0..lanes) |lane| {
+                                    const word = d0[lane][j];
+                                    pk_buf[lane][pos] = carry[lane] | (word >> half_bits);
+                                    carry[lane] = word << half_bits;
+                                }
+                                pos += 1;
+                                if (pos == 16) {
+                                    compressPkBlock(&pk_states, &pk_buf);
+                                    pos = 0;
+                                }
+                            }
+                        }
+                    } else {
+                        for (0..len) |chain_index| {
+                            self.runChainPacked(false, @intCast(chain_index), steps, {}, {}, {}, valid, &d0, &d1);
+                            inline for (0..4) |j| {
+                                inline for (0..lanes) |lane| {
+                                    const word = d0[lane][j];
+                                    pk_buf[lane][pos] = carry[lane] | (word >> half_bits);
+                                    carry[lane] = word << half_bits;
+                                }
+                                pos += 1;
+                                if (pos == 16) {
+                                    compressPkBlock(&pk_states, &pk_buf);
+                                    pos = 0;
+                                }
+                            }
+                        }
+                    }
+                    assert(pos == tail_pos);
+                    const total_bits: u64 = @as(u64, sha256.block_bytes + 22 + len * n) * 8;
+                    inline for (0..lanes) |lane| {
+                        pk_buf[lane][tail_pos] = carry[lane] | 0x0000_8000;
+                        inline for (tail_pos + 1..14) |index| pk_buf[lane][index] = 0;
+                        pk_buf[lane][14] = @truncate(total_bits >> 32);
+                        pk_buf[lane][15] = @truncate(total_bits);
+                    }
+                    compressPkBlock(&pk_states, &pk_buf);
+                    inline for (0..lanes) |lane| {
+                        d0[lane] = digestLow(pk_states[lane]);
+                    }
+                    var leaf: Value = undefined;
+                    storeValue(&d0, &d1, &leaf);
+                    return leaf;
+                }
+            };
+
+            /// Fused FORS PRF + F leaf generation across an entire FORS subtree: precomputes quad 0
+            /// once for FORS_PRF and once for FORS_TREE and keeps secrets in packed registers between PRF and F.
+            pub const ForsBatch = struct {
+                midstate: arch.Packed,
+                prf_w0: Vector,
+                leaf_w0: Vector,
+                prf_quad0: arch.Packed,
+                leaf_quad0: arch.Packed,
+                sk_d0: Vector,
+                sk_d1: Vector,
+
+                pub fn init(midstate_raw: *const sha256.State, prf_address: *const T.AddressWords, leaf_address: *const T.AddressWords, sk_seed: *const Value) ForsBatch {
+                    const midstate = arch.pack(midstate_raw);
+                    const prf_w0: Vector = .{ prf_address[0][0], prf_address[1][0], prf_address[2][0], prf_address[3][0] };
+                    const leaf_w0: Vector = .{ leaf_address[0][0], leaf_address[1][0], leaf_address[2][0], leaf_address[3][0] };
+                    var sk_d1: Vector = @splat(0);
+                    if (has_high) {
+                        var hi: [4]u32 = @splat(0);
+                        inline for (4..T.value_words) |index| hi[index - 4] = sk_seed[index][0];
+                        sk_d1 = hi;
+                    }
+                    return .{
+                        .midstate = midstate,
+                        .prf_w0 = prf_w0,
+                        .leaf_w0 = leaf_w0,
+                        .prf_quad0 = arch.quad0(midstate, prf_w0),
+                        .leaf_quad0 = arch.quad0(midstate, leaf_w0),
+                        .sk_d0 = .{ sk_seed[0][0], sk_seed[1][0], sk_seed[2][0], sk_seed[3][0] },
+                        .sk_d1 = sk_d1,
+                    };
+                }
+
+                pub fn runLeaves(self: *const ForsBatch, first: u32, valid: usize) Value {
+                    assert(valid >= 1 and valid <= lanes);
+                    var w4: [lanes]u32 = undefined;
+                    var hash_word: [lanes]u32 = undefined;
+                    var words: [lanes]arch.BlockWords = undefined;
+                    inline for (0..lanes) |lane| {
+                        const index = first + @as(u32, @intCast(lane));
+                        w4[lane] = index >> half_bits;
+                        hash_word[lane] = (index & 0xffff) << half_bits;
+                        words[lane] = blockWords(self.prf_w0, w4[lane], self.sk_d0, self.sk_d1, hash_word[lane]);
+                    }
+                    var states: [lanes]arch.Packed = undefined;
+                    arch.compressStreamsAfterQuad0UniformAll(lanes, self.midstate, self.prf_quad0, &words, &states);
+                    var d0: [lanes]Vector = undefined;
+                    var d1: [lanes]Vector = @splat(@splat(0));
+                    inline for (0..lanes) |lane| {
+                        d0[lane] = digestLow(states[lane]);
+                        if (has_high) d1[lane] = digestHigh(states[lane]);
+                    }
+                    if (fault.enabled) {
+                        const once: [lanes]u32 = @splat(1);
+                        injectStreams(.fors_secret, &d0, &d1, &once, 0, valid);
+                    }
+                    inline for (0..lanes) |lane| {
+                        words[lane] = blockWords(self.leaf_w0, w4[lane], d0[lane], d1[lane], hash_word[lane]);
+                    }
+                    arch.compressStreamsAfterQuad0UniformAll(lanes, self.midstate, self.leaf_quad0, &words, &states);
+                    inline for (0..lanes) |lane| {
+                        d0[lane] = digestLow(states[lane]);
+                        if (has_high) d1[lane] = digestHigh(states[lane]);
+                    }
+                    if (fault.enabled) {
+                        const once: [lanes]u32 = @splat(1);
+                        injectStreams(.fors_node, &d0, &d1, &once, 0, valid);
+                    }
+                    var out: Value = undefined;
+                    storeValue(&d0, &d1, &out);
+                    return out;
+                }
+            };
+
+            fn injectStreams(comptime point: fault.Point, d0: *[lanes]Vector, d1: *[lanes]Vector, steps_array: *const [lanes]u32, step: u32, valid: usize) void {
+                for (0..valid) |lane| {
+                    if (step >= steps_array[lane]) continue;
                     var bytes: [n]u8 = undefined;
-                    inline for (0..T.value_words) |index| std.mem.writeInt(u32, bytes[index * word_bytes ..][0..word_bytes], digest[index], .big);
-                    fault.inject(.wots_chain, &bytes);
-                    inline for (0..T.value_words) |index| digest[index] = std.mem.readInt(u32, bytes[index * word_bytes ..][0..word_bytes], .big);
+                    writeDigestBytes(d0[lane], d1[lane], &bytes);
+                    fault.inject(point, &bytes);
+                    readDigestBytes(&bytes, &d0[lane], &d1[lane]);
                 }
             }
         };

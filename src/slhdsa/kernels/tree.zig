@@ -240,6 +240,33 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
             hash_uniform.type = .wots_hash;
             const key_pairs = T.iota(first);
             const prf_words = T.addressWords(prf_uniform, key_pairs, zero, zero);
+            if (Chains.packed_streams) {
+                const batch = Chains.Packed.WotsBatch.init(midstateOf(context), &prf_words, &T.addressWords(hash_uniform, key_pairs, zero, zero), &context.sk_seed);
+                if (tree_hash_sha256) {
+                    var pk_uniform = T.uniformOf(tree_address);
+                    pk_uniform.type = .wots_pk;
+                    const pk_address = T.addressWords(pk_uniform, key_pairs, zero, zero);
+                    const capture_lengths: ?*const [len]u32 = if (capture) |target| target.lengths else null;
+                    const capture_sig: ?*[len][n]u8 = if (capture) |target| target.signature else null;
+                    var leaf = batch.runPublicKeysSha256(len, w - 1, &pk_address, capture_lengths, capture_lane, capture_sig, valid);
+                    injectLanes(.wots_public_key, &leaf, valid);
+                    return leaf;
+                }
+                var ends: [len]Value = undefined;
+                if (capture) |target| {
+                    for (&ends, 0..) |*end, chain| {
+                        assert(target.lengths[chain] < w);
+                        batch.runChain(@intCast(chain), w - 1, target.lengths[chain], capture_lane, &target.signature[chain], valid, end);
+                    }
+                } else {
+                    for (&ends, 0..) |*end, chain| {
+                        batch.runChain(@intCast(chain), w - 1, null, capture_lane, null, valid, end);
+                    }
+                }
+                var leaf = publicKeys(context, tree_address, key_pairs, &ends, valid);
+                injectLanes(.wots_public_key, &leaf, valid);
+                return leaf;
+            }
             const prf_prefix = engine.RoundsPrefix.init(midstateOf(context), &T.uniformWords(rounds_uniform_wots, &prf_words));
             const hash_words = T.addressWords(hash_uniform, key_pairs, zero, zero);
             const hash_prefix = engine.RoundsPrefix.init(midstateOf(context), &T.uniformWords(rounds_uniform_wots, &hash_words));
@@ -672,14 +699,29 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
             comptime assert(height <= subtree_height_max);
             const leaf_count: u32 = 1 << height;
             var nodes: [chunksFor(leaf_count)]Value = undefined;
-            var caches: [2]PrefixCache = @splat(.{ .prefix = undefined });
             const valid = @min(lanes, leaf_count);
-            for (&nodes, 0..) |*chunk, index| {
-                const first_local: u32 = @intCast(index * lanes);
-                const in_chunk = if (target) |leaf| leaf / lanes == index else false;
-                const chunk_capture = if (in_chunk) capture else null;
-                const capture_lane = if (target) |leaf| leaf % lanes else 0;
-                chunk.* = leafChunk(kind, context, address, (tree_offset << height) + first_local, valid, chunk_capture, capture_lane, &caches);
+            if (kind == .fors and Chains.packed_streams) {
+                const key_pairs: Word = @splat(address.key_pair);
+                var prf_uniform = T.uniformOf(address);
+                prf_uniform.type = .fors_prf;
+                var leaf_uniform = prf_uniform;
+                leaf_uniform.type = .fors_tree;
+                const prf_addr = T.addressWords(prf_uniform, key_pairs, zero, zero);
+                const leaf_addr = T.addressWords(leaf_uniform, key_pairs, zero, zero);
+                const fors_batch = Chains.Packed.ForsBatch.init(midstateOf(context), &prf_addr, &leaf_addr, &context.sk_seed);
+                for (&nodes, 0..) |*chunk, index| {
+                    const first_local: u32 = @intCast(index * lanes);
+                    chunk.* = fors_batch.runLeaves((tree_offset << height) + first_local, valid);
+                }
+            } else {
+                var caches: [2]PrefixCache = @splat(.{ .prefix = undefined });
+                for (&nodes, 0..) |*chunk, index| {
+                    const first_local: u32 = @intCast(index * lanes);
+                    const in_chunk = if (target) |leaf| leaf / lanes == index else false;
+                    const chunk_capture = if (in_chunk) capture else null;
+                    const capture_lane = if (target) |leaf| leaf % lanes else 0;
+                    chunk.* = leafChunk(kind, context, address, (tree_offset << height) + first_local, valid, chunk_capture, capture_lane, &caches);
+                }
             }
             var node_address = address.*;
             if (kind == .xmss) node_address.setTypeAndClear(.tree);
