@@ -25,6 +25,7 @@ pub const Definition = struct {
 pub const x86_64 = [_]Definition{
     .{ .name = "avx512_sha", .arch = .x86_64, .model = "x86_64_v4", .add = &.{"sha"}, .sub = &.{"prefer_256_bit"} },
     .{ .name = "avx512", .arch = .x86_64, .model = "x86_64_v4", .sub = &.{"prefer_256_bit"} },
+    .{ .name = "avx2_sha", .arch = .x86_64, .model = "x86_64_v3", .add = &.{"sha"} },
     .{ .name = "sha_ni", .arch = .x86_64, .model = "x86_64_v2", .add = &.{"sha"} },
     .{ .name = "avx2", .arch = .x86_64, .model = "x86_64_v3" },
     .{ .name = "portable", .arch = .x86_64, .model = "x86_64" },
@@ -144,9 +145,9 @@ pub fn forBaseline(baseline: Target.Cpu) List {
 
 test "every architecture ends in a variant the baseline runs" {
     const cases = [_]struct { Target.Cpu.Arch, Target.Os.Tag, usize }{
-        .{ .x86_64, .linux, 5 },
-        .{ .x86_64, .windows, 5 },
-        .{ .x86_64, .macos, 5 },
+        .{ .x86_64, .linux, 6 },
+        .{ .x86_64, .windows, 6 },
+        .{ .x86_64, .macos, 6 },
         .{ .aarch64, .linux, 3 },
         .{ .aarch64, .windows, 3 },
         .{ .aarch64, .macos, 1 },
@@ -173,9 +174,11 @@ test "x86_64 variants require exactly their instruction sets" {
     }
     try std.testing.expect(!definedCpu(x86_64[0]).has(.x86, .prefer_256_bit));
     try std.testing.expect(!required(x86_64[1], baseline).isEnabled(@backingInt(x86.sha)));
-    try std.testing.expect(!required(x86_64[2], baseline).isEnabled(@backingInt(x86.avx2)));
+    try std.testing.expect(required(x86_64[2], baseline).isEnabled(@backingInt(x86.avx2)));
     try std.testing.expect(required(x86_64[2], baseline).isEnabled(@backingInt(x86.sha)));
-    try std.testing.expect(!required(x86_64[3], baseline).isEnabled(@backingInt(x86.sha)));
+    try std.testing.expect(!required(x86_64[3], baseline).isEnabled(@backingInt(x86.avx2)));
+    try std.testing.expect(required(x86_64[3], baseline).isEnabled(@backingInt(x86.sha)));
+    try std.testing.expect(!required(x86_64[4], baseline).isEnabled(@backingInt(x86.sha)));
     for (featureNames(.x86_64, required(x86_64[0], baseline))) |name| {
         try std.testing.expect(!isTuning(name));
     }

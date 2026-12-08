@@ -29,8 +29,8 @@ models=(
     "Haswell avx2"
     "Skylake-Server avx2"
     "Snowridge sha_ni"
-    "EPYC-Rome sha_ni"
-    "SapphireRapids sha_ni"
+    "EPYC-Rome avx2_sha"
+    "SapphireRapids avx2_sha"
 )
 out="$(pwd)/output/cpu-models"
 rm -rf "$out/logs"

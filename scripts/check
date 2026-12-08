@@ -88,7 +88,7 @@ done
 # ReleaseSafe library, the wasm32 module under node, and every release target.
 step "test-ffi native" "$ZIG" build test-ffi
 step "test-ffi native ReleaseSafe library" "$ZIG" build test-ffi -Dlib-optimize=safe -Dffi-quick=true
-for variant in avx512_sha avx512 sha_ni avx2 portable; do
+for variant in avx512_sha avx512 avx2_sha sha_ni avx2 portable; do
     step "test-ffi native lib-variant=$variant" "$ZIG" build test-ffi -Dlib-variant="$variant" -Dffi-quick=true
 done
 step "test-ffi wasm32 (node)" "$ZIG" build test-ffi -Dtarget=wasm32-freestanding
