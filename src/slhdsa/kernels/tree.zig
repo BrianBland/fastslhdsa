@@ -50,6 +50,18 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
         const len = p.len();
         const w = p.w();
         const zero: Word = @splat(0);
+        /// Narrower SHA-256 engines for small batches (small -f trees and upper Merkle levels)
+        /// when the primary engine runs 32 lanes (two 512-bit registers per word).
+        const has_narrow_sha256 = tree_hash_sha256 and lanes == 32;
+        const NarrowE = if (has_narrow_sha256) engine.Transposed(16) else void;
+        const NarrowT = if (has_narrow_sha256) tweak.Tweak(NarrowE, n) else void;
+        const has_sha_ni_8 = has_narrow_sha256 and sha256.backend.hardware_allowed and sha256.x86.enabled_comptime;
+        const ShaNi8E = if (has_sha_ni_8) engine.Streams(sha256.x86, 8) else void;
+        const ShaNi8T = if (has_sha_ni_8) tweak.Tweak(ShaNi8E, n) else void;
+        const has_narrow_sha512 = !tree_hash_sha256 and lanes == 32;
+        const Narrow512_8 = if (has_narrow_sha512) tweak512.Tweak512(engine.Transposed(8), engine512.Grouped(8, 8), n) else void;
+        const Narrow512_16 = if (has_narrow_sha512) tweak512.Tweak512(engine.Transposed(16), engine512.Grouped(16, 16), n) else void;
+        const use_scalar_small_parents = tree_hash_sha256 and sha256.backend.hardware_allowed and sha256.x86.enabled_comptime;
 
         pub const Context = struct {
             hash: *const Hash,
@@ -134,6 +146,18 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
             assert(valid >= 1);
             assert(valid < lanes);
             assert(capture_lane < valid);
+            if (comptime lanes == 32) {
+                if (valid <= 8) return wotsLeavesFlatWidth(8, context, tree_address, first, valid, capture, capture_lane);
+                if (valid <= 16) return wotsLeavesFlatWidth(16, context, tree_address, first, valid, capture, capture_lane);
+            }
+            return wotsLeavesFlatWidth(lanes, context, tree_address, first, valid, capture, capture_lane);
+        }
+
+        /// Flat WOTS+ leaves storing endpoints into an end_lanes-wide buffer (fitting L1d and
+        /// feeding T_len directly at end_lanes width without widening/narrowing).
+        fn wotsLeavesFlatWidth(comptime end_lanes: usize, context: *const Context, tree_address: *const Address, first: u32, valid: usize, capture: ?Capture, capture_lane: usize) Value {
+            comptime assert(end_lanes <= lanes);
+            assert(valid <= end_lanes);
             var prf_uniform = T.uniformOf(tree_address);
             prf_uniform.type = .wots_prf;
             var hash_uniform = prf_uniform;
@@ -143,19 +167,25 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
             const hash_first_words = T.addressWords(hash_uniform, @splat(first), zero, zero);
             const hash_prefix = engine.RoundsPrefix.init(midstateOf(context), &T.uniformWords(rounds_uniform_wots, &hash_first_words));
             const jobs_count: u32 = @intCast(valid * len);
-            var ends: [len]Value = @splat(@splat(zero));
+            var ends: [len][T.value_words]@Vector(end_lanes, u32) = undefined;
             // Lane words of ends written in place: a read-modify-write of whole vectors per
             // lane stalls on store forwarding.
-            const end_words: *[len][T.value_words][lanes]u32 = @ptrCast(&ends);
+            const end_words: *[len][T.value_words][end_lanes]u32 = @ptrCast(&ends);
             var job_first: u32 = 0;
+            var kp: u32 = first;
+            var ch: u32 = 0;
             while (job_first < jobs_count) : (job_first += lanes) {
                 const batch_valid = @min(lanes, jobs_count - job_first);
                 var key_pair_lanes: [lanes]u32 = @splat(first);
                 var chain_lanes: [lanes]u32 = @splat(0);
                 for (0..batch_valid) |lane| {
-                    const job = job_first + @as(u32, @intCast(lane));
-                    key_pair_lanes[lane] = first + job / len;
-                    chain_lanes[lane] = job % len;
+                    key_pair_lanes[lane] = kp;
+                    chain_lanes[lane] = ch;
+                    ch += 1;
+                    if (ch == len) {
+                        ch = 0;
+                        kp += 1;
+                    }
                 }
                 const prf_address = T.addressWords(prf_uniform, key_pair_lanes, chain_lanes, zero);
                 var value = context.sk_seed;
@@ -182,7 +212,7 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
                     }
                 }
             }
-            var leaf = publicKeys(context, tree_address, T.iota(first), &ends, valid);
+            var leaf = publicKeysWidth(end_lanes, context, tree_address, first, &ends, valid);
             injectLanes(.wots_public_key, &leaf, valid);
             return leaf;
         }
@@ -224,6 +254,78 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
             var leaf = publicKeys(context, tree_address, key_pairs, &ends, valid);
             injectLanes(.wots_public_key, &leaf, valid);
             return leaf;
+        }
+
+        fn lowLanesMask(comptime count: usize) [count]i32 {
+            var mask: [count]i32 = undefined;
+            for (&mask, 0..) |*slot, index| slot.* = @intCast(index);
+            return mask;
+        }
+
+        fn widenLanesMask(comptime count: usize) [lanes]i32 {
+            var mask: [lanes]i32 = undefined;
+            for (&mask, 0..) |*slot, index| slot.* = if (index < count) @intCast(index) else ~@as(i32, 0);
+            return mask;
+        }
+
+        fn widenValue(comptime count: usize, value: *const [T.value_words]@Vector(count, u32)) Value {
+            const zero_narrow: @Vector(count, u32) = @splat(0);
+            var out: Value = undefined;
+            inline for (0..T.value_words) |index| out[index] = @shuffle(u32, value[index], zero_narrow, widenLanesMask(count));
+            return out;
+        }
+
+        /// T_len of the chain ends of every lane at end_lanes width.
+        fn publicKeysWidth(comptime end_lanes: usize, context: *const Context, tree_address: *const Address, first: u32, ends: *const [len][T.value_words]@Vector(end_lanes, u32), valid: usize) Value {
+            var uniform = T.uniformOf(tree_address);
+            uniform.type = .wots_pk;
+            if (comptime end_lanes == 8 and has_sha_ni_8) {
+                const narrow_zero: ShaNi8T.Word = @splat(0);
+                const narrow_addr = ShaNi8T.addressWords(uniform, ShaNi8T.iota(first), narrow_zero, narrow_zero);
+                const out = ShaNi8T.multiBlock(len * T.value_words, midstateOf(context), &narrow_addr, @ptrCast(ends));
+                return widenValue(8, &out);
+            }
+            if (comptime end_lanes == 8 and has_narrow_sha256) {
+                var ends16: [len]NarrowT.Value = undefined;
+                const zero8: @Vector(8, u32) = @splat(0);
+                const pad_mask = comptime blk: {
+                    var mask: [16]i32 = undefined;
+                    for (&mask, 0..) |*slot, index| slot.* = if (index < 8) @intCast(index) else ~@as(i32, 0);
+                    break :blk mask;
+                };
+                for (&ends16, ends) |*dst, *src| {
+                    inline for (0..T.value_words) |index| dst[index] = @shuffle(u32, src[index], zero8, pad_mask);
+                }
+                const narrow_zero: NarrowT.Word = @splat(0);
+                const narrow_addr = NarrowT.addressWords(uniform, NarrowT.iota(first), narrow_zero, narrow_zero);
+                const out = NarrowT.multiBlock(len * T.value_words, midstateOf(context), &narrow_addr, @ptrCast(&ends16));
+                return widenValue(16, &out);
+            }
+            if (comptime end_lanes == 16 and has_narrow_sha256) {
+                const narrow_zero: NarrowT.Word = @splat(0);
+                const narrow_addr = NarrowT.addressWords(uniform, NarrowT.iota(first), narrow_zero, narrow_zero);
+                const out = NarrowT.multiBlock(len * T.value_words, midstateOf(context), &narrow_addr, @ptrCast(ends));
+                return widenValue(16, &out);
+            }
+            if (comptime end_lanes == 8 and has_narrow_sha512) {
+                const NarrowT8 = tweak.Tweak(engine.Transposed(8), n);
+                const narrow_zero: NarrowT8.Word = @splat(0);
+                const narrow_addr = NarrowT8.addressWords(uniform, NarrowT8.iota(first), narrow_zero, narrow_zero);
+                const out = Narrow512_8.multiBlock(len * T.value_words, &context.hash.midstate_sha512, &narrow_addr, @ptrCast(ends), valid);
+                return widenValue(8, &out);
+            }
+            if (comptime end_lanes == 16 and has_narrow_sha512) {
+                const NarrowT16 = tweak.Tweak(engine.Transposed(16), n);
+                const narrow_zero: NarrowT16.Word = @splat(0);
+                const narrow_addr = NarrowT16.addressWords(uniform, NarrowT16.iota(first), narrow_zero, narrow_zero);
+                const out = Narrow512_16.multiBlock(len * T.value_words, &context.hash.midstate_sha512, &narrow_addr, @ptrCast(ends), valid);
+                return widenValue(16, &out);
+            }
+            const address = T.addressWords(uniform, T.iota(first), zero, zero);
+            if (tree_hash_sha256) {
+                return T.multiBlock(len * T.value_words, midstateOf(context), &address, @ptrCast(ends));
+            }
+            return X.multiBlock(len * T.value_words, &context.hash.midstate_sha512, &address, @ptrCast(ends), valid);
         }
 
         /// T_len of the chain ends of every lane.
@@ -283,6 +385,16 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
             alignUniformWord(&address, valid);
             if (tree_hash_sha256) {
                 const prefix = cache.get(midstateOf(context), rounds_uniform_node, &T.uniformWords(rounds_uniform_node, &address));
+                if (comptime has_narrow_sha256) {
+                    if (valid <= 16) {
+                        var narrow_addr: NarrowT.AddressWords = undefined;
+                        inline for (0..tweak.address_words) |index| narrow_addr[index] = @shuffle(u32, address[index], undefined, lowLanesMask(16));
+                        var narrow_input: [2 * T.value_words]NarrowT.Word = undefined;
+                        inline for (0..2 * T.value_words) |index| narrow_input[index] = @shuffle(u32, input[index], undefined, lowLanesMask(16));
+                        const out = NarrowT.single(2 * T.value_words, rounds_uniform_node, prefix, &narrow_addr, &narrow_input);
+                        return widenValue(16, &out);
+                    }
+                }
                 return T.single(2 * T.value_words, rounds_uniform_node, prefix, &address, &input);
             }
             const prefix = cache.get(&context.hash.midstate_sha512, rounds_uniform_node_sha512, &X.uniformWords(rounds_uniform_node_sha512, &address));
@@ -329,13 +441,32 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
                 const parent_count = level_count / 2;
                 const valid = @min(lanes, parent_count);
                 const first_index = tree_offset << @intCast(top_height - height - 1);
-                for (0..@max(1, parent_count / lanes)) |chunk| {
-                    const paired = level_count >= 2 * lanes;
-                    const left = if (paired) 2 * chunk else 0;
-                    const right = if (paired) 2 * chunk + 1 else 0;
-                    var parent = parents(context, node_address, height + 1, first_index + @as(u32, @intCast(chunk * lanes)), valid, &nodes[left], &nodes[right], &cache);
-                    injectLanes(point, &parent, valid);
-                    nodes[chunk] = parent;
+                const scalar_limit: u32 = if (use_scalar_small_parents) 4 else 1;
+                if (parent_count <= scalar_limit and lanes > 1) {
+                    var addr = node_address.*;
+                    addr.setTreeHeight(height + 1);
+                    var parent: Value = @splat(zero);
+                    for (0..parent_count) |pair| {
+                        var left_bytes: [n]u8 = undefined;
+                        var right_bytes: [n]u8 = undefined;
+                        T.laneBytes(&nodes[(2 * pair) / lanes], (2 * pair) % lanes, &left_bytes);
+                        T.laneBytes(&nodes[(2 * pair + 1) / lanes], (2 * pair + 1) % lanes, &right_bytes);
+                        addr.setTreeIndex(first_index + @as(u32, @intCast(pair)));
+                        var out_bytes: [n]u8 = undefined;
+                        context.hash.h(&addr, &left_bytes, &right_bytes, &out_bytes);
+                        fault.inject(point, &out_bytes);
+                        T.setLaneBytes(&parent, pair, &out_bytes);
+                    }
+                    nodes[0] = parent;
+                } else {
+                    for (0..@max(1, parent_count / lanes)) |chunk| {
+                        const paired = level_count >= 2 * lanes;
+                        const left = if (paired) 2 * chunk else 0;
+                        const right = if (paired) 2 * chunk + 1 else 0;
+                        var parent = parents(context, node_address, height + 1, first_index + @as(u32, @intCast(chunk * lanes)), valid, &nodes[left], &nodes[right], &cache);
+                        injectLanes(point, &parent, valid);
+                        nodes[chunk] = parent;
+                    }
                 }
             }
             assert(height == top_height);

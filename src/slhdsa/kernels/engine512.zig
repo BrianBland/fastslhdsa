@@ -32,6 +32,10 @@ pub fn Grouped(comptime lane_count: usize, comptime group_lanes: usize) type {
     comptime assert(lane_count % group_lanes == 0);
     const G = multi.Lanes(group_lanes);
     const groups_count = lane_count / group_lanes;
+    // When a group spans two 512-bit registers (16 lanes), small valid counts (<= 8) run
+    // one 8-lane register instead of wasting the upper half.
+    const has_half = group_lanes == 16;
+    const Half = if (has_half) multi.Lanes(8) else void;
     return struct {
         pub const lanes = lane_count;
         pub const Word = @Vector(lane_count, u64);
@@ -102,8 +106,50 @@ pub fn Grouped(comptime lane_count: usize, comptime group_lanes: usize) type {
             return states;
         }
 
+        fn halfMask() [8]i32 {
+            return .{ 0, 1, 2, 3, 4, 5, 6, 7 };
+        }
+
+        fn halfInsertMask() [lane_count]i32 {
+            @setEvalBranchQuota(mask_branch_quota);
+            var mask: [lane_count]i32 = undefined;
+            for (&mask, 0..) |*index, lane| index.* = if (lane < 8) @intCast(lane) else ~@as(i32, @intCast(lane));
+            return mask;
+        }
+
+        fn halfPadMask() [lane_count]i32 {
+            @setEvalBranchQuota(mask_branch_quota);
+            var mask: [lane_count]i32 = undefined;
+            for (&mask, 0..) |*index, lane| index.* = if (lane < 8) @intCast(lane) else ~@as(i32, 0);
+            return mask;
+        }
+
+        inline fn halfWords(comptime count: usize, words: *const [count]Word) [count]Half.Word {
+            var out: [count]Half.Word = undefined;
+            inline for (0..count) |index| out[index] = @shuffle(u64, words[index], undefined, halfMask());
+            return out;
+        }
+
+        inline fn halfStates(states: *const States) Half.States {
+            var out: Half.States = undefined;
+            inline for (0..state_words) |index| out[index] = @shuffle(u64, states[index], undefined, halfMask());
+            return out;
+        }
+
+        inline fn writeHalfStates(dst: *States, src: *const Half.States) void {
+            inline for (0..state_words) |index| dst[index] = @shuffle(u64, src[index], dst[index], halfInsertMask());
+        }
+
         /// One block into every state; groups past valid keep their states.
         pub fn compress(states: *States, words: *const [block_words]Word, valid: usize) void {
+            if (comptime has_half) {
+                if (valid <= 8) {
+                    var part = halfStates(states);
+                    Half.compress(&part, &halfWords(block_words, words));
+                    writeHalfStates(states, &part);
+                    return;
+                }
+            }
             const active = groupsActive(valid);
             var parts: [groups_count]G.States = undefined;
             inline for (0..groups_count) |group| {
@@ -114,6 +160,14 @@ pub fn Grouped(comptime lane_count: usize, comptime group_lanes: usize) type {
         }
 
         pub fn compressFinal(comptime final_block: FinalBlock, states: *States, data_words: *const [final_block.dataWordsCount()]Word, valid: usize) void {
+            if (comptime has_half) {
+                if (valid <= 8) {
+                    var part = halfStates(states);
+                    Half.compressFinal(final_block, &part, &halfWords(final_block.dataWordsCount(), data_words));
+                    writeHalfStates(states, &part);
+                    return;
+                }
+            }
             const active = groupsActive(valid);
             var parts: [groups_count]G.States = undefined;
             inline for (0..groups_count) |group| {
@@ -133,6 +187,15 @@ pub fn Grouped(comptime lane_count: usize, comptime group_lanes: usize) type {
             valid: usize,
         ) States {
             comptime assert(final_block.prefix_bytes == sha512.block_bytes);
+            if (comptime has_half) {
+                if (valid <= 8) {
+                    const part = Half.compressFinalAfterPrefix(final_block, rounds_done, prefix, &halfWords(final_block.dataWordsCount(), data_words));
+                    const zero_half: Half.Word = @splat(0);
+                    var out: States = undefined;
+                    inline for (0..state_words) |index| out[index] = @shuffle(u64, part[index], zero_half, halfPadMask());
+                    return out;
+                }
+            }
             const active = groupsActive(valid);
             var parts: [groups_count]G.States = @splat(@splat(@splat(0)));
             inline for (0..groups_count) |group| {
