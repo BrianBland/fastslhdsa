@@ -5,8 +5,20 @@
 //! lanes run two or four independent registers per word, AVX2 four lanes per register.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const assert = std.debug.assert;
 const sha512 = @import("../sha512.zig");
+
+/// One ternary-logic instruction computes majority when AVX-512VL is enabled.
+const ternary_logic_comptime = builtin.cpu.has(.x86, .avx512vl);
+const native_vector_bits: usize = if (builtin.cpu.arch != .x86_64)
+    0
+else if (builtin.cpu.has(.x86, .avx512f))
+    512
+else if (builtin.cpu.has(.x86, .avx2))
+    256
+else
+    128;
 
 pub const state_words = sha512.state_words;
 pub const block_words = sha512.block_words;
@@ -266,9 +278,49 @@ pub fn Lanes(comptime lane_count: usize) type {
         }
 
         inline fn majority(a: Word, b: Word, c: Word) Word {
+            if (ternary_logic_comptime and lane_count >= ternary_lanes_min) return majorityTernary(lane_count, a, b, c);
             return (a & b) | (c & (a | b));
         }
     };
+}
+
+/// The truth table of majority as one ternary-logic instruction: without it the compiler
+/// splits (a & b) | (c & (a | b)) into two vpternlogq instructions per register and round.
+const majority_truth_table = 0xe8;
+/// Fewest 64-bit lanes given to the ternary-logic instruction: one 128-bit register.
+const ternary_lanes_min = 2;
+const majority_assembly = std.fmt.comptimePrint("vpternlogq ${d}, %[c], %[b], %[a]", .{majority_truth_table});
+
+/// Majority of words of count lanes, one vpternlogq per native register.
+inline fn majorityTernary(comptime count: usize, a: @Vector(count, u64), b: @Vector(count, u64), c: @Vector(count, u64)) @Vector(count, u64) {
+    comptime assert(ternary_logic_comptime);
+    comptime assert(count >= ternary_lanes_min);
+    if (count * word_bits <= native_vector_bits) {
+        return asm (majority_assembly
+            : [out] "=v" (-> @Vector(count, u64)),
+            : [a] "0" (a),
+              [b] "v" (b),
+              [c] "v" (c),
+        );
+    }
+    const half = count / 2;
+    const low_lanes = comptime halfMask(half, 0);
+    const high_lanes = comptime halfMask(half, half);
+    const low = majorityTernary(half, @shuffle(u64, a, undefined, low_lanes), @shuffle(u64, b, undefined, low_lanes), @shuffle(u64, c, undefined, low_lanes));
+    const high = majorityTernary(half, @shuffle(u64, a, undefined, high_lanes), @shuffle(u64, b, undefined, high_lanes), @shuffle(u64, c, undefined, high_lanes));
+    return @shuffle(u64, low, high, concatMask(half));
+}
+
+fn halfMask(comptime half: usize, comptime first: usize) [half]i32 {
+    var mask: [half]i32 = undefined;
+    for (&mask, 0..) |*lane, index| lane.* = @intCast(first + index);
+    return mask;
+}
+
+fn concatMask(comptime half: usize) [2 * half]i32 {
+    var mask: [2 * half]i32 = undefined;
+    for (&mask, 0..) |*lane, index| lane.* = if (index < half) @intCast(index) else ~@as(i32, @intCast(index - half));
+    return mask;
 }
 
 const testing = std.testing;
