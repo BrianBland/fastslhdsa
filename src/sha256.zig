@@ -5,6 +5,7 @@ pub const backend = @import("sha256/backend.zig");
 pub const x86 = @import("sha256/x86.zig");
 pub const aarch64 = @import("sha256/aarch64.zig");
 pub const multi = @import("sha256/multi.zig");
+pub const scheduled = @import("sha256/scheduled.zig");
 
 pub const block_bytes = 64;
 pub const digest_bytes = 32;
@@ -183,4 +184,5 @@ test {
     _ = x86;
     _ = aarch64;
     _ = multi;
+    _ = scheduled;
 }

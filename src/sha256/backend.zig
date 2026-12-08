@@ -4,6 +4,7 @@ const std = @import("std");
 const sha256 = @import("../sha256.zig");
 const x86 = @import("x86.zig");
 const aarch64 = @import("aarch64.zig");
+const scheduled = @import("scheduled.zig");
 const options = @import("sha256_options");
 
 /// -Dsha256_backend as given: auto, or the backend tests and benchmarks force.
@@ -12,6 +13,9 @@ pub const requested_name: []const u8 = @tagName(options.backend);
 /// single-stream compression is portable too.
 pub const hardware_allowed = !std.mem.eql(u8, requested_name, "portable") and
     !std.mem.eql(u8, requested_name, "avx2");
+/// SIMD multi-block message scheduling runs on x86_64 AVX-512/AVX2 builds lacking SHA-NI
+/// unless the portable backend was explicitly requested.
+pub const scheduled_allowed = !std.mem.eql(u8, requested_name, "portable");
 
 pub const Backend = enum {
     portable,
@@ -62,7 +66,15 @@ pub fn compressBlocksWith(
 ) void {
     comptime std.debug.assert(compiles(backend));
     switch (backend) {
-        .portable => for (blocks) |*block| sha256.compressPortable(state, block),
+        .portable => {
+            if (comptime scheduled_allowed and scheduled.enabled_comptime) {
+                if (blocks.len >= scheduled.blocks_min) {
+                    scheduled.compressBlocks(state, blocks);
+                    return;
+                }
+            }
+            for (blocks) |*block| sha256.compressPortable(state, block);
+        },
         .x86_sha_ni => if (x86.compiles) x86.compressMany(state, blocks) else unreachable,
         .aarch64_sha2 => if (aarch64.compiles) aarch64.compressMany(state, blocks) else unreachable,
     }

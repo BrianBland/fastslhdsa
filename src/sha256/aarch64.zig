@@ -220,6 +220,7 @@ fn expectStreamsMatchPortable(comptime stream_count: usize, random: std.Random) 
 }
 
 test "sha2 extension single and interleaved streams match portable" {
+    if (!compiles) return error.SkipZigTest;
     try skipUnlessSupported();
     var prng = std.Random.DefaultPrng.init(test_seed);
     const random = prng.random();
