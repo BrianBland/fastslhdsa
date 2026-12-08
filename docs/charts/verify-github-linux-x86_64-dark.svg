@@ -13,33 +13,33 @@
 <text x="36" y="220" fill="#ffffffa3" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Verification time (µs)</text>
 <rect x="217.14" y="170.49" width="48" height="199.51" fill="#7498fb"/>
 <text x="241.14" y="164.49" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">39.9</text>
-<rect x="267.14" y="169.26" width="48" height="200.74" fill="#7498fb"/>
-<text x="291.14" y="163.26" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">40.1</text>
-<rect x="317.14" y="165.67" width="48" height="204.33" fill="#7498fb"/>
-<text x="341.14" y="159.67" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">40.9</text>
+<rect x="267.14" y="165.67" width="48" height="204.33" fill="#7498fb"/>
+<text x="291.14" y="159.67" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">40.9</text>
+<rect x="317.14" y="169.26" width="48" height="200.74" fill="#7498fb"/>
+<text x="341.14" y="163.26" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">40.1</text>
 <rect x="367.14" y="166.5" width="48" height="203.5" fill="#7498fb"/>
 <text x="391.14" y="160.5" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">40.7</text>
 <rect x="417.14" y="169.12" width="48" height="200.88" fill="#7498fb"/>
 <text x="441.14" y="163.12" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">40.2</text>
-<rect x="467.14" y="170.91" width="48" height="199.09" fill="#7498fb"/>
-<text x="491.14" y="164.91" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">39.8</text>
+<rect x="467.14" y="156.97" width="48" height="213.03" fill="#7498fb"/>
+<text x="491.14" y="150.97" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">42.6</text>
 <rect x="517.14" y="158.66" width="48" height="211.34" fill="#7498fb"/>
 <text x="541.14" y="152.66" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">42.3</text>
-<rect x="567.14" y="169.57" width="48" height="200.43" fill="#7498fb"/>
-<text x="591.14" y="163.57" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">40.1</text>
-<rect x="617.14" y="170.53" width="48" height="199.47" fill="#7498fb"/>
-<text x="641.14" y="164.53" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">39.9</text>
-<rect x="667.14" y="156.97" width="48" height="213.03" fill="#7498fb"/>
-<text x="691.14" y="150.97" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">42.6</text>
+<rect x="567.14" y="170.53" width="48" height="199.47" fill="#7498fb"/>
+<text x="591.14" y="164.53" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">39.9</text>
+<rect x="617.14" y="169.57" width="48" height="200.43" fill="#7498fb"/>
+<text x="641.14" y="163.57" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">40.1</text>
+<rect x="667.14" y="170.91" width="48" height="199.09" fill="#7498fb"/>
+<text x="691.14" y="164.91" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">39.8</text>
 <text x="241.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Zig</text>
-<text x="291.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Rust</text>
-<text x="341.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Swift</text>
+<text x="291.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Swift</text>
+<text x="341.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Rust</text>
 <text x="391.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Go</text>
 <text x="441.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">C</text>
-<text x="491.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Java</text>
+<text x="491.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Python</text>
 <text x="541.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Ruby</text>
-<text x="591.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">C#</text>
-<text x="641.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Node.js</text>
-<text x="691.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Python</text>
+<text x="591.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Node.js</text>
+<text x="641.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">C#</text>
+<text x="691.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Java</text>
 <text x="466.14" y="420" fill="#ffffffa3" font-size="12" font-weight="500" text-anchor="middle">Language</text>
 </svg>

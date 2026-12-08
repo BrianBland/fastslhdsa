@@ -2,134 +2,26 @@
   "platform": "linux-x86_64-xeon-8488c",
   "cpu": "Intel(R) Xeon(R) Platinum 8488C",
   "cores": 192,
-  "library_commit": "6a89d10",
+  "library_commit": "e627abd",
   "parameter_set": "SLH-DSA-SHA2-128s",
-  "date": "2026-12-05",
+  "date": "2026-12-08",
   "method": "wall clock per call; 32-byte message, empty context, hedged signing where offered; 3 interleaved rounds per phase, every library of the phase in each round; median and min over all samples; single-thread runs pinned to one CPU, multi-thread signing to 16 CPUs (cpus field)",
   "sessions": [
     {
       "session": "before",
-      "phase": "multi",
-      "cpus": "72-87",
-      "uptime": "03:06:06 up  2:45,  0 user,  load average: 19.46, 30.79, 33.03"
+      "phase": "all",
+      "cpus": "70",
+      "uptime": "22:15:10 up 47 min,  0 user,  load average: 3.99, 2.67, 1.91"
     },
     {
       "session": "after",
-      "phase": "multi",
-      "cpus": "72-87",
-      "uptime": "03:06:10 up  2:45,  0 user,  load average: 18.46, 30.40, 32.89"
-    },
-    {
-      "session": "before",
-      "phase": "single",
+      "phase": "all",
       "cpus": "70",
-      "uptime": "03:06:10 up  2:45,  0 user,  load average: 18.46, 30.40, 32.89"
-    },
-    {
-      "session": "after",
-      "phase": "single",
-      "cpus": "70",
-      "uptime": "03:07:40 up  2:47,  0 user,  load average: 8.06, 23.93, 30.37"
-    },
-    {
-      "session": "before",
-      "phase": "single",
-      "cpus": "70",
-      "uptime": "03:07:40 up  2:47,  0 user,  load average: 8.06, 23.93, 30.37"
-    },
-    {
-      "session": "after",
-      "phase": "single",
-      "cpus": "70",
-      "uptime": "03:09:10 up  2:48,  0 user,  load average: 21.62, 24.31, 29.90"
-    },
-    {
-      "session": "before",
-      "phase": "single",
-      "cpus": "70",
-      "uptime": "03:09:10 up  2:48,  0 user,  load average: 21.62, 24.31, 29.90"
-    },
-    {
-      "session": "after",
-      "phase": "single",
-      "cpus": "70",
-      "uptime": "03:10:41 up  2:50,  0 user,  load average: 10.14, 20.08, 27.90"
+      "uptime": "22:19:43 up 51 min,  0 user,  load average: 1.19, 1.79, 1.74"
     }
   ],
   "rows": [
     {
-      "library": "fastslhdsa Signer (2 cached layers)",
-      "version": "0.1.0",
-      "language": "Zig",
-      "hardened": true,
-      "threads": 16,
-      "cpus": "72-87",
-      "scenario": "sign",
-      "runs": 45,
-      "median_ms": 2.85,
-      "min_ms": 2.8453
-    },
-    {
-      "library": "fastslhdsa Signer without self-checks (benchmark build only)",
-      "version": "0.1.0",
-      "language": "Zig",
-      "hardened": false,
-      "threads": 16,
-      "cpus": "72-87",
-      "scenario": "sign",
-      "runs": 45,
-      "median_ms": 1.4409,
-      "min_ms": 1.4322
-    },
-    {
-      "library": "rust-pq parallel",
-      "version": "456f185",
-      "language": "Rust",
-      "hardened": false,
-      "threads": 16,
-      "cpus": "72-87",
-      "scenario": "sign",
-      "runs": 45,
-      "median_ms": 2.02,
-      "min_ms": 2.0062
-    },
-    {
-      "library": "rust-pq parallel (top-tree cache)",
-      "version": "456f185",
-      "language": "Rust",
-      "hardened": false,
-      "threads": 16,
-      "cpus": "72-87",
-      "scenario": "sign",
-      "runs": 45,
-      "median_ms": 2.0235,
-      "min_ms": 1.9823
-    },
-    {
-      "library": "conduition slh-experiments (simd, multithread)",
-      "version": "94bc2f5",
-      "language": "Rust",
-      "hardened": false,
-      "threads": 16,
-      "cpus": "72-87",
-      "scenario": "sign",
-      "runs": 45,
-      "median_ms": 31.9984,
-      "min_ms": 31.9433
-    },
-    {
-      "library": "Fluhrer parallel-sphincsplus",
-      "version": "e1f3b64",
-      "language": "C++",
-      "hardened": false,
-      "threads": 16,
-      "cpus": "72-87",
-      "scenario": "sign",
-      "runs": 45,
-      "median_ms": 4.2778,
-      "min_ms": 4.2454
-    },
-    {
       "library": "fastslhdsa",
       "version": "0.1.0",
       "language": "Zig",
@@ -138,8 +30,8 @@
       "cpus": "70",
       "scenario": "keygen",
       "runs": 15,
-      "median_ms": 3.8816,
-      "min_ms": 3.8778
+      "median_ms": 3.7233,
+      "min_ms": 3.7204
     },
     {
       "library": "fastslhdsa",
@@ -150,8 +42,8 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 59.3551,
-      "min_ms": 59.3205
+      "median_ms": 56.8327,
+      "min_ms": 56.77
     },
     {
       "library": "fastslhdsa",
@@ -162,58 +54,70 @@
       "cpus": "70",
       "scenario": "verify",
       "runs": 600,
-      "median_ms": 0.0412,
+      "median_ms": 0.0399,
+      "min_ms": 0.0394
+    },
+    {
+      "library": "fastslhdsa Signer (2 cached layers)",
+      "version": "0.1.0",
+      "language": "Zig",
+      "hardened": true,
+      "threads": 1,
+      "cpus": "70",
+      "scenario": "sign",
+      "runs": 45,
+      "median_ms": 42.5621,
+      "min_ms": 42.536
+    },
+    {
+      "library": "fastslhdsa Signer (2 cached layers)",
+      "version": "0.1.0",
+      "language": "Zig",
+      "hardened": true,
+      "threads": 16,
+      "cpus": "72-87",
+      "scenario": "sign",
+      "runs": 45,
+      "median_ms": 2.7263,
+      "min_ms": 2.7228
+    },
+    {
+      "library": "fastslhdsa without self-checks (benchmark build only)",
+      "version": "0.1.0",
+      "language": "Zig",
+      "hardened": false,
+      "threads": 1,
+      "cpus": "70",
+      "scenario": "keygen",
+      "runs": 15,
+      "median_ms": 3.7514,
+      "min_ms": 3.736
+    },
+    {
+      "library": "fastslhdsa without self-checks (benchmark build only)",
+      "version": "0.1.0",
+      "language": "Zig",
+      "hardened": false,
+      "threads": 1,
+      "cpus": "70",
+      "scenario": "sign",
+      "runs": 45,
+      "median_ms": 28.4645,
+      "min_ms": 28.4488
+    },
+    {
+      "library": "fastslhdsa without self-checks (benchmark build only)",
+      "version": "0.1.0",
+      "language": "Zig",
+      "hardened": false,
+      "threads": 1,
+      "cpus": "70",
+      "scenario": "verify",
+      "runs": 600,
+      "median_ms": 0.0406,
       "min_ms": 0.0403
     },
     {
-      "library": "fastslhdsa Signer (2 cached layers)",
-      "version": "0.1.0",
-      "language": "Zig",
-      "hardened": true,
-      "threads": 1,
-      "cpus": "70",
-      "scenario": "sign",
-      "runs": 45,
-      "median_ms": 44.6633,
-      "min_ms": 44.6433
-    },
-    {
-      "library": "fastslhdsa without self-checks (benchmark build only)",
-      "version": "0.1.0",
-      "language": "Zig",
-      "hardened": false,
-      "threads": 1,
-      "cpus": "70",
-      "scenario": "keygen",
-      "runs": 15,
-      "median_ms": 3.74,
-      "min_ms": 3.7352
-    },
-    {
-      "library": "fastslhdsa without self-checks (benchmark build only)",
-      "version": "0.1.0",
-      "language": "Zig",
-      "hardened": false,
-      "threads": 1,
-      "cpus": "70",
-      "scenario": "sign",
-      "runs": 45,
-      "median_ms": 28.6365,
-      "min_ms": 28.5895
-    },
-    {
-      "library": "fastslhdsa without self-checks (benchmark build only)",
-      "version": "0.1.0",
-      "language": "Zig",
-      "hardened": false,
-      "threads": 1,
-      "cpus": "70",
-      "scenario": "verify",
-      "runs": 600,
-      "median_ms": 0.0413,
-      "min_ms": 0.0388
-    },
-    {
       "library": "fastslhdsa Signer without self-checks (benchmark build only)",
       "version": "0.1.0",
       "language": "Zig",
@@ -222,8 +126,20 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 21.8117,
-      "min_ms": 21.7935
+      "median_ms": 21.5634,
+      "min_ms": 21.5532
+    },
+    {
+      "library": "fastslhdsa Signer without self-checks (benchmark build only)",
+      "version": "0.1.0",
+      "language": "Zig",
+      "hardened": false,
+      "threads": 16,
+      "cpus": "72-87",
+      "scenario": "sign",
+      "runs": 45,
+      "median_ms": 1.4325,
+      "min_ms": 1.424
     },
     {
       "library": "OpenSSL",
@@ -234,8 +150,8 @@
       "cpus": "70",
       "scenario": "keygen",
       "runs": 15,
-      "median_ms": 15.9419,
-      "min_ms": 15.9069
+      "median_ms": 15.928,
+      "min_ms": 15.8998
     },
     {
       "library": "OpenSSL",
@@ -246,56 +162,56 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 122.4821,
-      "min_ms": 121.7879
+      "median_ms": 121.9473,
+      "min_ms": 121.7761
     },
     {
       "library": "OpenSSL",
       "version": "4.1.1",
       "language": "C",
-      "hardened": false,
-      "threads": 1,
-      "cpus": "70",
-      "scenario": "verify",
-      "runs": 600,
-      "median_ms": 0.1247,
-      "min_ms": 0.1211
-    },
-    {
-      "library": "BoringSSL",
-      "version": "0.20261105.0",
-      "language": "C++",
-      "hardened": false,
-      "threads": 1,
-      "cpus": "70",
-      "scenario": "keygen",
-      "runs": 15,
-      "median_ms": 16.521,
-      "min_ms": 16.4781
-    },
-    {
-      "library": "BoringSSL",
-      "version": "0.20261105.0",
-      "language": "C++",
-      "hardened": false,
-      "threads": 1,
-      "cpus": "70",
-      "scenario": "sign",
-      "runs": 45,
-      "median_ms": 126.3477,
-      "min_ms": 125.358
-    },
-    {
-      "library": "BoringSSL",
-      "version": "0.20261105.0",
-      "language": "C++",
       "hardened": false,
       "threads": 1,
       "cpus": "70",
       "scenario": "verify",
       "runs": 600,
       "median_ms": 0.1207,
-      "min_ms": 0.1204
+      "min_ms": 0.1201
+    },
+    {
+      "library": "BoringSSL",
+      "version": "0.20261105.0",
+      "language": "C++",
+      "hardened": false,
+      "threads": 1,
+      "cpus": "70",
+      "scenario": "keygen",
+      "runs": 15,
+      "median_ms": 16.4107,
+      "min_ms": 16.3949
+    },
+    {
+      "library": "BoringSSL",
+      "version": "0.20261105.0",
+      "language": "C++",
+      "hardened": false,
+      "threads": 1,
+      "cpus": "70",
+      "scenario": "sign",
+      "runs": 45,
+      "median_ms": 125.5127,
+      "min_ms": 124.995
+    },
+    {
+      "library": "BoringSSL",
+      "version": "0.20261105.0",
+      "language": "C++",
+      "hardened": false,
+      "threads": 1,
+      "cpus": "70",
+      "scenario": "verify",
+      "runs": 600,
+      "median_ms": 0.1235,
+      "min_ms": 0.1148
     },
     {
       "library": "wolfSSL",
@@ -306,8 +222,8 @@
       "cpus": "70",
       "scenario": "keygen",
       "runs": 15,
-      "median_ms": 24.1891,
-      "min_ms": 24.1398
+      "median_ms": 24.6098,
+      "min_ms": 24.0275
     },
     {
       "library": "wolfSSL",
@@ -318,8 +234,8 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 184.07,
-      "min_ms": 182.913
+      "median_ms": 182.9475,
+      "min_ms": 182.0503
     },
     {
       "library": "wolfSSL",
@@ -330,7 +246,7 @@
       "cpus": "70",
       "scenario": "verify",
       "runs": 600,
-      "median_ms": 0.1761,
+      "median_ms": 0.1807,
       "min_ms": 0.1686
     },
     {
@@ -342,8 +258,8 @@
       "cpus": "70",
       "scenario": "keygen",
       "runs": 15,
-      "median_ms": 31.1161,
-      "min_ms": 31.0603
+      "median_ms": 31.1374,
+      "min_ms": 30.9866
     },
     {
       "library": "Botan",
@@ -354,8 +270,8 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 236.2029,
-      "min_ms": 235.7623
+      "median_ms": 236.5591,
+      "min_ms": 235.6765
     },
     {
       "library": "Botan",
@@ -366,8 +282,8 @@
       "cpus": "70",
       "scenario": "verify",
       "runs": 600,
-      "median_ms": 0.2481,
-      "min_ms": 0.2423
+      "median_ms": 0.2428,
+      "min_ms": 0.2375
     },
     {
       "library": "liboqs",
@@ -378,8 +294,8 @@
       "cpus": "70",
       "scenario": "keygen",
       "runs": 15,
-      "median_ms": 57.4727,
-      "min_ms": 56.6628
+      "median_ms": 57.1432,
+      "min_ms": 55.7819
     },
     {
       "library": "liboqs",
@@ -390,8 +306,8 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 438.7697,
-      "min_ms": 433.7702
+      "median_ms": 437.1242,
+      "min_ms": 431.0774
     },
     {
       "library": "liboqs",
@@ -402,8 +318,8 @@
       "cpus": "70",
       "scenario": "verify",
       "runs": 600,
-      "median_ms": 0.442,
-      "min_ms": 0.3793
+      "median_ms": 0.4444,
+      "min_ms": 0.3846
     },
     {
       "library": "PQClean clean",
@@ -414,8 +330,8 @@
       "cpus": "70",
       "scenario": "keygen",
       "runs": 15,
-      "median_ms": 64.8844,
-      "min_ms": 64.5308
+      "median_ms": 64.6893,
+      "min_ms": 64.5398
     },
     {
       "library": "PQClean clean",
@@ -426,8 +342,8 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 492.7935,
-      "min_ms": 491.1123
+      "median_ms": 491.5617,
+      "min_ms": 491.121
     },
     {
       "library": "PQClean clean",
@@ -438,8 +354,8 @@
       "cpus": "70",
       "scenario": "verify",
       "runs": 600,
-      "median_ms": 0.4756,
-      "min_ms": 0.4638
+      "median_ms": 0.4993,
+      "min_ms": 0.49
     },
     {
       "library": "PQClean avx2",
@@ -450,8 +366,8 @@
       "cpus": "70",
       "scenario": "keygen",
       "runs": 15,
-      "median_ms": 18.9257,
-      "min_ms": 18.9014
+      "median_ms": 18.6465,
+      "min_ms": 18.6126
     },
     {
       "library": "PQClean avx2",
@@ -462,8 +378,8 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 143.6269,
-      "min_ms": 143.4565
+      "median_ms": 141.6918,
+      "min_ms": 141.5132
     },
     {
       "library": "PQClean avx2",
@@ -474,8 +390,8 @@
       "cpus": "70",
       "scenario": "verify",
       "runs": 600,
-      "median_ms": 0.2206,
-      "min_ms": 0.2187
+      "median_ms": 0.2185,
+      "min_ms": 0.217
     },
     {
       "library": "SPHINCS+ ref",
@@ -486,8 +402,8 @@
       "cpus": "70",
       "scenario": "keygen",
       "runs": 15,
-      "median_ms": 59.0935,
-      "min_ms": 58.9274
+      "median_ms": 58.926,
+      "min_ms": 58.8084
     },
     {
       "library": "SPHINCS+ ref",
@@ -498,8 +414,8 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 448.7241,
-      "min_ms": 447.7383
+      "median_ms": 447.169,
+      "min_ms": 446.038
     },
     {
       "library": "SPHINCS+ ref",
@@ -510,8 +426,8 @@
       "cpus": "70",
       "scenario": "verify",
       "runs": 600,
-      "median_ms": 0.4414,
-      "min_ms": 0.4169
+      "median_ms": 0.4618,
+      "min_ms": 0.4289
     },
     {
       "library": "SPHINCS+ sha2-avx2",
@@ -522,8 +438,8 @@
       "cpus": "70",
       "scenario": "keygen",
       "runs": 15,
-      "median_ms": 11.9479,
-      "min_ms": 11.8094
+      "median_ms": 11.7708,
+      "min_ms": 11.7591
     },
     {
       "library": "SPHINCS+ sha2-avx2",
@@ -534,8 +450,8 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 89.6762,
-      "min_ms": 89.3352
+      "median_ms": 89.3106,
+      "min_ms": 89.2542
     },
     {
       "library": "SPHINCS+ sha2-avx2",
@@ -546,8 +462,8 @@
       "cpus": "70",
       "scenario": "verify",
       "runs": 600,
-      "median_ms": 0.1547,
-      "min_ms": 0.1533
+      "median_ms": 0.1532,
+      "min_ms": 0.1507
     },
     {
       "library": "slhdsa-c",
@@ -558,8 +474,8 @@
       "cpus": "70",
       "scenario": "keygen",
       "runs": 15,
-      "median_ms": 58.1032,
-      "min_ms": 56.6877
+      "median_ms": 56.9856,
+      "min_ms": 54.8987
     },
     {
       "library": "slhdsa-c",
@@ -570,8 +486,8 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 433.8283,
-      "min_ms": 424.173
+      "median_ms": 432.1746,
+      "min_ms": 423.7542
     },
     {
       "library": "slhdsa-c",
@@ -582,8 +498,8 @@
       "cpus": "70",
       "scenario": "verify",
       "runs": 600,
-      "median_ms": 0.433,
-      "min_ms": 0.3801
+      "median_ms": 0.408,
+      "min_ms": 0.3663
     },
     {
       "library": "rust-pq",
@@ -594,8 +510,8 @@
       "cpus": "70",
       "scenario": "keygen",
       "runs": 15,
-      "median_ms": 3.8062,
-      "min_ms": 3.802
+      "median_ms": 3.7215,
+      "min_ms": 3.709
     },
     {
       "library": "rust-pq",
@@ -606,8 +522,8 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 29.6693,
-      "min_ms": 28.7654
+      "median_ms": 29.4523,
+      "min_ms": 29.4183
     },
     {
       "library": "rust-pq",
@@ -618,8 +534,8 @@
       "cpus": "70",
       "scenario": "verify",
       "runs": 600,
-      "median_ms": 0.0407,
-      "min_ms": 0.0401
+      "median_ms": 0.0421,
+      "min_ms": 0.0417
     },
     {
       "library": "rust-pq (top-tree cache)",
@@ -630,8 +546,32 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 25.4856,
-      "min_ms": 25.4642
+      "median_ms": 25.8172,
+      "min_ms": 25.639
+    },
+    {
+      "library": "rust-pq parallel",
+      "version": "456f185",
+      "language": "Rust",
+      "hardened": false,
+      "threads": 16,
+      "cpus": "72-87",
+      "scenario": "sign",
+      "runs": 45,
+      "median_ms": 2.0348,
+      "min_ms": 2.0146
+    },
+    {
+      "library": "rust-pq parallel (top-tree cache)",
+      "version": "456f185",
+      "language": "Rust",
+      "hardened": false,
+      "threads": 16,
+      "cpus": "72-87",
+      "scenario": "sign",
+      "runs": 45,
+      "median_ms": 2.023,
+      "min_ms": 1.9805
     },
     {
       "library": "RustCrypto slh-dsa",
@@ -642,8 +582,8 @@
       "cpus": "70",
       "scenario": "keygen",
       "runs": 15,
-      "median_ms": 19.7103,
-      "min_ms": 19.6826
+      "median_ms": 19.6791,
+      "min_ms": 19.2665
     },
     {
       "library": "RustCrypto slh-dsa",
@@ -654,8 +594,8 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 150.649,
-      "min_ms": 149.4544
+      "median_ms": 149.6994,
+      "min_ms": 142.6606
     },
     {
       "library": "RustCrypto slh-dsa",
@@ -666,8 +606,8 @@
       "cpus": "70",
       "scenario": "verify",
       "runs": 600,
-      "median_ms": 0.1607,
-      "min_ms": 0.1501
+      "median_ms": 0.1515,
+      "min_ms": 0.1489
     },
     {
       "library": "fips205 (Rust crate)",
@@ -678,8 +618,8 @@
       "cpus": "70",
       "scenario": "keygen",
       "runs": 15,
-      "median_ms": 28.6596,
-      "min_ms": 28.6212
+      "median_ms": 28.5448,
+      "min_ms": 28.2685
     },
     {
       "library": "fips205 (Rust crate)",
@@ -690,8 +630,8 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 221.4579,
-      "min_ms": 221.2779
+      "median_ms": 222.7205,
+      "min_ms": 220.6831
     },
     {
       "library": "fips205 (Rust crate)",
@@ -702,8 +642,8 @@
       "cpus": "70",
       "scenario": "verify",
       "runs": 600,
-      "median_ms": 0.215,
-      "min_ms": 0.2134
+      "median_ms": 0.2212,
+      "min_ms": 0.2086
     },
     {
       "library": "conduition slh-experiments (simd)",
@@ -714,8 +654,8 @@
       "cpus": "70",
       "scenario": "keygen",
       "runs": 15,
-      "median_ms": 7.6714,
-      "min_ms": 7.6556
+      "median_ms": 7.6729,
+      "min_ms": 7.6576
     },
     {
       "library": "conduition slh-experiments (simd)",
@@ -726,8 +666,8 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 58.0716,
-      "min_ms": 58.0253
+      "median_ms": 58.0089,
+      "min_ms": 57.9303
     },
     {
       "library": "conduition slh-experiments (simd)",
@@ -738,8 +678,8 @@
       "cpus": "70",
       "scenario": "verify",
       "runs": 600,
-      "median_ms": 0.3463,
-      "min_ms": 0.3222
+      "median_ms": 0.3471,
+      "min_ms": 0.3299
     },
     {
       "library": "conduition slh-experiments (simd, root-tree cache)",
@@ -750,8 +690,20 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 50.529,
-      "min_ms": 50.467
+      "median_ms": 50.4468,
+      "min_ms": 50.4057
+    },
+    {
+      "library": "conduition slh-experiments (simd, multithread)",
+      "version": "94bc2f5",
+      "language": "Rust",
+      "hardened": false,
+      "threads": 16,
+      "cpus": "72-87",
+      "scenario": "sign",
+      "runs": 45,
+      "median_ms": 32.0435,
+      "min_ms": 31.9402
     },
     {
       "library": "Fluhrer parallel-sphincsplus",
@@ -762,8 +714,8 @@
       "cpus": "70",
       "scenario": "keygen",
       "runs": 15,
-      "median_ms": 8.0082,
-      "min_ms": 7.9956
+      "median_ms": 7.9931,
+      "min_ms": 7.9801
     },
     {
       "library": "Fluhrer parallel-sphincsplus",
@@ -774,8 +726,8 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 60.8909,
-      "min_ms": 60.8373
+      "median_ms": 60.8398,
+      "min_ms": 60.8021
     },
     {
       "library": "Fluhrer parallel-sphincsplus",
@@ -786,8 +738,20 @@
       "cpus": "70",
       "scenario": "verify",
       "runs": 600,
-      "median_ms": 0.0962,
-      "min_ms": 0.0926
+      "median_ms": 0.0935,
+      "min_ms": 0.0918
+    },
+    {
+      "library": "Fluhrer parallel-sphincsplus",
+      "version": "e1f3b64",
+      "language": "C++",
+      "hardened": false,
+      "threads": 16,
+      "cpus": "72-87",
+      "scenario": "sign",
+      "runs": 45,
+      "median_ms": 4.2998,
+      "min_ms": 4.2526
     },
     {
       "library": "CIRCL",
@@ -798,8 +762,8 @@
       "cpus": "70",
       "scenario": "keygen",
       "runs": 15,
-      "median_ms": 34.5271,
-      "min_ms": 34.4893
+      "median_ms": 34.4578,
+      "min_ms": 34.4301
     },
     {
       "library": "CIRCL",
@@ -810,8 +774,8 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 280.5475,
-      "min_ms": 280.2487
+      "median_ms": 280.1369,
+      "min_ms": 279.9673
     },
     {
       "library": "CIRCL",
@@ -822,8 +786,8 @@
       "cpus": "70",
       "scenario": "verify",
       "runs": 600,
-      "median_ms": 0.2677,
-      "min_ms": 0.2486
+      "median_ms": 0.2608,
+      "min_ms": 0.2503
     },
     {
       "library": "Bouncy Castle Java",
@@ -834,8 +798,8 @@
       "cpus": "70",
       "scenario": "keygen",
       "runs": 15,
-      "median_ms": 93.3252,
-      "min_ms": 92.5384
+      "median_ms": 93.7107,
+      "min_ms": 91.7298
     },
     {
       "library": "Bouncy Castle Java",
@@ -846,8 +810,8 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 691.2196,
-      "min_ms": 669.2791
+      "median_ms": 685.9437,
+      "min_ms": 663.9608
     },
     {
       "library": "Bouncy Castle Java",
@@ -858,8 +822,8 @@
       "cpus": "70",
       "scenario": "verify",
       "runs": 600,
-      "median_ms": 0.7466,
-      "min_ms": 0.7058
+      "median_ms": 0.7184,
+      "min_ms": 0.6758
     },
     {
       "library": "PyCryptodome",
@@ -870,8 +834,8 @@
       "cpus": "70",
       "scenario": "keygen",
       "runs": 15,
-      "median_ms": 10.6055,
-      "min_ms": 10.5747
+      "median_ms": 10.5677,
+      "min_ms": 10.5332
     },
     {
       "library": "PyCryptodome",
@@ -882,8 +846,8 @@
       "cpus": "70",
       "scenario": "sign",
       "runs": 45,
-      "median_ms": 82.1191,
-      "min_ms": 81.8113
+      "median_ms": 81.6947,
+      "min_ms": 81.5703
     },
     {
       "library": "PyCryptodome",
@@ -894,8 +858,8 @@
       "cpus": "70",
       "scenario": "verify",
       "runs": 600,
-      "median_ms": 0.8494,
-      "min_ms": 0.8266
+      "median_ms": 0.8585,
+      "min_ms": 0.835
     }
   ]
 }

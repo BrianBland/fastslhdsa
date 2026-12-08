@@ -21,24 +21,24 @@
 <text x="366.14" y="134.39" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">61.2</text>
 <rect x="392.14" y="140.66" width="48" height="229.34" fill="#7498fb"/>
 <text x="416.14" y="134.66" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">61.2</text>
-<rect x="442.14" y="133.53" width="48" height="236.47" fill="#7498fb"/>
-<text x="466.14" y="127.53" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">63.1</text>
+<rect x="442.14" y="125.34" width="48" height="244.66" fill="#7498fb"/>
+<text x="466.14" y="119.34" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">65.2</text>
 <rect x="492.14" y="119.12" width="48" height="250.88" fill="#7498fb"/>
 <text x="516.14" y="113.12" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">66.9</text>
-<rect x="542.14" y="133.7" width="48" height="236.3" fill="#7498fb"/>
-<text x="566.14" y="127.7" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">63.0</text>
-<rect x="592.14" y="140.63" width="48" height="229.37" fill="#7498fb"/>
-<text x="616.14" y="134.63" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">61.2</text>
-<rect x="642.14" y="125.34" width="48" height="244.66" fill="#7498fb"/>
-<text x="666.14" y="119.34" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">65.2</text>
+<rect x="542.14" y="140.63" width="48" height="229.37" fill="#7498fb"/>
+<text x="566.14" y="134.63" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">61.2</text>
+<rect x="592.14" y="133.7" width="48" height="236.3" fill="#7498fb"/>
+<text x="616.14" y="127.7" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">63.0</text>
+<rect x="642.14" y="133.53" width="48" height="236.47" fill="#7498fb"/>
+<text x="666.14" y="127.53" fill="#ffffffa3" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">63.1</text>
 <text x="266.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Zig</text>
 <text x="316.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Rust</text>
 <text x="366.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Go</text>
 <text x="416.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">C</text>
-<text x="466.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Java</text>
+<text x="466.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Python</text>
 <text x="516.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Ruby</text>
-<text x="566.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">C#</text>
-<text x="616.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Node.js</text>
-<text x="666.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Python</text>
+<text x="566.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Node.js</text>
+<text x="616.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">C#</text>
+<text x="666.14" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">Java</text>
 <text x="466.14" y="420" fill="#ffffffa3" font-size="12" font-weight="500" text-anchor="middle">Language</text>
 </svg>

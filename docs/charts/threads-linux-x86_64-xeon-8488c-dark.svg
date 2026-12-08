@@ -11,25 +11,25 @@
 <line x1="76.28" y1="70" x2="856" y2="70" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
 <text x="66.28" y="74" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">60</text>
 <text x="36" y="220" fill="#ffffffa3" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Signing time (ms)</text>
-<polyline points="121.37,153.95 207.57,261.54 293.76,315.69 379.95,342.57 466.14,356.2 552.33,361.95 638.52,363.78 724.71,363.7 810.9,363.74" fill="none" stroke="#7498fb" stroke-width="2" stroke-linejoin="round"/>
-<circle cx="121.37" cy="153.95" r="3.5" fill="#7498fb"/>
-<text x="128.37" y="146.95" fill="#ffffffa3" font-size="12" font-variant-numeric="tabular-nums">43.2</text>
-<circle cx="207.57" cy="261.54" r="3.5" fill="#7498fb"/>
-<text x="214.57" y="254.54" fill="#ffffffa3" font-size="12" font-variant-numeric="tabular-nums">21.7</text>
-<circle cx="293.76" cy="315.69" r="3.5" fill="#7498fb"/>
-<text x="300.76" y="308.69" fill="#ffffffa3" font-size="12" font-variant-numeric="tabular-nums">10.9</text>
-<circle cx="379.95" cy="342.57" r="3.5" fill="#7498fb"/>
-<text x="386.95" y="335.57" fill="#ffffffa3" font-size="12" font-variant-numeric="tabular-nums">5.49</text>
-<circle cx="466.14" cy="356.2" r="3.5" fill="#7498fb"/>
-<text x="473.14" y="349.2" fill="#ffffffa3" font-size="12" font-variant-numeric="tabular-nums">2.76</text>
-<circle cx="552.33" cy="361.95" r="3.5" fill="#7498fb"/>
-<text x="559.33" y="354.95" fill="#ffffffa3" font-size="12" font-variant-numeric="tabular-nums">1.61</text>
-<circle cx="638.52" cy="363.78" r="3.5" fill="#7498fb"/>
-<text x="645.52" y="356.78" fill="#ffffffa3" font-size="12" font-variant-numeric="tabular-nums">1.24</text>
-<circle cx="724.71" cy="363.7" r="3.5" fill="#7498fb"/>
-<text x="731.71" y="356.7" fill="#ffffffa3" font-size="12" font-variant-numeric="tabular-nums">1.26</text>
-<circle cx="810.9" cy="363.74" r="3.5" fill="#7498fb"/>
-<text x="817.9" y="356.74" fill="#ffffffa3" font-size="12" font-variant-numeric="tabular-nums">1.25</text>
+<polyline points="121.37,156.48 207.57,262.99 293.76,316.32 379.95,342.99 466.14,356.38 552.33,362.05 638.52,363.89 724.71,363.84 810.9,363.85" fill="none" stroke="#7498fb" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="121.37" cy="156.48" r="3.5" fill="#7498fb"/>
+<text x="128.37" y="149.48" fill="#ffffffa3" font-size="12" font-variant-numeric="tabular-nums">42.7</text>
+<circle cx="207.57" cy="262.99" r="3.5" fill="#7498fb"/>
+<text x="214.57" y="255.99" fill="#ffffffa3" font-size="12" font-variant-numeric="tabular-nums">21.4</text>
+<circle cx="293.76" cy="316.32" r="3.5" fill="#7498fb"/>
+<text x="300.76" y="309.32" fill="#ffffffa3" font-size="12" font-variant-numeric="tabular-nums">10.7</text>
+<circle cx="379.95" cy="342.99" r="3.5" fill="#7498fb"/>
+<text x="386.95" y="335.99" fill="#ffffffa3" font-size="12" font-variant-numeric="tabular-nums">5.40</text>
+<circle cx="466.14" cy="356.38" r="3.5" fill="#7498fb"/>
+<text x="473.14" y="349.38" fill="#ffffffa3" font-size="12" font-variant-numeric="tabular-nums">2.72</text>
+<circle cx="552.33" cy="362.05" r="3.5" fill="#7498fb"/>
+<text x="559.33" y="355.05" fill="#ffffffa3" font-size="12" font-variant-numeric="tabular-nums">1.59</text>
+<circle cx="638.52" cy="363.89" r="3.5" fill="#7498fb"/>
+<text x="645.52" y="356.89" fill="#ffffffa3" font-size="12" font-variant-numeric="tabular-nums">1.22</text>
+<circle cx="724.71" cy="363.84" r="3.5" fill="#7498fb"/>
+<text x="731.71" y="356.84" fill="#ffffffa3" font-size="12" font-variant-numeric="tabular-nums">1.23</text>
+<circle cx="810.9" cy="363.85" r="3.5" fill="#7498fb"/>
+<text x="817.9" y="356.85" fill="#ffffffa3" font-size="12" font-variant-numeric="tabular-nums">1.23</text>
 <text x="121.37" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">1</text>
 <text x="207.57" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">2</text>
 <text x="293.76" y="392" fill="#ffffff85" font-size="12" text-anchor="middle">4</text>

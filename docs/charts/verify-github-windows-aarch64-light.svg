@@ -17,23 +17,23 @@
 <text x="344.71" y="333.05" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">61.9</text>
 <rect x="370.71" y="339.25" width="48" height="30.75" fill="#4471ed"/>
 <text x="394.71" y="333.25" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">61.5</text>
-<rect x="420.71" y="338.45" width="48" height="31.55" fill="#4471ed"/>
-<text x="444.71" y="332.45" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">63.1</text>
+<rect x="420.71" y="338.4" width="48" height="31.6" fill="#4471ed"/>
+<text x="444.71" y="332.4" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">63.2</text>
 <rect x="470.71" y="335.85" width="48" height="34.15" fill="#4471ed"/>
 <text x="494.71" y="329.85" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">68.3</text>
-<rect x="520.71" y="338.85" width="48" height="31.15" fill="#4471ed"/>
-<text x="544.71" y="332.85" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">62.3</text>
-<rect x="570.71" y="339.55" width="48" height="30.45" fill="#4471ed"/>
-<text x="594.71" y="333.55" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">60.9</text>
-<rect x="620.71" y="338.4" width="48" height="31.6" fill="#4471ed"/>
-<text x="644.71" y="332.4" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">63.2</text>
+<rect x="520.71" y="339.55" width="48" height="30.45" fill="#4471ed"/>
+<text x="544.71" y="333.55" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">60.9</text>
+<rect x="570.71" y="338.85" width="48" height="31.15" fill="#4471ed"/>
+<text x="594.71" y="332.85" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">62.3</text>
+<rect x="620.71" y="338.45" width="48" height="31.55" fill="#4471ed"/>
+<text x="644.71" y="332.45" fill="#0000008f" font-size="12" text-anchor="middle" font-variant-numeric="tabular-nums">63.1</text>
 <text x="294.71" y="392" fill="#00000066" font-size="12" text-anchor="middle">Zig</text>
 <text x="344.71" y="392" fill="#00000066" font-size="12" text-anchor="middle">Rust</text>
 <text x="394.71" y="392" fill="#00000066" font-size="12" text-anchor="middle">C</text>
-<text x="444.71" y="392" fill="#00000066" font-size="12" text-anchor="middle">Java</text>
+<text x="444.71" y="392" fill="#00000066" font-size="12" text-anchor="middle">Python</text>
 <text x="494.71" y="392" fill="#00000066" font-size="12" text-anchor="middle">Ruby</text>
-<text x="544.71" y="392" fill="#00000066" font-size="12" text-anchor="middle">C#</text>
-<text x="594.71" y="392" fill="#00000066" font-size="12" text-anchor="middle">Node.js</text>
-<text x="644.71" y="392" fill="#00000066" font-size="12" text-anchor="middle">Python</text>
+<text x="544.71" y="392" fill="#00000066" font-size="12" text-anchor="middle">Node.js</text>
+<text x="594.71" y="392" fill="#00000066" font-size="12" text-anchor="middle">C#</text>
+<text x="644.71" y="392" fill="#00000066" font-size="12" text-anchor="middle">Java</text>
 <text x="469.71" y="420" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle">Language</text>
 </svg>

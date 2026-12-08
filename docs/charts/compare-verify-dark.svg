@@ -15,41 +15,41 @@
 <line x1="86.99" y1="70" x2="856" y2="70" stroke="#ffffff14" stroke-width="1" stroke-dasharray="2 4"/>
 <text x="76.99" y="74" fill="#ffffff85" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">1</text>
 <text x="36" y="220" fill="#ffffffa3" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Verification time (ms, log scale)</text>
-<rect x="89.99" y="315.51" width="38.26" height="54.49" fill="#5c5c5c"/>
-<rect x="130.25" y="314.58" width="38.26" height="55.42" fill="#7498fb"/>
-<rect x="170.51" y="249.55" width="38.26" height="120.45" fill="#5c5c5c"/>
+<rect x="89.99" y="317.04" width="38.26" height="52.96" fill="#7498fb"/>
+<rect x="130.25" y="312.92" width="38.26" height="57.08" fill="#5c5c5c"/>
+<rect x="170.51" y="251.73" width="38.26" height="118.27" fill="#5c5c5c"/>
 <rect x="210.78" y="232.15" width="38.26" height="137.85" fill="#5c5c5c"/>
-<rect x="251.04" y="229.65" width="38.26" height="140.35" fill="#5c5c5c"/>
-<rect x="291.31" y="213.12" width="38.26" height="156.88" fill="#5c5c5c"/>
-<rect x="331.57" y="210.2" width="38.26" height="159.8" fill="#5c5c5c"/>
-<rect x="371.83" y="203.18" width="38.26" height="166.82" fill="#5c5c5c"/>
-<rect x="412.1" y="187.88" width="38.26" height="182.12" fill="#5c5c5c"/>
-<rect x="452.36" y="185.9" width="38.26" height="184.1" fill="#5c5c5c"/>
-<rect x="492.63" y="176.9" width="38.26" height="193.1" fill="#5c5c5c"/>
-<rect x="532.89" y="171.06" width="38.26" height="198.94" fill="#5c5c5c"/>
-<rect x="573.15" y="151.32" width="38.26" height="218.68" fill="#5c5c5c"/>
-<rect x="613.42" y="134.19" width="38.26" height="235.81" fill="#5c5c5c"/>
-<rect x="653.68" y="132.71" width="38.26" height="237.29" fill="#5c5c5c"/>
-<rect x="693.94" y="132.61" width="38.26" height="237.39" fill="#5c5c5c"/>
-<rect x="734.21" y="126.99" width="38.26" height="243.01" fill="#5c5c5c"/>
-<rect x="774.47" y="92.41" width="38.26" height="277.59" fill="#5c5c5c"/>
-<rect x="814.74" y="82.52" width="38.26" height="287.48" fill="#5c5c5c"/>
-<text x="113.12" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 113.12 384)">rust-pq</text>
-<text x="153.38" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 153.38 384)">fastslhdsa</text>
+<rect x="251.04" y="230.39" width="38.26" height="139.61" fill="#5c5c5c"/>
+<rect x="291.31" y="214.72" width="38.26" height="155.28" fill="#5c5c5c"/>
+<rect x="331.57" y="213.87" width="38.26" height="156.13" fill="#5c5c5c"/>
+<rect x="371.83" y="201.2" width="38.26" height="168.8" fill="#5c5c5c"/>
+<rect x="412.1" y="186.64" width="38.26" height="183.36" fill="#5c5c5c"/>
+<rect x="452.36" y="185.7" width="38.26" height="184.3" fill="#5c5c5c"/>
+<rect x="492.63" y="178.55" width="38.26" height="191.45" fill="#5c5c5c"/>
+<rect x="532.89" y="173.07" width="38.26" height="196.93" fill="#5c5c5c"/>
+<rect x="573.15" y="151.15" width="38.26" height="218.85" fill="#5c5c5c"/>
+<rect x="613.42" y="138.75" width="38.26" height="231.25" fill="#5c5c5c"/>
+<rect x="653.68" y="132.2" width="38.26" height="237.8" fill="#5c5c5c"/>
+<rect x="693.94" y="129.25" width="38.26" height="240.75" fill="#5c5c5c"/>
+<rect x="734.21" y="123.26" width="38.26" height="246.74" fill="#5c5c5c"/>
+<rect x="774.47" y="95.36" width="38.26" height="274.64" fill="#5c5c5c"/>
+<rect x="814.74" y="81.7" width="38.26" height="288.3" fill="#5c5c5c"/>
+<text x="113.12" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 113.12 384)">fastslhdsa</text>
+<text x="153.38" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 153.38 384)">rust-pq</text>
 <text x="193.65" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 193.65 384)">parallel-sphincsplus</text>
-<text x="233.91" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 233.91 384)">BoringSSL</text>
-<text x="274.17" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 274.17 384)">OpenSSL</text>
-<text x="314.44" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 314.44 384)">SPHINCS+ sha2-avx2</text>
-<text x="354.7" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 354.7 384)">RustCrypto slh-dsa</text>
+<text x="233.91" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 233.91 384)">OpenSSL</text>
+<text x="274.17" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 274.17 384)">BoringSSL</text>
+<text x="314.44" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 314.44 384)">RustCrypto slh-dsa</text>
+<text x="354.7" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 354.7 384)">SPHINCS+ sha2-avx2</text>
 <text x="394.97" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 394.97 384)">wolfSSL</text>
-<text x="435.23" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 435.23 384)">fips205 (Rust)</text>
-<text x="475.49" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 475.49 384)">PQClean avx2</text>
+<text x="435.23" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 435.23 384)">PQClean avx2</text>
+<text x="475.49" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 475.49 384)">fips205 (Rust)</text>
 <text x="515.76" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 515.76 384)">Botan</text>
 <text x="556.02" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 556.02 384)">CIRCL</text>
 <text x="596.28" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 596.28 384)">conduition</text>
 <text x="636.55" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 636.55 384)">slhdsa-c</text>
-<text x="676.81" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 676.81 384)">SPHINCS+ ref</text>
-<text x="717.08" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 717.08 384)">liboqs</text>
+<text x="676.81" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 676.81 384)">liboqs</text>
+<text x="717.08" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 717.08 384)">SPHINCS+ ref</text>
 <text x="757.34" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 757.34 384)">PQClean clean</text>
 <text x="797.6" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 797.6 384)">Bouncy Castle</text>
 <text x="837.87" y="384" fill="#ffffff85" font-size="12" text-anchor="end" transform="rotate(-45 837.87 384)">PyCryptodome</text>
