@@ -178,14 +178,26 @@ pub fn Hash(comptime p: Params) type {
             sha512.stateToDigestPrefix(&state, out);
         }
 
+        /// F, H or PRF: PK.seed || ADRS || inputs and both pad bytes fit one rate block of whole
+        /// lanes, so the padded block is the state and one permutation gives the output.
         fn shake(self: *const Self, address: *const Address, inputs: []const *const [n]u8, out: *[n]u8) void {
-            var hasher = Shake256.init();
-            var full: [address_mod.bytes_full]u8 = undefined;
-            address.toBytes(&full);
-            hasher.update(&self.pk_seed);
-            hasher.update(&full);
-            for (inputs) |input| hasher.update(input);
-            hasher.final(out);
+            comptime assert(n % keccak.lane_bytes == 0);
+            const used = n + address_mod.bytes_full + inputs.len * n;
+            assert(used < keccak.shake256_rate_bytes);
+            var block: [keccak.shake256_rate_bytes]u8 = @splat(0);
+            block[0..n].* = self.pk_seed;
+            address.toBytes(block[n..][0..address_mod.bytes_full]);
+            for (inputs, 0..) |input, index| block[n + address_mod.bytes_full + index * n ..][0..n].* = input.*;
+            block[used] = keccak.shake_domain_byte;
+            block[keccak.shake256_rate_bytes - 1] |= keccak.pad_last_byte;
+            var state: keccak.State = @splat(0);
+            for (state[0..keccak.shake256_rate_lanes], 0..) |*lane, index| {
+                lane.* = std.mem.readInt(u64, block[index * keccak.lane_bytes ..][0..keccak.lane_bytes], .little);
+            }
+            keccak.permute(&state);
+            for (0..n / keccak.lane_bytes) |index| {
+                std.mem.writeInt(u64, out[index * keccak.lane_bytes ..][0..keccak.lane_bytes], state[index], .little);
+            }
         }
 
         /// PRF_msg(SK.prf, opt_rand, M).
