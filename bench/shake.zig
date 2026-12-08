@@ -1,5 +1,6 @@
 //! zig build bench-shake -Doptimize=ReleaseFast [-- --set 128s|128f|192s|192f|256s|256f|all
-//! --op keygen|sign|scheduled|cached|verify|all --runs N --threads T --samples 0|1]:
+//! --op keygen|sign|scheduled|cached|verify|all --runs N --threads T --samples 0|1
+//! --message-bytes B]:
 //! SLH-DSA-SHAKE keygen, hardened signing on one thread, scheduled signing on T threads
 //! with and without the 2-layer key cache, and verification. Per operation: median and
 //! fastest wall time, TSC cycles, and the user-mode cycles and instructions of the calling
@@ -7,7 +8,8 @@
 //! these are the whole cost). Every signature is checked against the first one. --samples 1
 //! also prints every run, so interleaved invocations of two builds can be pooled. With
 //! -Dunsafe_unhardened_bench=true each signing operation also runs without its self-checks
-//! (sign_unh, scheduled_unh, cached_unh).
+//! (sign_unh, scheduled_unh, cached_unh). --message-bytes signs a B-byte message (at most
+//! 1 MiB) instead of the short default, so H_msg and PRF_msg absorb B bytes each.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -27,7 +29,10 @@ const runs_default = 9;
 const threads_default = 4;
 const cached_layers = 2;
 const verify_runs_per_run = 16;
-const message = "bench-shake message";
+const message_default = "bench-shake message";
+const message_bytes_max = 1 << 20;
+var message_buffer: [message_bytes_max]u8 = undefined;
+var message: []const u8 = message_default;
 
 const shake_sets = [_]params.Params{
     params.shake_128s, params.shake_128f, params.shake_192s,
@@ -142,6 +147,7 @@ const Arguments = struct {
     runs: u32 = runs_default,
     threads: u32 = threads_default,
     print_samples: bool = false,
+    message_bytes: ?usize = null,
 };
 
 fn parseArguments(args: std.process.Args) !Arguments {
@@ -164,6 +170,10 @@ fn parseArguments(args: std.process.Args) !Arguments {
             arguments.threads = try std.fmt.parseInt(u32, value, 10);
         } else if (std.mem.eql(u8, argument, "--samples")) {
             arguments.print_samples = (try std.fmt.parseInt(u1, value, 10)) == 1;
+        } else if (std.mem.eql(u8, argument, "--message-bytes")) {
+            const bytes = try std.fmt.parseInt(usize, value, 10);
+            if (bytes > message_bytes_max) return error.MessageTooLong;
+            arguments.message_bytes = bytes;
         } else return error.UnknownArgument;
     }
     if (arguments.runs == 0 or arguments.runs * verify_runs_per_run > runs_max * verify_runs_per_run) return error.RunsOutOfRange;
@@ -287,6 +297,10 @@ fn benchCached(comptime p: params.Params, comptime set_name: []const u8, io: Io,
 pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const arguments = try parseArguments(init.minimal.args);
+    if (arguments.message_bytes) |bytes| {
+        for (message_buffer[0..bytes], 0..) |*byte, index| byte.* = @truncate(index *% 0x9e37_79b9 >> 7);
+        message = message_buffer[0..bytes];
+    }
     var stdout_buffer: [4096]u8 = undefined;
     var stdout_writer: Io.File.Writer = .init(.stdout(), io, &stdout_buffer);
     const writer = &stdout_writer.interface;
