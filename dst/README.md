@@ -68,9 +68,9 @@ signing functions). A third run draws the hit from a clean hardened signing,
 so the fault can land in any pass it makes (twin roots, R, verification).
 Hardened, a released signature must equal the clean one (fault_release);
 anything else must be error.FaultDetected. --allow-changed-valid counts
-valid changed releases instead of failing, and the summary says so. The
-simulation's library instance is built with the unhardened mode
-(docs/HARDENING.md); the exported library has none.
+valid changed releases instead of failing, and the summary says so. Unhardened
+signing is the library's explicit opt-in mode (docs/HARDENING.md), present
+in every build.
 
 `scripts/dst-mutations` runs the unmutated baseline first, then requires
 every mutation in `dst/mutations/reference.txt` (slhdsa-c as the subject)

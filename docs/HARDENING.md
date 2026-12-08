@@ -4,7 +4,8 @@ Every public signing function of fastslhdsa checks its own work before it
 releases a signature: `SlhDsa(p).sign`, `signPrehash` and `signInternal`,
 the same three of `Scheduled(c)` / `ScheduledShaped(c, shape)` on any runner
 (serial, a thread pool) with or without a key cache, hedged or
-deterministic. There is no option to turn the checks off. When a check
+deterministic. The checks are on by default; signing without them is an
+explicit opt-in under its own name (see "Unhardened mode" below). When a check
 fails, the signature buffer is zeroed and signing returns
 `error.FaultDetected` (or `error.CacheMismatch` when a cached value is
 wrong); nothing partial is released.
@@ -170,24 +171,42 @@ signing time is the compression count, and scheduling loses little. The
 3-layer cache took 83 s to build on 48 threads of that machine (1,187 s on
 the 4 threads of a shared AMD EPYC 9255).
 
-`zig build bench-parallel -Doptimize=ReleaseFast -Dunsafe_unhardened_bench=true`
-prints the current figures for every thread count.
+`zig build bench-parallel -Doptimize=ReleaseFast` prints the current figures
+for every thread count, hardened and unhardened.
 
 The FIPS 205 component algorithms (`Fors`, `Xmss`, `Hypertree`) stay public
 as building blocks: they produce parts of a signature and run no checks.
 Only the signing functions above release signatures.
 
-## Unhardened mode, for measurement only
+## Unhardened mode, an explicit opt-in
 
 `src/slhdsa/hardening.zig` defines `Mode.unhardened`: signing without any of
-the checks above. It exists only in library instances built with the build
-option `unsafe_unhardened_bench` (`SlhDsa(p).Unhardened`,
-`Scheduled(c).Unhardened`, `KeyCache.buildMode`); asking for it anywhere else
-is a compile error. The exported `fastslhdsa` module never has it. The
-deterministic simulation (`dst/`) builds its own instance with it, to show
-what each fault does without the checks and to prove the checks catch it;
-`zig build bench` and `zig build bench-parallel` time it next to the
-hardened signing when built with `-Dunsafe_unhardened_bench=true`.
+the checks above. Every build has it, under names that say so and never as a
+default:
+
+- Zig: `SlhDsa(p).Unhardened` and `Scheduled(c).Unhardened` (`sign`,
+  `signPrehash`, `signInternal`; with a key cache too), and
+  `KeyCache.buildMode(.unhardened)`. `fastslhdsa.Hardening` names the two modes.
+- C ABI: `fastslhdsa_sign_unhardened`, `fastslhdsa_signer_sign_unhardened` and
+  their deterministic and pre-hash variants (eight functions). A signer's
+  cache is always built and checked hardened; only the signatures skip the
+  checks.
+- Rust: `sign_with_options` with `SignOptions { hardening:
+  Hardening::Unhardened, .. }` on `SecretKey` and `Signer`.
+
+An unhardened signature has exactly the bytes of the hardened one (tests
+check it for every parameter set, one-shot, scheduled and cached), and takes
+about half the time. What it gives up is the protection of this document: a
+hardware fault while signing can release a signature that, with any other
+signature of the same key, lets anyone forge further signatures. Use it only
+where faults are handled outside the library (for example, the caller
+verifies every signature and repeats nothing on failure) or in measurements.
+
+The deterministic simulation (`dst/`) signs unhardened to show what each
+fault does without the checks and to prove the checks catch it;
+`zig build bench`, `bench-sets`, `bench-shake`, `bench-ops` and `bench-parallel`
+time both modes in the default build. The old build option
+`-Dunsafe_unhardened_bench` is accepted and ignored.
 
 ## Tests
 

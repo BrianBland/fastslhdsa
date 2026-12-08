@@ -81,10 +81,14 @@ The contract every language binding follows. Read it with
 
 ## Hardening
 
-Every signature is self-checked before release: tree roots computed twice
-and compared, the signature verified. There is no flag to turn this off. The
-one-shot functions also validate the secret key (PK.root recomputed) on
-every call; a signer validates it once.
+Every signature of `fastslhdsa_sign*` and `fastslhdsa_signer_sign*` is
+self-checked before release: tree roots computed twice and compared, the
+signature verified. The same eight functions with the suffix `_unhardened`
+(`fastslhdsa_sign_unhardened`, `fastslhdsa_signer_sign_prehash_deterministic_unhardened`,
+...) take the same arguments, return the same bytes and skip these checks:
+an explicit opt-in, never a default (docs/HARDENING.md). The one-shot
+functions, hardened or not, validate the secret key (PK.root recomputed) on
+every call; a signer validates it once and always builds its cache checked.
 
 ## Signer handle
 
@@ -138,6 +142,9 @@ Idiomatic names are fine; the behaviour is fixed.
   signer memory and frees it only after destroy returned `OK`.
 - Errors as typed exceptions (or result types) carrying the status code and
   `fastslhdsa_status_string`.
+- Optional: unhardened signing (the `*_unhardened` functions) only behind an
+  explicit argument or name (Rust: `Hardening::Unhardened`); the plain
+  signing calls stay hardened.
 
 ## Cost of the C ABI
 

@@ -9,11 +9,13 @@ Ruby and Swift, plus an on-chain verifier in Solidity.
   hedged and deterministic.
 - No allocator and no dependencies: the library uses only the Zig standard
   library and caller-provided memory.
-- Signing is always fault-hardened: tree roots and the FORS public key are
+- Signing is fault-hardened by default: tree roots and the FORS public key are
   computed twice and compared before they are signed, cached layers are
   checked against PK.root, and every signature is verified before it is
-  released ([docs/HARDENING.md](docs/HARDENING.md)). There is no unchecked
-  signing path.
+  released ([docs/HARDENING.md](docs/HARDENING.md)). Signing without these
+  checks (same bytes, about twice as fast) is an explicit opt-in under its own
+  name: `SlhDsa(p).Unhardened`, the C ABI's `*_unhardened` functions, Rust's
+  `Hardening::Unhardened`.
 - A Signer handle signs on several threads and caches the top hypertree layers
   of its key; one-shot functions need no setup.
 - One binary per architecture picks its SHA-256 and SHA-512 code paths
@@ -84,9 +86,9 @@ API; `scripts/charts` draws the charts from `bench/results/`,
 [docs/charts/results.md](docs/charts/results.md) lists every value with its
 minimum, and [docs/charts](docs/charts/README.md) shows every chart of every
 machine measured. Timings are for SLH-DSA-SHA2-128s and a 32-byte message unless a
-chart names another parameter set. Signing is always hardened
+chart names another parameter set. Signing is hardened
 ([docs/HARDENING.md](docs/HARDENING.md)): every signature timed here was
-checked before it was released.
+checked before it was released, unless a row says unhardened.
 
 ### Languages
 
@@ -196,8 +198,8 @@ sources are in [bench/compare/LIBRARIES.md](bench/compare/LIBRARIES.md).
 Of these, only fastslhdsa checks a signature before releasing it; the
 others sign without a self-check (LIBRARIES.md cites the code for each). For a
 like-for-like view the chart also shows fastslhdsa signing without its
-self-checks, a build made only for this benchmark: the public API and the C ABI
-have no such signing path.
+self-checks (the explicit unhardened mode, docs/HARDENING.md); the default
+signing path of the API and the C ABI is the hardened one.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/charts/compare-verify-dark.svg">
