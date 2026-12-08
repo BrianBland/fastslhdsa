@@ -156,6 +156,37 @@ fn expectForsRoots(comptime p: params.Params, comptime lanes: usize, random: std
     try testing.expectEqualSlices(u8, &expected, &actual);
 }
 
+/// The k trees together (signing and the public key alone) equal the scalar trees one by one.
+fn expectForsTrees(comptime p: params.Params, comptime lanes: usize, random: std.Random) !void {
+    const K = tree.Trees(p, lanes);
+    const F = fors.Fors(p);
+    const setup = Setup(p).init(random);
+    var address: Address = .{};
+    address.setTreeAddress(random.int(u64) >> @intCast(64 - p.treeIndexBits()));
+    address.setTypeAndClear(.fors_tree);
+    address.setKeyPairAddress(random.uintLessThan(u32, p.xmssLeaves()));
+    var md: [F.message_bytes]u8 = undefined;
+    random.bytes(&md);
+    var leaf_indices: [p.k]u32 = undefined;
+    F.indices(&md, &leaf_indices);
+    var expected: F.Signature = undefined;
+    var expected_roots: [p.k][p.n]u8 = undefined;
+    for (&expected, leaf_indices, &expected_roots, 0..) |*tree_signature, leaf_index, *root, tree_index| {
+        const tree_number: u32 = @intCast(tree_index);
+        F.secret(&setup.context, &setup.sk_seed, &address, tree_number * F.leaf_count + leaf_index, &tree_signature.secret);
+        F.subtreeReference(p.a, &setup.context, &setup.sk_seed, &address, tree_number, 0, leaf_index, &tree_signature.auth, root);
+    }
+    const kernel_context = K.Context.init(&setup.context, &setup.sk_seed);
+    var signature: F.Signature = undefined;
+    var roots: [p.k][p.n]u8 = undefined;
+    K.forsTrees(F.TreeSignature, &kernel_context, &address, &leaf_indices, &signature, &roots);
+    try testing.expectEqualSlices(u8, std.mem.asBytes(&expected), std.mem.asBytes(&signature));
+    try testing.expectEqualSlices(u8, std.mem.asBytes(&expected_roots), std.mem.asBytes(&roots));
+    var public_roots: [p.k][p.n]u8 = undefined;
+    K.forsTrees(F.TreeSignature, &kernel_context, &address, null, null, &public_roots);
+    try testing.expectEqualSlices(u8, std.mem.asBytes(&expected_roots), std.mem.asBytes(&public_roots));
+}
+
 fn expectTreeNodes(comptime p: params.Params, comptime lanes: usize, random: std.Random) !void {
     const K = tree.Trees(p, lanes);
     const X = xmss.Xmss(p);
@@ -180,12 +211,14 @@ fn expectLanes(comptime lanes: usize, random: std.Random) !void {
         if (p.hp <= 4) {
             try expectForsSubtree(p, lanes, p.a, random);
             try expectTreeNodes(p, lanes, random);
+            try expectForsTrees(p, lanes, random);
             try expectXmssSubtree(p, lanes, p.hp, random);
             try expectXmssSign(p, lanes, random);
         }
     }
     try expectXmssSign(params.shake_128s, lanes, random);
     try expectTreeNodes(params.shake_128s, lanes, random);
+    try expectForsTrees(params.shake_128s, lanes, random);
     try expectForsSubtree(params.shake_128s, lanes, params.shake_128s.a, random);
 }
 
