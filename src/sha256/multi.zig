@@ -170,8 +170,8 @@ pub fn Lanes(comptime lane_count: usize) type {
             inline for (0..rounds_done) |index| {
                 assert(@reduce(.And, data_words[index] == @as(Word, @splat(prefix.words[index]))));
             }
-            const working = splat(&prefix.working);
-            compressFinalAfterState(final_block, rounds_done, &working, &prefix.midstate, data_words, states);
+            const words = finalWords(final_block, data_words);
+            states.* = compressRounds(rounds_done, splat(&prefix.working), splat(&prefix.midstate), words);
         }
 
         /// Advances one round from a uniform scalar working state with per-lane message word:

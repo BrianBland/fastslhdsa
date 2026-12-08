@@ -64,7 +64,7 @@ pub fn Chains(comptime E: type, comptime n: usize) type {
                     if (inject) injectLanes(value, all, valid);
                     return;
                 }
-                if (comptime n <= 24) {
+                if (comptime lanes <= 16 and n <= 24) {
                     const after_3 = E.advanceScalarPrefix(&prefix.working, words[3], 3);
                     const after_4 = E.advanceRound(&after_3, words[4], 4);
                     for (start..start + steps) |hash_index| {
@@ -97,7 +97,7 @@ pub fn Chains(comptime E: type, comptime n: usize) type {
             const steps_max = @reduce(.Max, steps);
             if (steps_max == 0) return;
             var words = address.*;
-            if (comptime E.supports_vector_prefix) {
+            if (comptime E.supports_vector_prefix and lanes <= 16) {
                 assert(prefix.rounds_done == rounds_uniform);
                 const after_3 = E.advanceScalarPrefix(&prefix.working, words[3], 3);
                 const after_4 = E.advanceRound(&after_3, words[4], 4);
