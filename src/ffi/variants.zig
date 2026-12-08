@@ -30,8 +30,10 @@ pub const x86_64 = [_]Definition{
     .{ .name = "portable", .arch = .x86_64, .model = "x86_64" },
 };
 
-/// aarch64 in preference order: Armv8 SHA2 instructions, then portable.
+/// aarch64 in preference order: Armv8.2 SHA3 (LLVM's sha3 also carries SHA-512) with the
+/// Armv8 SHA2 instructions, Armv8 SHA2 alone, then portable.
 pub const aarch64 = [_]Definition{
+    .{ .name = "sha3", .arch = .aarch64, .model = "generic", .add = &.{ "sha2", "sha3" } },
     .{ .name = "sha2", .arch = .aarch64, .model = "generic", .add = &.{"sha2"} },
     .{ .name = "portable", .arch = .aarch64, .model = "generic" },
 };
@@ -145,8 +147,8 @@ test "every architecture ends in a variant the baseline runs" {
         .{ .x86_64, .linux, 5 },
         .{ .x86_64, .windows, 5 },
         .{ .x86_64, .macos, 5 },
-        .{ .aarch64, .linux, 2 },
-        .{ .aarch64, .windows, 2 },
+        .{ .aarch64, .linux, 3 },
+        .{ .aarch64, .windows, 3 },
         .{ .aarch64, .macos, 1 },
         .{ .wasm32, .freestanding, 1 },
     };
@@ -177,6 +179,17 @@ test "x86_64 variants require exactly their instruction sets" {
     for (featureNames(.x86_64, required(x86_64[0], baseline))) |name| {
         try std.testing.expect(!isTuning(name));
     }
+}
+
+test "the aarch64 sha3 variant requires exactly sha2 and sha3" {
+    const baseline = Target.Cpu.baseline(.aarch64, Target.Os.Tag.defaultVersionRange(.linux, .aarch64, .none));
+    const aarch64_feature = Target.aarch64.Feature;
+    const sha3 = required(aarch64[0], baseline);
+    var expected: Feature.Set = .empty;
+    expected.addFeature(@backingInt(aarch64_feature.sha2));
+    expected.addFeature(@backingInt(aarch64_feature.sha3));
+    try std.testing.expect(sha3.eql(expected));
+    try std.testing.expect(!required(aarch64[1], baseline).isEnabled(@backingInt(aarch64_feature.sha3)));
 }
 
 fn featureNames(comptime arch: Target.Cpu.Arch, set: Feature.Set) []const []const u8 {

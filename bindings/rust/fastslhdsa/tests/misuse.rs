@@ -245,7 +245,7 @@ fn library_metadata() {
     assert_eq!(ABI_VERSION, sys::FASTSLHDSA_ABI_VERSION);
     assert!(!library_version().is_empty());
     assert!(
-        ["avx512_sha", "avx512", "sha_ni", "avx2", "sha2", "portable", "target"].contains(&cpu_variant()),
+        ["avx512_sha", "avx512", "sha_ni", "avx2", "sha3", "sha2", "portable", "target"].contains(&cpu_variant()),
         "{}",
         cpu_variant()
     );

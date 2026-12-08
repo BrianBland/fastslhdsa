@@ -58,12 +58,14 @@ step "versions agree (scripts/set-version --check)" scripts/set-version --check
 step "charts match bench/results (scripts/charts --check)" scripts/charts --check
 step "fmt" "$ZIG" fmt --check build.zig src dst tools/ffi
 # Longest first, so the slowest start at once on a big machine: emulated and full-KAT runs.
+step "test aarch64 sha3 (qemu) ReleaseSafe" "$ZIG" build test -fqemu -Doptimize=ReleaseSafe -Dtarget=aarch64-linux -Dcpu=generic+sha2+sha3
 step "test aarch64 sha2 (qemu) ReleaseSafe" "$ZIG" build test -fqemu -Doptimize=ReleaseSafe -Dtarget=aarch64-linux -Dcpu=generic+sha2
 step "test aarch64 no-sha2 (qemu) ReleaseSafe" "$ZIG" build test -fqemu -Doptimize=ReleaseSafe -Dtarget=aarch64-linux -Dcpu=generic-sha2
 step "test native ReleaseFast, every ACVP vector (-Dkat=full)" "$ZIG" build test -Doptimize=ReleaseFast -Dkat=full
 # C ABI on aarch64 (static musl test binaries under qemu): the dispatched library
-# (sha2 under qemu) and its portable variant.
+# (sha3 under qemu) and its sha2 and portable variants.
 step "test-ffi aarch64 (qemu)" "$ZIG" build test-ffi -fqemu -Dtarget=aarch64-linux-musl
+step "test-ffi aarch64 sha2 variant (qemu)" "$ZIG" build test-ffi -fqemu -Dtarget=aarch64-linux-musl -Dlib-variant=sha2
 step "test-ffi aarch64 portable variant (qemu)" "$ZIG" build test-ffi -fqemu -Dtarget=aarch64-linux-musl -Dlib-variant=portable
 if [ -d src/slhdsa ]; then
     step "dst sweep (library native, 4 seeds)" env ZIG="$ZIG" scripts/dst-sweep --seeds 4 -- --cases 1 --faults 2 --require-ref
@@ -94,6 +96,7 @@ build_step "dist (every C ABI target)" dist
 for optimize in ReleaseSafe ReleaseFast; do
     build_step "build x86_64 sha-ni $optimize" -Doptimize="$optimize" -Dtarget=x86_64-linux -Dcpu=x86_64_v3+sha
     build_step "build x86_64 avx512 $optimize" -Doptimize="$optimize" -Dtarget=x86_64-linux -Dcpu=x86_64_v4+sha
+    build_step "build aarch64 sha3 $optimize" -Doptimize="$optimize" -Dtarget=aarch64-linux -Dcpu=generic+sha2+sha3
     build_step "build aarch64 $optimize" -Doptimize="$optimize" -Dtarget=aarch64-linux -Dcpu=generic+sha2
     build_step "build aarch64 no-sha2 $optimize" -Doptimize="$optimize" -Dtarget=aarch64-linux -Dcpu=generic-sha2
 done
