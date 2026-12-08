@@ -88,9 +88,10 @@ pub fn main(init: std.process.Init) !void {
         @tagName(builtin.cpu.arch), builtin.cpu.model.name, @tagName(builtin.mode), @tagName(keccak.backend.selected), if (cycles_fd != null) "on" else "off",
     });
     try measure(keccak.State, stdPermute, 1, "std KeccakF(1600)", writer, cycles_fd);
-    try measure(keccak.State, keccak.permute, 1, "scalar (selected)", writer, cycles_fd);
+    try measure(keccak.State, keccak.permute, 1, "permute (selected)", writer, cycles_fd);
     try measure(keccak.State, plainPermute, 1, "scalar and-not", writer, cycles_fd);
     try measure(keccak.State, complementedPermute, 1, "scalar lane-complementing", writer, cycles_fd);
+    if (keccak.rows.supported) try measure(keccak.State, keccak.rows.permute, 1, "rows (AVX-512)", writer, cycles_fd);
     inline for (.{ 2, 4, 8 }) |lanes| {
         const M = keccak.Multi(lanes);
         try measure(M.States, M.permute, lanes, std.fmt.comptimePrint("multi {d} states", .{lanes}), writer, cycles_fd);

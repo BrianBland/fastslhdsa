@@ -19,6 +19,7 @@ const builtin = @import("builtin");
 const assert = std.debug.assert;
 
 pub const backend = @import("keccak/backend.zig");
+pub const rows = @import("keccak/rows.zig");
 
 pub const state_lanes = 25;
 pub const row_lanes = 5;
@@ -825,4 +826,5 @@ test "SHAKE256 of the empty string is the FIPS 202 example" {
 
 test {
     _ = backend;
+    _ = rows;
 }
