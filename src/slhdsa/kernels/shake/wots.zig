@@ -165,9 +165,11 @@ pub fn Wots(comptime p: Params, comptime lane_count: usize) type {
             var iterations: u32 = 0;
             while (@reduce(.Or, state.remaining != zero_index)) : (iterations += 1) {
                 assert(iterations <= len * (w - 1));
-                const words = T.withChainHash(&base_address, state.chains, state.hash_index);
-                const next = T.single(T.value_words, &seed, &words, &state.value);
                 const active = state.remaining != zero_index;
+                const active_mask: LaneMask = @bitCast(active);
+                const valid_lanes: usize = @as(usize, lanes) - @as(usize, @clz(active_mask));
+                const words = T.withChainHash(&base_address, state.chains, state.hash_index);
+                const next = T.singleValid(T.value_words, &seed, &words, &state.value, valid_lanes);
                 inline for (0..T.value_words) |index| state.value[index] = @select(u64, active, next[index], state.value[index]);
                 if (fault.enabled) injectLanes(&state.value, active);
                 const step = @select(u32, active, one, zero_index);

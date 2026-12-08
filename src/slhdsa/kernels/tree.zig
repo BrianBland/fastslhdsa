@@ -52,6 +52,8 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
         /// on the SHA-512 engine paired with E over the same lanes.
         const tree_hash_sha256 = p.category == 1;
         const X = if (tree_hash_sha256) void else tweak512.Tweak512(E, engine512.Paired(E), n);
+        const W = if (tree_hash_sha256) void else engine512.Paired(E);
+        const packed_tree = Chains.packed_streams and (tree_hash_sha256 or W.is_streams);
         const len = p.len();
         const w = p.w();
         const zero: Word = @splat(0);
@@ -559,6 +561,10 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
             capture: ?Capture,
             root: *[n]u8,
         ) void {
+            if (comptime packed_tree) {
+                PackedTree.subtree(kind, height, context, address, tree_offset, target, auth, capture, root);
+                return;
+            }
             if (target) |leaf| assert(leaf < @as(u32, 1) << height);
             if (height > subtree_height_max) return subtreeSplit(kind, height, context, address, tree_offset, target, auth, capture, .{ .root = root });
             subtreeLevels(kind, height, context, address, tree_offset, target, auth, capture, null, .{ .root = root });
@@ -568,6 +574,10 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
         /// height in turn, the root last.
         pub fn treeNodes(comptime height: u32, context: *const Context, tree_address: *const Address, nodes: *[2 * (1 << height) - 1][n]u8) void {
             comptime assert(height <= subtree_height_max);
+            if (comptime packed_tree) {
+                PackedTree.treeNodes(height, context, tree_address, nodes);
+                return;
+            }
             var auth: [height][n]u8 = undefined;
             var root: [n]u8 = undefined;
             subtreeLevels(.xmss, height, context, tree_address, 0, null, &auth, null, nodes, .{ .root = &root });
@@ -587,6 +597,10 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
         pub fn forsBlock(comptime height: u32, context: *const Context, fors_address: *const Address, tree_offset: u32, target: ?u32, auth: *[height][n]u8, block: *Value) void {
             assert(fors_address.type == .fors_tree);
             if (target) |leaf| assert(leaf < @as(u32, 1) << height);
+            if (comptime packed_tree) {
+                PackedTree.forsBlockToValue(height, context, fors_address, tree_offset, target, auth, block);
+                return;
+            }
             if (height > subtree_height_max) return subtreeSplit(.fors, height, context, fors_address, tree_offset, target, auth, null, .{ .block = block });
             subtreeLevels(.fors, height, context, fors_address, tree_offset, target, auth, null, null, .{ .block = block });
         }
@@ -608,6 +622,10 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
         ) void {
             assert(fors_address.type == .fors_tree);
             assert((leaf_indices == null) == (signature == null));
+            if (comptime packed_tree) {
+                PackedTree.forsTrees(TreeSignature, context, fors_address, leaf_indices, signature, roots);
+                return;
+            }
             const height = p.a;
             const block_height = comptime forsBlockHeight(height);
             const block_count: u32 = 1 << (height - block_height);
@@ -651,6 +669,47 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
 
         /// The revealed secrets PRF(t * 2^a + leaf_indices[t]) of the k trees, lanes trees a batch.
         fn forsSecrets(comptime TreeSignature: type, context: *const Context, fors_address: *const Address, leaf_indices: *const [p.k]u32, signature: *[p.k]TreeSignature) void {
+            if (comptime Chains.packed_streams) {
+                const arch = E.arch;
+                const Vector = arch.Vector;
+                const P = Chains.Packed;
+                const has_high = T.value_words > 4;
+                const key_pairs: Word = @splat(fors_address.key_pair);
+                var prf_uniform = T.uniformOf(fors_address);
+                prf_uniform.type = .fors_prf;
+                const prefix_words = T.addressWords(prf_uniform, key_pairs, zero, zero);
+                const midstate = arch.pack(midstateOf(context));
+                const w0: Vector = .{ prefix_words[0][0], prefix_words[1][0], prefix_words[2][0], prefix_words[3][0] };
+                const q0 = arch.quad0(midstate, w0);
+                const sk_d0: Vector = .{ context.sk_seed[0][0], context.sk_seed[1][0], context.sk_seed[2][0], context.sk_seed[3][0] };
+                var sk_d1: Vector = @splat(0);
+                if (has_high) {
+                    var hi: [4]u32 = @splat(0);
+                    inline for (4..T.value_words) |index| hi[index - 4] = context.sk_seed[index][0];
+                    sk_d1 = hi;
+                }
+                const sk_tail = P.blockTail(sk_d0, sk_d1);
+                var first: u32 = 0;
+                while (first < p.k) : (first += lanes) {
+                    const valid = @min(lanes, p.k - first);
+                    var words: [lanes]arch.BlockWords = undefined;
+                    for (0..valid) |lane| {
+                        const leaf = leaf_indices[first + lane];
+                        assert(leaf < @as(u32, 1) << p.a);
+                        const idx = ((first + @as(u32, @intCast(lane))) << p.a) + leaf;
+                        words[lane] = .{ w0, sk_tail[0] | Vector{ idx >> half_bits, (idx & 0xffff) << half_bits, 0, 0 }, sk_tail[1], sk_tail[2] };
+                    }
+                    var states: [lanes]arch.Packed = undefined;
+                    arch.compressStreamsAfterQuad0UniformAllValid(lanes, midstate, q0, &words, &states, valid);
+                    for (0..valid) |lane| {
+                        var bytes: [n]u8 = undefined;
+                        P.writeDigestBytes(P.digestLow(states[lane]), if (has_high) P.digestHigh(states[lane]) else @splat(0), &bytes);
+                        fault.inject(.fors_secret, &bytes);
+                        signature[first + lane].secret = bytes;
+                    }
+                }
+                return;
+            }
             const key_pairs: Word = @splat(fors_address.key_pair);
             var prf_uniform = T.uniformOf(fors_address);
             prf_uniform.type = .fors_prf;
@@ -745,5 +804,405 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
             const upper_target: ?u32 = if (target) |leaf| leaf >> low else null;
             reduce(point, context, &node_address, &roots, part_count, low, height, tree_offset, upper_target, auth[low..], null, top);
         }
+
+        /// Zero-transpose tree builder for stream SHA-256 (category 1 on AArch64 SHA2 and x86_64 SHA-NI)
+        /// and stream SHA-512 (categories 3 and 5 on AArch64 SHA-512). Keeps nodes lane-contiguous from
+        /// leaf generation through Merkle reduction, precomputing quad0/step0 once per tree.
+        const PackedTree = if (packed_tree) struct {
+            const P = Chains.Packed;
+            const Vector256 = E.arch.Vector;
+            const wide_words = n / 8;
+            const Node = if (tree_hash_sha256) Vector256 else [wide_words]u64;
+            const h_bits_512: u64 = @as(u64, sha512.block_bytes + 22 + 2 * n) * 8;
+            const pad_512: u64 = 0x0000_0000_0000_8000;
+            const TopPacked = union(enum) { root: *[n]u8, nodes: []Node };
+
+            inline fn writeNodeBytes(node: *const Node, out: *[n]u8) void {
+                if (comptime tree_hash_sha256) {
+                    P.writeDigestBytes(node.*, @splat(0), out);
+                } else {
+                    inline for (0..wide_words) |i| std.mem.writeInt(u64, out[i * 8 ..][0..8], node[i], .big);
+                }
+            }
+
+            inline fn readNodeBytes(bytes: *const [n]u8) Node {
+                if (comptime tree_hash_sha256) {
+                    var d0: Vector256 = undefined;
+                    var d1: Vector256 = @splat(0);
+                    P.readDigestBytes(bytes, &d0, &d1);
+                    return d0;
+                } else {
+                    var out: Node = undefined;
+                    inline for (0..wide_words) |i| out[i] = std.mem.readInt(u64, bytes[i * 8 ..][0..8], .big);
+                    return out;
+                }
+            }
+
+            inline fn injectNodes(comptime point: fault.Point, slice: []Node) void {
+                if (comptime !fault.enabled) return;
+                for (slice) |*node| {
+                    var bytes: [n]u8 = undefined;
+                    writeNodeBytes(node, &bytes);
+                    fault.inject(point, &bytes);
+                    node.* = readNodeBytes(&bytes);
+                }
+            }
+
+            inline fn hBlockWords512(w0: W.arch.Vector, w4: u32, hash_word: u32, left: *const [wide_words]u64, right: *const [wide_words]u64) W.arch.BlockWords {
+                const head: u64 = (@as(u64, w4) << 32) | @as(u64, hash_word);
+                if (comptime n == 24) {
+                    const l0 = left[0];
+                    const l1 = left[1];
+                    const l2 = left[2];
+                    const r0 = right[0];
+                    const r1 = right[1];
+                    const r2 = right[2];
+                    return .{
+                        w0,
+                        .{ head | (l0 >> 48), (l0 << 16) | (l1 >> 48) },
+                        .{ (l1 << 16) | (l2 >> 48), (l2 << 16) | (r0 >> 48) },
+                        .{ (r0 << 16) | (r1 >> 48), (r1 << 16) | (r2 >> 48) },
+                        .{ (r2 << 16) | pad_512, 0 },
+                        .{ 0, 0 },
+                        .{ 0, 0 },
+                        .{ 0, h_bits_512 },
+                    };
+                } else {
+                    comptime assert(n == 32);
+                    const l0 = left[0];
+                    const l1 = left[1];
+                    const l2 = left[2];
+                    const l3 = left[3];
+                    const r0 = right[0];
+                    const r1 = right[1];
+                    const r2 = right[2];
+                    const r3 = right[3];
+                    return .{
+                        w0,
+                        .{ head | (l0 >> 48), (l0 << 16) | (l1 >> 48) },
+                        .{ (l1 << 16) | (l2 >> 48), (l2 << 16) | (l3 >> 48) },
+                        .{ (l3 << 16) | (r0 >> 48), (r0 << 16) | (r1 >> 48) },
+                        .{ (r1 << 16) | (r2 >> 48), (r2 << 16) | (r3 >> 48) },
+                        .{ (r3 << 16) | pad_512, 0 },
+                        .{ 0, 0 },
+                        .{ 0, h_bits_512 },
+                    };
+                }
+            }
+
+            const NodeHasher = struct {
+                midstate: if (tree_hash_sha256) E.arch.Packed else W.arch.Packed,
+                w0: if (tree_hash_sha256) Vector256 else W.arch.Vector,
+                prefix_state: if (tree_hash_sha256) E.arch.Packed else W.arch.Packed,
+
+                fn init(context: *const Context, node_address: *const Address) NodeHasher {
+                    const addr = T.addressWords(T.uniformOf(node_address), @splat(node_address.key_pair), zero, zero);
+                    if (comptime tree_hash_sha256) {
+                        const mid = E.arch.pack(midstateOf(context));
+                        const w0: Vector256 = .{ addr[0][0], addr[1][0], addr[2][0], addr[3][0] };
+                        return .{ .midstate = mid, .w0 = w0, .prefix_state = E.arch.quad0(mid, w0) };
+                    } else {
+                        const mid = W.arch.pack(&context.hash.midstate_sha512);
+                        const w0: W.arch.Vector = .{
+                            (@as(u64, addr[0][0]) << 32) | addr[1][0],
+                            (@as(u64, addr[2][0]) << 32) | addr[3][0],
+                        };
+                        return .{ .midstate = mid, .w0 = w0, .prefix_state = W.arch.step0(mid, w0) };
+                    }
+                }
+
+                fn parentLevel(self: *const NodeHasher, comptime point: fault.Point, nodes: []Node, level_count: u32, height: u32, first_index: u32) void {
+                    assert(level_count >= 2);
+                    assert(level_count % 2 == 0);
+                    const parent_count = level_count / 2;
+                    const height_hi: u32 = (height + 1) << half_bits;
+                    var base: u32 = 0;
+                    while (base < parent_count) : (base += lanes) {
+                        const valid = @min(lanes, parent_count - base);
+                        if (comptime tree_hash_sha256) {
+                            var words: [lanes]E.arch.BlockWords = undefined;
+                            for (0..valid) |lane| {
+                                const p_idx = base + @as(u32, @intCast(lane));
+                                const tree_idx = first_index + p_idx;
+                                words[lane] = P.hBlockWords256(self.w0, height_hi | (tree_idx >> half_bits), nodes[2 * p_idx], nodes[2 * p_idx + 1], (tree_idx & 0xffff) << half_bits);
+                            }
+                            var states: [lanes]E.arch.Packed = undefined;
+                            E.arch.compressStreamsAfterQuad0UniformAllValid(lanes, self.midstate, self.prefix_state, &words, &states, valid);
+                            for (0..valid) |lane| {
+                                nodes[base + lane] = P.digestLow(states[lane]);
+                            }
+                        } else {
+                            var words: [lanes]W.arch.BlockWords = undefined;
+                            for (0..valid) |lane| {
+                                const p_idx = base + @as(u32, @intCast(lane));
+                                const tree_idx = first_index + p_idx;
+                                words[lane] = hBlockWords512(self.w0, height_hi | (tree_idx >> half_bits), (tree_idx & 0xffff) << half_bits, &nodes[2 * p_idx], &nodes[2 * p_idx + 1]);
+                            }
+                            var states: [lanes]W.arch.Packed = undefined;
+                            W.arch.compressStreamsAfterStep0UniformValid(lanes, self.midstate, self.prefix_state, &words, &states, valid);
+                            for (0..valid) |lane| {
+                                nodes[base + lane][0] = states[lane][0][0];
+                                nodes[base + lane][1] = states[lane][0][1];
+                                nodes[base + lane][2] = states[lane][1][0];
+                                if (comptime n == 32) nodes[base + lane][3] = states[lane][1][1];
+                            }
+                        }
+                        injectNodes(point, nodes[base..][0..valid]);
+                    }
+                }
+            };
+
+            fn reduce(
+                comptime point: fault.Point,
+                context: *const Context,
+                node_address: *const Address,
+                nodes: []Node,
+                count: u32,
+                base_height: u32,
+                top_height: u32,
+                tree_offset: u32,
+                target: ?u32,
+                auth: [][n]u8,
+                nodes_out: ?[][n]u8,
+                top: TopPacked,
+            ) void {
+                assert(std.math.isPowerOfTwo(count));
+                if (nodes_out) |out| assert(out.len == 2 * count - 1);
+                if (top == .nodes) assert(nodes_out == null);
+                assert(base_height + std.math.log2_int(u32, count) == top_height);
+                assert(nodes.len >= count);
+                const stop_count: u32 = switch (top) {
+                    .root => 1,
+                    .nodes => |dst| @intCast(dst.len),
+                };
+                const hasher = NodeHasher.init(context, node_address);
+                var out_offset: usize = 0;
+                var level_count = count;
+                var height = base_height;
+                while (level_count > stop_count) : ({
+                    level_count /= 2;
+                    height += 1;
+                }) {
+                    if (target) |leaf| {
+                        const sibling = (leaf >> @intCast(height - base_height)) ^ 1;
+                        writeNodeBytes(&nodes[sibling], &auth[height - base_height]);
+                    }
+                    if (nodes_out) |out| {
+                        for (0..level_count) |index| writeNodeBytes(&nodes[index], &out[out_offset + index]);
+                        out_offset += level_count;
+                    }
+                    const first_index = tree_offset << @intCast(top_height - height - 1);
+                    hasher.parentLevel(point, nodes, level_count, height, first_index);
+                }
+                assert(height + std.math.log2_int(u32, stop_count) == top_height);
+                switch (top) {
+                    .nodes => |dst| @memcpy(dst, nodes[0..stop_count]),
+                    .root => |root| {
+                        writeNodeBytes(&nodes[0], root);
+                        if (nodes_out) |out| {
+                            assert(out_offset == out.len - 1);
+                            out[out_offset] = root.*;
+                        }
+                    },
+                }
+            }
+
+            fn subtreeLevels(
+                comptime kind: Kind,
+                comptime height: u32,
+                context: *const Context,
+                address: *const Address,
+                tree_offset: u32,
+                target: ?u32,
+                auth: *[height][n]u8,
+                capture: ?Capture,
+                nodes_out: ?[][n]u8,
+                top: TopPacked,
+            ) void {
+                comptime assert(height <= subtree_height_max);
+                const leaf_count: u32 = 1 << height;
+                var nodes: [leaf_count]Node = undefined;
+                if (kind == .fors) {
+                    const key_pairs: Word = @splat(address.key_pair);
+                    var prf_uniform = T.uniformOf(address);
+                    prf_uniform.type = .fors_prf;
+                    var leaf_uniform = prf_uniform;
+                    leaf_uniform.type = .fors_tree;
+                    const prf_addr = T.addressWords(prf_uniform, key_pairs, zero, zero);
+                    const leaf_addr = T.addressWords(leaf_uniform, key_pairs, zero, zero);
+                    const fors_batch = P.ForsBatch.init(midstateOf(context), &prf_addr, &leaf_addr, &context.sk_seed);
+                    var first_local: u32 = 0;
+                    while (first_local < leaf_count) : (first_local += lanes) {
+                        const valid = @min(lanes, leaf_count - first_local);
+                        const global_first = (tree_offset << height) + first_local;
+                        if (comptime tree_hash_sha256) {
+                            const batch = fors_batch.runLeavesPacked256(global_first, valid);
+                            for (0..valid) |lane| nodes[first_local + lane] = batch[lane];
+                        } else {
+                            const batch = fors_batch.runLeavesPacked512(global_first, valid);
+                            for (0..valid) |lane| nodes[first_local + lane] = batch[lane];
+                        }
+                    }
+                } else if (leaf_count >= lanes) {
+                    var prf_uniform = T.uniformOf(address);
+                    prf_uniform.type = .wots_prf;
+                    var hash_uniform = prf_uniform;
+                    hash_uniform.type = .wots_hash;
+                    var pk_uniform = prf_uniform;
+                    pk_uniform.type = .wots_pk;
+                    var first_local: u32 = 0;
+                    while (first_local < leaf_count) : (first_local += lanes) {
+                        const chunk_index = first_local / lanes;
+                        const in_chunk = if (target) |leaf| leaf / lanes == chunk_index else false;
+                        const chunk_capture = if (in_chunk) capture else null;
+                        const capture_lane = if (target) |leaf| leaf % lanes else 0;
+                        const key_pairs = T.iota((tree_offset << height) + first_local);
+                        const prf_words = T.addressWords(prf_uniform, key_pairs, zero, zero);
+                        const hash_words = T.addressWords(hash_uniform, key_pairs, zero, zero);
+                        const pk_address = T.addressWords(pk_uniform, key_pairs, zero, zero);
+                        const batch = P.WotsBatch.init(midstateOf(context), &prf_words, &hash_words, &context.sk_seed);
+                        const capture_lengths = if (chunk_capture) |c| c.lengths else null;
+                        const capture_sig = if (chunk_capture) |c| c.signature else null;
+                        if (comptime tree_hash_sha256) {
+                            const leaves = batch.runPublicKeysPacked(len, w - 1, &pk_address, capture_lengths, capture_lane, capture_sig, lanes);
+                            for (0..lanes) |lane| nodes[first_local + lane] = leaves[lane];
+                        } else {
+                            const leaves = batch.runPublicKeysSha512Streams(W, len, w - 1, &context.hash.midstate_sha512, &pk_address, capture_lengths, capture_lane, capture_sig, lanes);
+                            for (0..lanes) |lane| nodes[first_local + lane] = leaves[lane];
+                        }
+                        injectNodes(.wots_public_key, nodes[first_local..][0..lanes]);
+                    }
+                } else {
+                    var caches: [2]PrefixCache = @splat(.{ .prefix = undefined });
+                    const capture_lane = target orelse 0;
+                    const chunk_val = leafChunk(.xmss, context, address, tree_offset << height, leaf_count, capture, capture_lane, &caches);
+                    for (0..leaf_count) |lane| {
+                        var bytes: [n]u8 = undefined;
+                        T.laneBytes(&chunk_val, lane, &bytes);
+                        nodes[lane] = readNodeBytes(&bytes);
+                    }
+                }
+                var node_address = address.*;
+                if (kind == .xmss) node_address.setTypeAndClear(.tree);
+                const point: fault.Point = if (kind == .xmss) .xmss_node else .fors_node;
+                PackedTree.reduce(point, context, &node_address, &nodes, leaf_count, 0, height, tree_offset, target, auth, nodes_out, top);
+            }
+
+            fn subtreeSplit(
+                comptime kind: Kind,
+                comptime height: u32,
+                context: *const Context,
+                address: *const Address,
+                tree_offset: u32,
+                target: ?u32,
+                auth: *[height][n]u8,
+                capture: ?Capture,
+                top: TopPacked,
+            ) void {
+                comptime assert(height > subtree_height_max);
+                const low = subtree_height_max;
+                const part_count: u32 = 1 << (height - low);
+                var roots: [part_count]Node = undefined;
+                for (0..part_count) |part| {
+                    const part_index: u32 = @intCast(part);
+                    const in_part = if (target) |leaf| leaf >> low == part_index else false;
+                    const part_target: ?u32 = if (in_part) target.? & ((1 << low) - 1) else null;
+                    var part_root: [n]u8 = undefined;
+                    PackedTree.subtree(kind, low, context, address, (tree_offset << (height - low)) + part_index, part_target, auth[0..low], capture, &part_root);
+                    roots[part] = readNodeBytes(&part_root);
+                }
+                var node_address = address.*;
+                if (kind == .xmss) node_address.setTypeAndClear(.tree);
+                const point: fault.Point = if (kind == .xmss) .xmss_node else .fors_node;
+                const upper_target: ?u32 = if (target) |leaf| leaf >> low else null;
+                PackedTree.reduce(point, context, &node_address, &roots, part_count, low, height, tree_offset, upper_target, auth[low..], null, top);
+            }
+
+            fn subtree(
+                comptime kind: Kind,
+                comptime height: u32,
+                context: *const Context,
+                address: *const Address,
+                tree_offset: u32,
+                target: ?u32,
+                auth: *[height][n]u8,
+                capture: ?Capture,
+                root: *[n]u8,
+            ) void {
+                if (height > subtree_height_max) {
+                    PackedTree.subtreeSplit(kind, height, context, address, tree_offset, target, auth, capture, .{ .root = root });
+                } else {
+                    PackedTree.subtreeLevels(kind, height, context, address, tree_offset, target, auth, capture, null, .{ .root = root });
+                }
+            }
+
+            fn treeNodes(comptime height: u32, context: *const Context, tree_address: *const Address, nodes: *[2 * (1 << height) - 1][n]u8) void {
+                var auth: [height][n]u8 = undefined;
+                var root: [n]u8 = undefined;
+                PackedTree.subtreeLevels(.xmss, height, context, tree_address, 0, null, &auth, null, nodes, .{ .root = &root });
+                assert(std.mem.eql(u8, &root, &nodes[nodes.len - 1]));
+            }
+
+            fn forsBlockNodes(comptime height: u32, context: *const Context, fors_address: *const Address, tree_offset: u32, target: ?u32, auth: *[height][n]u8, dst: []Node) void {
+                if (height > subtree_height_max) {
+                    PackedTree.subtreeSplit(.fors, height, context, fors_address, tree_offset, target, auth, null, .{ .nodes = dst });
+                } else {
+                    PackedTree.subtreeLevels(.fors, height, context, fors_address, tree_offset, target, auth, null, null, .{ .nodes = dst });
+                }
+            }
+
+            fn forsBlockToValue(comptime height: u32, context: *const Context, fors_address: *const Address, tree_offset: u32, target: ?u32, auth: *[height][n]u8, block: *Value) void {
+                const block_height = comptime forsBlockHeight(height);
+                const block_count: u32 = 1 << (height - block_height);
+                var dst: [block_count]Node = undefined;
+                forsBlockNodes(height, context, fors_address, tree_offset, target, auth, &dst);
+                block.* = @splat(zero);
+                for (0..block_count) |lane| {
+                    var bytes: [n]u8 = undefined;
+                    writeNodeBytes(&dst[lane], &bytes);
+                    T.setLaneBytes(block, lane, &bytes);
+                }
+            }
+
+            fn forsTrees(
+                comptime TreeSignature: type,
+                context: *const Context,
+                fors_address: *const Address,
+                leaf_indices: ?*const [p.k]u32,
+                signature: ?*[p.k]TreeSignature,
+                roots: *[p.k][n]u8,
+            ) void {
+                const height = p.a;
+                const block_height = comptime forsBlockHeight(height);
+                const block_count: u32 = 1 << (height - block_height);
+                var forest: [p.k * block_count]Node = undefined;
+                var scratch: [height][n]u8 = undefined;
+                for (0..p.k) |tree| {
+                    const target: ?u32 = if (leaf_indices) |leaves| leaves[tree] else null;
+                    const auth = if (signature) |trees| &trees[tree].auth else &scratch;
+                    forsBlockNodes(height, context, fors_address, @intCast(tree), target, auth, forest[tree * block_count ..][0..block_count]);
+                }
+                const hasher = NodeHasher.init(context, fors_address);
+                var level_count: u32 = p.k * block_count;
+                var tree_nodes: u32 = block_count;
+                var level: u32 = block_height;
+                while (level < height) : ({
+                    level_count /= 2;
+                    tree_nodes /= 2;
+                    level += 1;
+                }) {
+                    if (leaf_indices) |leaves| for (leaves, signature.?, 0..) |leaf, *tree_signature, tree| {
+                        assert(leaf < @as(u32, 1) << height);
+                        const flat = tree * tree_nodes + ((leaf >> @intCast(level)) ^ 1);
+                        writeNodeBytes(&forest[flat], &tree_signature.auth[level]);
+                    };
+                    hasher.parentLevel(.fors_node, &forest, level_count, level, 0);
+                }
+                assert(tree_nodes == 1);
+                assert(level_count == p.k);
+                for (roots, 0..) |*root, tree| writeNodeBytes(&forest[tree], root);
+                if (signature) |trees| forsSecrets(TreeSignature, context, fors_address, leaf_indices.?, trees);
+            }
+        } else void;
     };
 }

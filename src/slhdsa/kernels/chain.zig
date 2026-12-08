@@ -149,18 +149,18 @@ pub fn Chains(comptime E: type, comptime n: usize) type {
                 return mask;
             }
 
-            fn digestLow(state: arch.Packed) Vector {
+            pub inline fn digestLow(state: arch.Packed) Vector {
                 if (arch == sha256.x86) return @shuffle(u32, state.abef, state.cdgh, [4]i32{ 3, 2, ~@as(i32, 3), ~@as(i32, 2) });
                 return state.abcd;
             }
 
-            fn digestHigh(state: arch.Packed) Vector {
+            pub inline fn digestHigh(state: arch.Packed) Vector {
                 if (arch == sha256.x86) return @shuffle(u32, state.abef, state.cdgh, [4]i32{ 1, 0, ~@as(i32, 1), ~@as(i32, 0) });
                 return state.efgh;
             }
 
             /// Precomputes the block tail (v1 without w4/hash_word, v2, v3) for a fixed digest.
-            fn blockTail(d0: Vector, d1: Vector) [3]Vector {
+            pub fn blockTail(d0: Vector, d1: Vector) [3]Vector {
                 const bytes0: Bytes = @bitCast(d0);
                 const v1_base: Vector = @bitCast(@shuffle(u8, bytes0, zero_bytes, vector1_mask));
                 if (n == 16) {
@@ -180,19 +180,33 @@ pub fn Chains(comptime E: type, comptime n: usize) type {
                 }
             }
 
-            fn blockWords(w0: Vector, w4: u32, d0: Vector, d1: Vector, hash_word: u32) arch.BlockWords {
+            pub fn blockWords(w0: Vector, w4: u32, d0: Vector, d1: Vector, hash_word: u32) arch.BlockWords {
                 const tail = blockTail(d0, d1);
                 return .{ w0, tail[0] | Vector{ w4, hash_word, 0, 0 }, tail[1], tail[2] };
             }
 
-            fn writeDigestBytes(d0: Vector, d1: Vector, out: *[n]u8) void {
+            /// Single-block SHA-256 H(PK.seed, ADRS, left || right) words for category 1 (n == 16).
+            pub inline fn hBlockWords256(w0: Vector, w4: u32, left: Vector, right: Vector, hash_word: u32) arch.BlockWords {
+                comptime assert(n == 16);
+                const h_length_bits: u64 = comptime T.singleBlock(2 * T.value_words).messageBits();
+                const h_length_hi: u32 = @truncate(h_length_bits >> 32);
+                const h_length_lo: u32 = @truncate(h_length_bits);
+                const lb: Bytes = @bitCast(left);
+                const rb: Bytes = @bitCast(right);
+                const v1_base: Vector = @bitCast(@shuffle(u8, lb, zero_bytes, vector1_mask));
+                const v2: Vector = @bitCast(@shuffle(u8, lb, rb, vector2_mask_32));
+                const v3_base: Vector = @bitCast(@shuffle(u8, rb, zero_bytes, vector3_mask_32));
+                return .{ w0, v1_base | Vector{ w4, hash_word, 0, 0 }, v2, v3_base | Vector{ 0, padding_word, h_length_hi, h_length_lo } };
+            }
+
+            pub fn writeDigestBytes(d0: Vector, d1: Vector, out: *[n]u8) void {
                 inline for (0..4) |index| std.mem.writeInt(u32, out[index * word_bytes ..][0..word_bytes], d0[index], .big);
                 if (has_high) {
                     inline for (4..T.value_words) |index| std.mem.writeInt(u32, out[index * word_bytes ..][0..word_bytes], d1[index - 4], .big);
                 }
             }
 
-            fn readDigestBytes(bytes: *const [n]u8, d0: *Vector, d1: *Vector) void {
+            pub fn readDigestBytes(bytes: *const [n]u8, d0: *Vector, d1: *Vector) void {
                 var lo: [4]u32 = undefined;
                 inline for (0..4) |index| lo[index] = std.mem.readInt(u32, bytes[index * word_bytes ..][0..word_bytes], .big);
                 d0.* = lo;
@@ -452,6 +466,83 @@ pub fn Chains(comptime E: type, comptime n: usize) type {
                     return leaf;
                 }
 
+                /// Same as runPublicKeys, returning per-lane digest vectors without transposing into Value.
+                pub fn runPublicKeysPacked(
+                    self: *const WotsBatch,
+                    comptime len: usize,
+                    steps: u32,
+                    pk_address: *const T.AddressWords,
+                    capture_lengths: ?*const [len]u32,
+                    capture_lane: usize,
+                    capture_sig: ?*[len][n]u8,
+                    valid: usize,
+                ) [lanes]Vector {
+                    comptime assert(n == 16);
+                    const total_data_words = 5 + len * 4;
+                    const tail_pos = total_data_words % 16;
+                    comptime assert(tail_pos <= 13);
+                    const zero_word: Word = @splat(0);
+                    assert(@reduce(.And, pk_address[4] == zero_word));
+                    assert(@reduce(.And, pk_address[5] == zero_word));
+
+                    var pk_states: [lanes]arch.Packed = @splat(self.midstate);
+                    var pk_buf: [lanes][16]u32 = undefined;
+                    inline for (0..lanes) |lane| {
+                        inline for (0..4) |index| pk_buf[lane][index] = pk_address[index][lane];
+                        pk_buf[lane][4] = 0;
+                    }
+                    var carry: [lanes]u32 = @splat(0);
+                    var pos: usize = 5;
+                    var d0: [lanes]Vector = undefined;
+                    var d1: [lanes]Vector = @splat(@splat(0));
+
+                    if (capture_lengths) |lengths| {
+                        const sig = capture_sig.?;
+                        for (0..len) |chain_index| {
+                            self.runChainPacked(true, @intCast(chain_index), steps, lengths[chain_index], capture_lane, &sig[chain_index], valid, &d0, &d1);
+                            inline for (0..4) |j| {
+                                inline for (0..lanes) |lane| {
+                                    const word = d0[lane][j];
+                                    pk_buf[lane][pos] = carry[lane] | (word >> half_bits);
+                                    carry[lane] = word << half_bits;
+                                }
+                                pos += 1;
+                                if (pos == 16) {
+                                    compressPkBlock(&pk_states, &pk_buf);
+                                    pos = 0;
+                                }
+                            }
+                        }
+                    } else {
+                        for (0..len) |chain_index| {
+                            self.runChainPacked(false, @intCast(chain_index), steps, {}, {}, {}, valid, &d0, &d1);
+                            inline for (0..4) |j| {
+                                inline for (0..lanes) |lane| {
+                                    const word = d0[lane][j];
+                                    pk_buf[lane][pos] = carry[lane] | (word >> half_bits);
+                                    carry[lane] = word << half_bits;
+                                }
+                                pos += 1;
+                                if (pos == 16) {
+                                    compressPkBlock(&pk_states, &pk_buf);
+                                    pos = 0;
+                                }
+                            }
+                        }
+                    }
+                    assert(pos == tail_pos);
+                    const total_bits: u64 = @as(u64, sha256.block_bytes + 22 + len * n) * 8;
+                    inline for (0..lanes) |lane| {
+                        pk_buf[lane][tail_pos] = carry[lane] | 0x0000_8000;
+                        inline for (tail_pos + 1..14) |index| pk_buf[lane][index] = 0;
+                        pk_buf[lane][14] = @truncate(total_bits >> 32);
+                        pk_buf[lane][15] = @truncate(total_bits);
+                    }
+                    compressPkBlock(&pk_states, &pk_buf);
+                    inline for (0..lanes) |lane| d0[lane] = digestLow(pk_states[lane]);
+                    return d0;
+                }
+
                 /// Runs all len WOTS+ chains (with optional capture) and streams T_len directly
                 /// into SHA-512 (categories 3 and 5: n == 24 or 32), avoiding the [len]Value
                 /// intermediate buffer and per-chain transposes.
@@ -549,6 +640,83 @@ pub fn Chains(comptime E: type, comptime n: usize) type {
                     return leaf;
                 }
 
+                /// Same as runPublicKeysSha512 for stream SHA-512 engines, returning per-lane 64-bit digest words directly.
+                pub fn runPublicKeysSha512Streams(
+                    self: *const WotsBatch,
+                    comptime W: type,
+                    comptime len: usize,
+                    steps: u32,
+                    midstate_sha512: *const sha512.State,
+                    pk_address: *const T.AddressWords,
+                    capture_lengths: ?*const [len]u32,
+                    capture_lane: usize,
+                    capture_sig: ?*[len][n]u8,
+                    valid: usize,
+                ) [lanes][n / 8]u64 {
+                    comptime assert(W.is_streams);
+                    comptime assert(n == 24 or n == 32);
+                    comptime assert(W.lanes == lanes);
+                    const total_data_words = 5 + len * T.value_words;
+                    const tail_pos = total_data_words % 32;
+                    const zero_word: Word = @splat(0);
+                    assert(@reduce(.And, pk_address[4] == zero_word));
+                    assert(@reduce(.And, pk_address[5] == zero_word));
+
+                    var pk_state: [lanes]W.arch.Packed = @splat(W.arch.pack(midstate_sha512));
+                    var pk_buf: [lanes][32]u32 = undefined;
+                    inline for (0..lanes) |lane| {
+                        inline for (0..4) |index| pk_buf[lane][index] = pk_address[index][lane];
+                        pk_buf[lane][4] = 0;
+                    }
+                    var carry: [lanes]u32 = @splat(0);
+                    var pos: usize = 5;
+                    var d0: [lanes]Vector = undefined;
+                    var d1: [lanes]Vector = @splat(@splat(0));
+
+                    if (capture_lengths) |lengths| {
+                        const sig = capture_sig.?;
+                        for (0..len) |chain_index| {
+                            self.runChainPacked(true, @intCast(chain_index), steps, lengths[chain_index], capture_lane, &sig[chain_index], valid, &d0, &d1);
+                            absorbWords512(W, &pk_state, &pk_buf, &carry, &pos, &d0, &d1, valid);
+                        }
+                    } else {
+                        for (0..len) |chain_index| {
+                            self.runChainPacked(false, @intCast(chain_index), steps, {}, {}, {}, valid, &d0, &d1);
+                            absorbWords512(W, &pk_state, &pk_buf, &carry, &pos, &d0, &d1, valid);
+                        }
+                    }
+                    assert(pos == tail_pos);
+                    const total_bits: u64 = @as(u64, sha512.block_bytes + 22 + len * n) * 8;
+                    inline for (0..lanes) |lane| pk_buf[lane][tail_pos] = carry[lane] | 0x0000_8000;
+                    if (comptime tail_pos <= 27) {
+                        inline for (0..lanes) |lane| {
+                            inline for (tail_pos + 1..30) |index| pk_buf[lane][index] = 0;
+                            pk_buf[lane][30] = @truncate(total_bits >> 32);
+                            pk_buf[lane][31] = @truncate(total_bits);
+                        }
+                        compressPkBlock512(W, &pk_state, &pk_buf, valid);
+                    } else {
+                        inline for (0..lanes) |lane| {
+                            inline for (tail_pos + 1..32) |index| pk_buf[lane][index] = 0;
+                        }
+                        compressPkBlock512(W, &pk_state, &pk_buf, valid);
+                        inline for (0..lanes) |lane| {
+                            inline for (0..30) |index| pk_buf[lane][index] = 0;
+                            pk_buf[lane][30] = @truncate(total_bits >> 32);
+                            pk_buf[lane][31] = @truncate(total_bits);
+                        }
+                        compressPkBlock512(W, &pk_state, &pk_buf, valid);
+                    }
+                    var out: [lanes][n / 8]u64 = undefined;
+                    inline for (0..lanes) |lane| {
+                        out[lane][0] = pk_state[lane][0][0];
+                        out[lane][1] = pk_state[lane][0][1];
+                        out[lane][2] = pk_state[lane][1][0];
+                        if (comptime n == 32) out[lane][3] = pk_state[lane][1][1];
+                    }
+                    return out;
+                }
+
                 fn compressPkBlock512(comptime W: type, pk_state: anytype, pk_buf: *const [lanes][32]u32, valid: usize) void {
                     @setEvalBranchQuota(10_000);
                     if (comptime W.is_streams) {
@@ -560,7 +728,7 @@ pub fn Chains(comptime E: type, comptime n: usize) type {
                                 pk_words[lane][pair] = .{ w0, w1 };
                             }
                         }
-                        W.arch.compressStreams(lanes, pk_state, &pk_words);
+                        W.arch.compressStreamsValid(lanes, pk_state, &pk_words, valid);
                     } else {
                         var words: [sha512.block_words]W.Word = undefined;
                         inline for (0..sha512.block_words) |index| {
@@ -679,6 +847,87 @@ pub fn Chains(comptime E: type, comptime n: usize) type {
                     }
                     var out: Value = undefined;
                     storeValue(&d0, &d1, &out);
+                    return out;
+                }
+
+                /// Runs lanes FORS leaves into per-lane 128-bit digest vectors (category 1, no Value transpose).
+                pub fn runLeavesPacked256(self: *const ForsBatch, first: u32, valid: usize) [lanes]Vector {
+                    comptime assert(n == 16);
+                    assert(valid >= 1 and valid <= lanes);
+                    var w4: [lanes]u32 = undefined;
+                    var hash_word: [lanes]u32 = undefined;
+                    var words: [lanes]arch.BlockWords = undefined;
+                    inline for (0..lanes) |lane| {
+                        const index = first + @as(u32, @intCast(lane));
+                        w4[lane] = index >> half_bits;
+                        hash_word[lane] = (index & 0xffff) << half_bits;
+                        words[lane] = .{ self.prf_w0, self.sk_tail[0] | Vector{ w4[lane], hash_word[lane], 0, 0 }, self.sk_tail[1], self.sk_tail[2] };
+                    }
+                    var states: [lanes]arch.Packed = undefined;
+                    arch.compressStreamsAfterQuad0UniformAllValid(lanes, self.midstate, self.prf_quad0, &words, &states, valid);
+                    var d0: [lanes]Vector = undefined;
+                    var d1: [lanes]Vector = @splat(@splat(0));
+                    inline for (0..lanes) |lane| d0[lane] = digestLow(states[lane]);
+                    if (fault.enabled) {
+                        const once: [lanes]u32 = @splat(1);
+                        injectStreams(.fors_secret, &d0, &d1, &once, 0, valid);
+                    }
+                    inline for (0..lanes) |lane| {
+                        words[lane] = blockWords(self.leaf_w0, w4[lane], d0[lane], d1[lane], hash_word[lane]);
+                    }
+                    arch.compressStreamsAfterQuad0UniformAllValid(lanes, self.midstate, self.leaf_quad0, &words, &states, valid);
+                    inline for (0..lanes) |lane| d0[lane] = digestLow(states[lane]);
+                    if (fault.enabled) {
+                        const once: [lanes]u32 = @splat(1);
+                        injectStreams(.fors_node, &d0, &d1, &once, 0, valid);
+                    }
+                    return d0;
+                }
+
+                /// Runs lanes FORS leaves into per-lane 64-bit node words (categories 3 and 5, no Value transpose).
+                pub fn runLeavesPacked512(self: *const ForsBatch, first: u32, valid: usize) [lanes][n / 8]u64 {
+                    comptime assert(n == 24 or n == 32);
+                    assert(valid >= 1 and valid <= lanes);
+                    var w4: [lanes]u32 = undefined;
+                    var hash_word: [lanes]u32 = undefined;
+                    var words: [lanes]arch.BlockWords = undefined;
+                    inline for (0..lanes) |lane| {
+                        const index = first + @as(u32, @intCast(lane));
+                        w4[lane] = index >> half_bits;
+                        hash_word[lane] = (index & 0xffff) << half_bits;
+                        words[lane] = .{ self.prf_w0, self.sk_tail[0] | Vector{ w4[lane], hash_word[lane], 0, 0 }, self.sk_tail[1], self.sk_tail[2] };
+                    }
+                    var states: [lanes]arch.Packed = undefined;
+                    arch.compressStreamsAfterQuad0UniformAllValid(lanes, self.midstate, self.prf_quad0, &words, &states, valid);
+                    var d0: [lanes]Vector = undefined;
+                    var d1: [lanes]Vector = @splat(@splat(0));
+                    inline for (0..lanes) |lane| {
+                        d0[lane] = digestLow(states[lane]);
+                        d1[lane] = digestHigh(states[lane]);
+                    }
+                    if (fault.enabled) {
+                        const once: [lanes]u32 = @splat(1);
+                        injectStreams(.fors_secret, &d0, &d1, &once, 0, valid);
+                    }
+                    inline for (0..lanes) |lane| {
+                        words[lane] = blockWords(self.leaf_w0, w4[lane], d0[lane], d1[lane], hash_word[lane]);
+                    }
+                    arch.compressStreamsAfterQuad0UniformAllValid(lanes, self.midstate, self.leaf_quad0, &words, &states, valid);
+                    inline for (0..lanes) |lane| {
+                        d0[lane] = digestLow(states[lane]);
+                        d1[lane] = digestHigh(states[lane]);
+                    }
+                    if (fault.enabled) {
+                        const once: [lanes]u32 = @splat(1);
+                        injectStreams(.fors_node, &d0, &d1, &once, 0, valid);
+                    }
+                    var out: [lanes][n / 8]u64 = undefined;
+                    inline for (0..lanes) |lane| {
+                        out[lane][0] = (@as(u64, d0[lane][0]) << 32) | d0[lane][1];
+                        out[lane][1] = (@as(u64, d0[lane][2]) << 32) | d0[lane][3];
+                        out[lane][2] = (@as(u64, d1[lane][0]) << 32) | d1[lane][1];
+                        if (comptime n == 32) out[lane][3] = (@as(u64, d1[lane][2]) << 32) | d1[lane][3];
+                    }
                     return out;
                 }
             };
