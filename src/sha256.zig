@@ -38,6 +38,11 @@ pub fn compress(state: *State, block: *const [block_bytes]u8) void {
     backend.compressWith(backend.native, state, block);
 }
 
+/// Compresses consecutive whole blocks with the fastest single-stream backend.
+pub fn compressBlocks(state: *State, blocks: []const [block_bytes]u8) void {
+    backend.compressBlocksWith(backend.native, state, blocks);
+}
+
 pub fn compressPortable(state: *State, block: *const [block_bytes]u8) void {
     var schedule: [rounds_count]u32 = undefined;
     for (0..schedule_words_window) |index| {
@@ -119,9 +124,11 @@ pub const Streaming = struct {
             compress(&self.state, &self.buffer);
             self.buffered_bytes = 0;
         }
-        while (rest.len >= block_bytes) {
-            compress(&self.state, rest[0..block_bytes]);
-            rest = rest[block_bytes..];
+        const whole_blocks = rest.len / block_bytes;
+        if (whole_blocks > 0) {
+            const blocks: [*]const [block_bytes]u8 = @ptrCast(rest.ptr);
+            compressBlocks(&self.state, blocks[0..whole_blocks]);
+            rest = rest[whole_blocks * block_bytes ..];
         }
         @memcpy(self.buffer[0..rest.len], rest);
         self.buffered_bytes = @intCast(rest.len);

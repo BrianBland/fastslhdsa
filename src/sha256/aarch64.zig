@@ -37,7 +37,7 @@ pub fn unpack(packed_state: Packed) sha256.State {
     return state;
 }
 
-pub fn loadBlock(block: *const [sha256.block_bytes]u8) BlockWords {
+pub inline fn loadBlock(block: *const [sha256.block_bytes]u8) BlockWords {
     var words: BlockWords = undefined;
     inline for (0..block_vectors) |index| {
         const raw: Vector = @bitCast(block[index * 16 ..][0..16].*);
@@ -50,6 +50,34 @@ pub fn compress(state: *sha256.State, block: *const [sha256.block_bytes]u8) void
     var states = [1]sha256.State{state.*};
     compressBlocks(1, &states, @ptrCast(block));
     state.* = states[0];
+}
+
+/// Compresses consecutive blocks into one state, keeping it packed in registers across blocks.
+pub fn compressMany(state: *sha256.State, blocks: []const [sha256.block_bytes]u8) void {
+    @setEvalBranchQuota(unroll_branch_quota);
+    if (blocks.len == 0) return;
+    const initial = pack(state);
+    var state_abcd = initial.abcd;
+    var state_efgh = initial.efgh;
+    for (blocks) |*block| {
+        var abcd = state_abcd;
+        var efgh = state_efgh;
+        var window = loadBlock(block);
+        inline for (0..quads_count) |quad| {
+            const slot = quad % block_vectors;
+            const constants: Vector = sha256.round_constants[quad * vector_words ..][0..vector_words].*;
+            const scheduled = window[slot] +% constants;
+            const abcd_before = abcd;
+            abcd = hashLow(abcd_before, efgh, scheduled);
+            efgh = hashHigh(efgh, abcd_before, scheduled);
+            if (quad + block_vectors < quads_count) {
+                window[slot] = scheduleNext(&window, slot);
+            }
+        }
+        state_abcd +%= abcd;
+        state_efgh +%= efgh;
+    }
+    state.* = unpack(.{ .abcd = state_abcd, .efgh = state_efgh });
 }
 
 /// Compresses one block into each of stream_count independent states.
@@ -207,5 +235,15 @@ test "sha2 extension single and interleaved streams match portable" {
         inline for (test_stream_counts) |stream_count| {
             try expectStreamsMatchPortable(stream_count, random);
         }
+    }
+    var many_blocks: [17][sha256.block_bytes]u8 = undefined;
+    random.bytes(std.mem.asBytes(&many_blocks));
+    for (0..many_blocks.len + 1) |count| {
+        var expected: sha256.State = undefined;
+        for (&expected) |*word| word.* = random.int(u32);
+        var actual = expected;
+        for (many_blocks[0..count]) |*block| sha256.compressPortable(&expected, block);
+        compressMany(&actual, many_blocks[0..count]);
+        try std.testing.expectEqualSlices(u32, &expected, &actual);
     }
 }

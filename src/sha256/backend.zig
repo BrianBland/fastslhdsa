@@ -55,6 +55,19 @@ pub fn compressWith(
     }
 }
 
+pub fn compressBlocksWith(
+    comptime backend: Backend,
+    state: *sha256.State,
+    blocks: []const [sha256.block_bytes]u8,
+) void {
+    comptime std.debug.assert(compiles(backend));
+    switch (backend) {
+        .portable => for (blocks) |*block| sha256.compressPortable(state, block),
+        .x86_sha_ni => if (x86.compiles) x86.compressMany(state, blocks) else unreachable,
+        .aarch64_sha2 => if (aarch64.compiles) aarch64.compressMany(state, blocks) else unreachable,
+    }
+}
+
 /// Runtime-selected compression. The backend must come from detect (or be portable):
 /// selecting a backend the CPU lacks is a caller bug, not a recoverable condition.
 pub fn compressRuntime(backend: Backend, state: *sha256.State, block: *const [sha256.block_bytes]u8) void {
