@@ -53,8 +53,34 @@ pub fn Chains(comptime E: type, comptime n: usize) type {
             assert(valid >= 1);
             assert(valid <= lanes);
             if (packed_streams) return Packed.run(prefix, address, @splat(start), @splat(steps), value, valid, inject);
+            if (steps == 0) return;
             var words = address.*;
             const all: Word = @splat(1);
+            if (comptime E.supports_vector_prefix) {
+                assert(prefix.rounds_done == rounds_uniform);
+                if (steps == 1) {
+                    words[5] = hashAddressWord(@splat(start));
+                    value.* = T.singleAfterScalarStep(T.value_words, rounds_uniform, prefix, &words, value);
+                    if (inject) injectLanes(value, all, valid);
+                    return;
+                }
+                if (comptime n <= 24) {
+                    const after_3 = E.advanceScalarPrefix(&prefix.working, words[3], 3);
+                    const after_4 = E.advanceRound(&after_3, words[4], 4);
+                    for (start..start + steps) |hash_index| {
+                        words[5] = hashAddressWord(@splat(@intCast(hash_index)));
+                        value.* = T.singleAfterState(T.value_words, 5, &after_4, &prefix.midstate, &words, value);
+                        if (inject) injectLanes(value, all, valid);
+                    }
+                    return;
+                }
+                for (start..start + steps) |hash_index| {
+                    words[5] = hashAddressWord(@splat(@intCast(hash_index)));
+                    value.* = T.singleAfterScalarStep(T.value_words, rounds_uniform, prefix, &words, value);
+                    if (inject) injectLanes(value, all, valid);
+                }
+                return;
+            }
             for (start..start + steps) |hash_index| {
                 words[5] = hashAddressWord(@splat(@intCast(hash_index)));
                 value.* = T.single(T.value_words, rounds_uniform, prefix, &words, value);
@@ -69,7 +95,23 @@ pub fn Chains(comptime E: type, comptime n: usize) type {
             assert(valid <= lanes);
             if (packed_streams) return Packed.run(prefix, address, starts, steps, value, valid, true);
             const steps_max = @reduce(.Max, steps);
+            if (steps_max == 0) return;
             var words = address.*;
+            if (comptime E.supports_vector_prefix) {
+                assert(prefix.rounds_done == rounds_uniform);
+                const after_3 = E.advanceScalarPrefix(&prefix.working, words[3], 3);
+                const after_4 = E.advanceRound(&after_3, words[4], 4);
+                var step: u32 = 0;
+                while (step < steps_max) : (step += 1) {
+                    const step_word: Word = @splat(step);
+                    words[5] = hashAddressWord(starts +% step_word);
+                    const next = T.singleAfterState(T.value_words, 5, &after_4, &prefix.midstate, &words, value);
+                    const active = step_word < steps;
+                    inline for (0..T.value_words) |index| value[index] = @select(u32, active, next[index], value[index]);
+                    injectLanes(value, @select(u32, active, @as(Word, @splat(1)), @as(Word, @splat(0))), valid);
+                }
+                return;
+            }
             var step: u32 = 0;
             while (step < steps_max) : (step += 1) {
                 const step_word: Word = @splat(step);

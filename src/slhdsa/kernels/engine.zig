@@ -25,6 +25,9 @@ pub fn Transposed(comptime lane_count: usize) type {
         pub const Word = L.Word;
         pub const States = L.States;
         pub const name = std.fmt.comptimePrint("{d} transposed lanes", .{lane_count});
+        pub const supports_vector_prefix = true;
+        pub const advanceScalarPrefix = L.advanceScalarPrefix;
+        pub const advanceRound = L.advanceRound;
 
         pub fn splat(state: *const sha256.State) States {
             return L.splat(state);
@@ -50,6 +53,31 @@ pub fn Transposed(comptime lane_count: usize) type {
             L.compressFinalAfterPrefix(final_block, rounds_done, prefix, data_words, &states);
             return states;
         }
+
+        pub fn compressSingleAfterScalarStep(
+            comptime final_block: FinalBlock,
+            comptime rounds_done: usize,
+            prefix: *const RoundsPrefix,
+            data_words: *const [final_block.dataWordsCount()]Word,
+        ) States {
+            comptime assert(final_block.prefix_bytes == sha256.block_bytes);
+            var states: States = undefined;
+            L.compressFinalAfterScalarStep(final_block, rounds_done, prefix, data_words, &states);
+            return states;
+        }
+
+        pub fn compressSingleAfterState(
+            comptime final_block: FinalBlock,
+            comptime rounds_done: usize,
+            working: *const States,
+            midstate: *const sha256.State,
+            data_words: *const [final_block.dataWordsCount()]Word,
+        ) States {
+            comptime assert(final_block.prefix_bytes == sha256.block_bytes);
+            var states: States = undefined;
+            L.compressFinalAfterState(final_block, rounds_done, working, midstate, data_words, &states);
+            return states;
+        }
     };
 }
 
@@ -63,6 +91,7 @@ pub fn Streams(comptime arch_module: type, comptime stream_count: usize) type {
         pub const Word = @Vector(stream_count, u32);
         pub const States = [state_words]Word;
         pub const name = std.fmt.comptimePrint("{d} interleaved sha streams", .{stream_count});
+        pub const supports_vector_prefix = false;
         pub const arch = arch_module;
         const Vector = arch.Vector;
 

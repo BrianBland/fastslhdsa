@@ -120,6 +120,34 @@ pub fn Tweak(comptime E: type, comptime n: usize) type {
             return states[0..value_words].*;
         }
 
+        /// F, H or PRF from a uniform scalar prefix of rounds_done rounds plus one per-lane
+        /// round computed in-register.
+        pub inline fn singleAfterScalarStep(
+            comptime input_words: usize,
+            comptime rounds_done: usize,
+            prefix: *const engine.RoundsPrefix,
+            address: *const AddressWords,
+            input: *const [input_words]Word,
+        ) Value {
+            const words = dataWords(input_words, address, input);
+            const states = E.compressSingleAfterScalarStep(comptime singleBlock(input_words), rounds_done, prefix, &words);
+            return states[0..value_words].*;
+        }
+
+        /// F, H or PRF starting from a precomputed per-lane working state after rounds_done rounds.
+        pub inline fn singleAfterState(
+            comptime input_words: usize,
+            comptime rounds_done: usize,
+            working: *const E.States,
+            midstate: *const sha256.State,
+            address: *const AddressWords,
+            input: *const [input_words]Word,
+        ) Value {
+            const words = dataWords(input_words, address, input);
+            const states = E.compressSingleAfterState(comptime singleBlock(input_words), rounds_done, working, midstate, &words);
+            return states[0..value_words].*;
+        }
+
         /// T_l of every lane over input_words words after the PK.seed midstate.
         pub fn multiBlock(
             comptime input_words: usize,

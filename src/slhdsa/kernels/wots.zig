@@ -24,7 +24,9 @@ pub fn Wots(comptime p: Params, comptime E: type) type {
         const Value = T.Value;
         const lanes = E.lanes;
         const Hash = hash_mod.Hash(p);
-        const rounds = chain_mod.rounds_uniform;
+        /// Layer, tree, type and the shared key pair (with chain's high zero half) are
+        /// uniform across all lanes of one key pair's WOTS+ chains.
+        const rounds = 4;
         const idle = std.math.maxInt(u32);
         const zero: Word = @splat(0);
 
@@ -171,7 +173,10 @@ pub fn Wots(comptime p: Params, comptime E: type) type {
             while (@reduce(.Or, state.remaining != zero)) : (iterations += 1) {
                 assert(iterations <= len * (w - 1));
                 const words = T.addressWords(uniform, key_pairs, state.chains, state.hash_index);
-                const next = T.single(T.value_words, rounds, &prefix, &words, &state.value);
+                const next = if (comptime E.supports_vector_prefix)
+                    T.singleAfterScalarStep(T.value_words, rounds, &prefix, &words, &state.value)
+                else
+                    T.single(T.value_words, rounds, &prefix, &words, &state.value);
                 const active = state.remaining != zero;
                 inline for (0..T.value_words) |index| state.value[index] = @select(u32, active, next[index], state.value[index]);
                 if (fault.enabled) injectLanes(&state.value, active);
@@ -205,7 +210,10 @@ pub fn Wots(comptime p: Params, comptime E: type) type {
             var first: u32 = 0;
             while (first < len) : (first += lanes) {
                 const words = T.addressWords(uniform, key_pairs, T.iota(first), zero);
-                const value = T.single(T.value_words, rounds, &prefix, &words, &sk_value);
+                const value = if (comptime E.supports_vector_prefix)
+                    T.singleAfterScalarStep(T.value_words, rounds, &prefix, &words, &sk_value)
+                else
+                    T.single(T.value_words, rounds, &prefix, &words, &sk_value);
                 for (first..@min(len, first + lanes)) |chain| T.laneBytes(&value, chain - first, &out[chain]);
             }
         }

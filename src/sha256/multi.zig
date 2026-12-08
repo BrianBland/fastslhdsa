@@ -170,8 +170,100 @@ pub fn Lanes(comptime lane_count: usize) type {
             inline for (0..rounds_done) |index| {
                 assert(@reduce(.And, data_words[index] == @as(Word, @splat(prefix.words[index]))));
             }
+            const working = splat(&prefix.working);
+            compressFinalAfterState(final_block, rounds_done, &working, &prefix.midstate, data_words, states);
+        }
+
+        /// Advances one round from a uniform scalar working state with per-lane message word:
+        /// all rotations, Ch and Maj fold to scalar constants, leaving two vector additions.
+        pub inline fn advanceScalarPrefix(working: *const sha256.State, word: Word, comptime round: usize) States {
+            comptime assert(round < block_words);
+            const rotr_u32 = std.math.rotr;
+            const a = working[0];
+            const b = working[1];
+            const c = working[2];
+            const d = working[3];
+            const e = working[4];
+            const f = working[5];
+            const g = working[6];
+            const h = working[7];
+            const sum1 = rotr_u32(u32, e, 6) ^ rotr_u32(u32, e, 11) ^ rotr_u32(u32, e, 25);
+            const ch = g ^ (e & (f ^ g));
+            const t1_base = h +% sum1 +% ch +% sha256.round_constants[round];
+            const sum0 = rotr_u32(u32, a, 2) ^ rotr_u32(u32, a, 13) ^ rotr_u32(u32, a, 22);
+            const maj = (a & b) | (c & (a | b));
+            return .{
+                @as(Word, @splat(t1_base +% sum0 +% maj)) +% word,
+                @splat(a),
+                @splat(b),
+                @splat(c),
+                @as(Word, @splat(d +% t1_base)) +% word,
+                @splat(e),
+                @splat(f),
+                @splat(g),
+            };
+        }
+
+        /// Advances one SIMD round from a per-lane working state and per-lane message word.
+        pub inline fn advanceRound(working: *const States, word: Word, comptime round: usize) States {
+            comptime assert(round < block_words);
+            const a = working[0];
+            const b = working[1];
+            const c = working[2];
+            const d = working[3];
+            const e = working[4];
+            const f = working[5];
+            const g = working[6];
+            const h = working[7];
+            const scheduled = word +% @as(Word, @splat(sha256.round_constants[round]));
+            const temp1 = scheduled +% h +% bigSigma1(e) +% choose(e, f, g);
+            const majority_value = majority(a, b, c, a ^ b, b ^ c);
+            return .{
+                temp1 +% (bigSigma0(a) +% majority_value),
+                a,
+                b,
+                c,
+                d +% temp1,
+                e,
+                f,
+                g,
+            };
+        }
+
+        /// compressFinal from a uniform scalar prefix of rounds_done rounds, advancing one
+        /// additional round with per-lane data_words[rounds_done] in-register.
+        pub fn compressFinalAfterScalarStep(
+            comptime final_block: FinalBlock,
+            comptime rounds_done: usize,
+            prefix: *const RoundsPrefix,
+            data_words: *const [final_block.dataWordsCount()]Word,
+            states: *States,
+        ) void {
+            @setEvalBranchQuota(unroll_branch_quota);
+            comptime assert(rounds_done + 1 <= final_block.dataWordsCount());
+            assert(prefix.rounds_done == rounds_done);
+            inline for (0..rounds_done) |index| {
+                assert(@reduce(.And, data_words[index] == @as(Word, @splat(prefix.words[index]))));
+            }
             const words = finalWords(final_block, data_words);
-            states.* = compressRounds(rounds_done, splat(&prefix.working), splat(&prefix.midstate), words);
+            const working = advanceScalarPrefix(&prefix.working, words[rounds_done], rounds_done);
+            states.* = compressRounds(rounds_done + 1, working, splat(&prefix.midstate), words);
+        }
+
+        /// compressFinal starting from a precomputed per-lane working state after rounds_done
+        /// rounds, adding midstate as the feedforward.
+        pub fn compressFinalAfterState(
+            comptime final_block: FinalBlock,
+            comptime rounds_done: usize,
+            working: *const States,
+            midstate: *const sha256.State,
+            data_words: *const [final_block.dataWordsCount()]Word,
+            states: *States,
+        ) void {
+            @setEvalBranchQuota(unroll_branch_quota);
+            comptime assert(rounds_done <= final_block.dataWordsCount());
+            const words = finalWords(final_block, data_words);
+            states.* = compressRounds(rounds_done, working.*, splat(midstate), words);
         }
 
         pub inline fn finalWords(
