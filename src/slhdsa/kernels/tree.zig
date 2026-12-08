@@ -242,28 +242,15 @@ pub fn Trees(comptime p: Params, comptime E: type) type {
             const prf_words = T.addressWords(prf_uniform, key_pairs, zero, zero);
             if (Chains.packed_streams) {
                 const batch = Chains.Packed.WotsBatch.init(midstateOf(context), &prf_words, &T.addressWords(hash_uniform, key_pairs, zero, zero), &context.sk_seed);
-                if (tree_hash_sha256) {
-                    var pk_uniform = T.uniformOf(tree_address);
-                    pk_uniform.type = .wots_pk;
-                    const pk_address = T.addressWords(pk_uniform, key_pairs, zero, zero);
-                    const capture_lengths: ?*const [len]u32 = if (capture) |target| target.lengths else null;
-                    const capture_sig: ?*[len][n]u8 = if (capture) |target| target.signature else null;
-                    var leaf = batch.runPublicKeysSha256(len, w - 1, &pk_address, capture_lengths, capture_lane, capture_sig, valid);
-                    injectLanes(.wots_public_key, &leaf, valid);
-                    return leaf;
-                }
-                var ends: [len]Value = undefined;
-                if (capture) |target| {
-                    for (&ends, 0..) |*end, chain| {
-                        assert(target.lengths[chain] < w);
-                        batch.runChain(@intCast(chain), w - 1, target.lengths[chain], capture_lane, &target.signature[chain], valid, end);
-                    }
-                } else {
-                    for (&ends, 0..) |*end, chain| {
-                        batch.runChain(@intCast(chain), w - 1, null, capture_lane, null, valid, end);
-                    }
-                }
-                var leaf = publicKeys(context, tree_address, key_pairs, &ends, valid);
+                var pk_uniform = T.uniformOf(tree_address);
+                pk_uniform.type = .wots_pk;
+                const pk_address = T.addressWords(pk_uniform, key_pairs, zero, zero);
+                const capture_lengths: ?*const [len]u32 = if (capture) |target| target.lengths else null;
+                const capture_sig: ?*[len][n]u8 = if (capture) |target| target.signature else null;
+                var leaf = if (tree_hash_sha256)
+                    batch.runPublicKeysSha256(len, w - 1, &pk_address, capture_lengths, capture_lane, capture_sig, valid)
+                else
+                    batch.runPublicKeysSha512(engine512.Paired(E), len, w - 1, &context.hash.midstate_sha512, &pk_address, capture_lengths, capture_lane, capture_sig, valid);
                 injectLanes(.wots_public_key, &leaf, valid);
                 return leaf;
             }

@@ -212,7 +212,34 @@ pub fn compressStreamsAfterQuad0Uniform(
     compressStreamsAfterQuad0UniformChunk(stream_count, midstate, after_quad0, words, out);
 }
 
+/// Inline variant for hot chain loops when stream_count fits in registers.
+pub inline fn compressStreamsAfterQuad0UniformInline(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: *const [stream_count]Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= streams_max);
+    if (stream_count > max_interleaved) {
+        compressStreamsAfterQuad0Uniform(stream_count, midstate, after_quad0, words, out);
+        return;
+    }
+    compressStreamsAfterQuad0UniformCore(stream_count, midstate, after_quad0, words, out);
+}
+
 fn compressStreamsAfterQuad0UniformChunk(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: *const [stream_count]Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    compressStreamsAfterQuad0UniformCore(stream_count, midstate, after_quad0, words, out);
+}
+
+inline fn compressStreamsAfterQuad0UniformCore(
     comptime stream_count: usize,
     midstate: Packed,
     after_quad0: *const [stream_count]Packed,
@@ -275,7 +302,34 @@ pub fn compressStreamsAfterQuad0UniformAll(
     compressStreamsAfterQuad0UniformAllChunk(stream_count, midstate, after_quad0, words, out);
 }
 
+/// Inline variant for fused FORS leaf loops when stream_count fits in registers.
+pub inline fn compressStreamsAfterQuad0UniformAllInline(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= streams_max);
+    if (stream_count > max_interleaved) {
+        compressStreamsAfterQuad0UniformAll(stream_count, midstate, after_quad0, words, out);
+        return;
+    }
+    compressStreamsAfterQuad0UniformAllCore(stream_count, midstate, after_quad0, words, out);
+}
+
 fn compressStreamsAfterQuad0UniformAllChunk(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    compressStreamsAfterQuad0UniformAllCore(stream_count, midstate, after_quad0, words, out);
+}
+
+inline fn compressStreamsAfterQuad0UniformAllCore(
     comptime stream_count: usize,
     midstate: Packed,
     after_quad0: Packed,

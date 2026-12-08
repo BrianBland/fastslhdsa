@@ -38,6 +38,7 @@ pub fn Grouped(comptime lane_count: usize, comptime group_lanes: usize) type {
     const Half = if (has_half) multi.Lanes(8) else void;
     return struct {
         pub const lanes = lane_count;
+        pub const is_streams = false;
         pub const Word = @Vector(lane_count, u64);
         pub const States = [state_words]Word;
         pub const name = std.fmt.comptimePrint("{d} lanes as {d} groups of {d}", .{ lane_count, groups_count, group_lanes });
@@ -247,6 +248,18 @@ pub fn Grouped(comptime lane_count: usize, comptime group_lanes: usize) type {
                 }
                 return joinStates(&self.parts);
             }
+
+            pub fn finish(self: *const Batch, valid: usize) States {
+                if (comptime has_half) {
+                    if (valid <= 8) {
+                        const zero_half: Half.Word = @splat(0);
+                        var out: States = undefined;
+                        inline for (0..state_words) |index| out[index] = @shuffle(u64, self.half[index], zero_half, halfPadMask());
+                        return out;
+                    }
+                }
+                return joinStates(&self.parts);
+            }
         };
     };
 }
@@ -258,6 +271,8 @@ pub fn Streams(comptime arch_module: type, comptime stream_count: usize) type {
     const L = multi.Lanes(stream_count);
     return struct {
         pub const lanes = stream_count;
+        pub const is_streams = true;
+        pub const arch = arch_module;
         pub const Word = @Vector(stream_count, u64);
         pub const States = [state_words]Word;
         pub const name = std.fmt.comptimePrint("{d} interleaved sha512 streams", .{stream_count});
