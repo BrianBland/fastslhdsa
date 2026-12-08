@@ -160,13 +160,13 @@ pub fn Tweak(comptime E: type, comptime n: usize) type {
             const tail_bytes = comptime bytes % sha256.block_bytes;
             const final_block = comptime engine.FinalBlock.init(sha256.block_bytes * (1 + full_blocks), tail_bytes);
             const words = dataWords(input_words, address, input);
-            var states = E.splat(midstate);
+            var batch = E.Batch.init(midstate);
             for (0..full_blocks) |block| {
-                E.compress(&states, words[block * engine.block_words ..][0..engine.block_words]);
+                batch.compress(words[block * engine.block_words ..][0..engine.block_words]);
             }
             const tail_words = comptime final_block.dataWordsCount();
             const tail_first = comptime full_blocks * engine.block_words;
-            E.compressFinal(final_block, &states, words[tail_first..][0..tail_words]);
+            const states = batch.finishFinal(final_block, words[tail_first..][0..tail_words]);
             return states[0..value_words].*;
         }
 

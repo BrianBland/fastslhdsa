@@ -78,6 +78,23 @@ pub fn Transposed(comptime lane_count: usize) type {
             L.compressFinalAfterState(final_block, rounds_done, working, midstate, data_words, &states);
             return states;
         }
+
+        pub const Batch = struct {
+            states: States,
+
+            pub fn init(midstate: *const sha256.State) Batch {
+                return .{ .states = splat(midstate) };
+            }
+
+            pub fn compress(self: *Batch, words: *const [block_words]Word) void {
+                L.compress(&self.states, words);
+            }
+
+            pub fn finishFinal(self: *Batch, comptime final_block: FinalBlock, data_words: *const [final_block.dataWordsCount()]Word) States {
+                L.compressFinal(final_block, &self.states, data_words);
+                return self.states;
+            }
+        };
     };
 }
 
@@ -148,8 +165,8 @@ pub fn Streams(comptime arch_module: type, comptime stream_count: usize) type {
             compress(states, &words);
         }
 
-        /// The single final block from prefix.midstate; streams run every round, so the
-        /// uniform prefix only fixes the midstate.
+        /// The single final block from prefix.midstate; skips quad 0 when four or more
+        /// leading message words are uniform across every lane.
         pub fn compressSingle(
             comptime final_block: FinalBlock,
             comptime rounds_done: usize,
@@ -160,11 +177,38 @@ pub fn Streams(comptime arch_module: type, comptime stream_count: usize) type {
             assert(prefix.rounds_done == rounds_done);
             const words = L.finalWords(final_block, data_words);
             const midstate = arch.pack(&prefix.midstate);
-            var packed_states: [stream_count]arch.Packed = @splat(midstate);
+            var packed_states: [stream_count]arch.Packed = undefined;
             const stream_words = streamWords(&words);
-            arch.compressStreams(stream_count, &packed_states, &stream_words);
+            if (rounds_done >= vector_words) {
+                const q0 = arch.quad0(midstate, .{ prefix.words[0], prefix.words[1], prefix.words[2], prefix.words[3] });
+                arch.compressStreamsAfterQuad0UniformAll(stream_count, midstate, q0, &stream_words, &packed_states);
+            } else {
+                packed_states = @splat(midstate);
+                arch.compressStreams(stream_count, &packed_states, &stream_words);
+            }
             return unpackStates(&packed_states);
         }
+
+        /// Multi-block stream state that stays packed across blocks until finishFinal.
+        pub const Batch = struct {
+            states: [stream_count]arch.Packed,
+
+            pub fn init(midstate: *const sha256.State) Batch {
+                return .{ .states = @splat(arch.pack(midstate)) };
+            }
+
+            pub fn compress(self: *Batch, words: *const [block_words]Word) void {
+                const stream_words = streamWords(words);
+                arch.compressStreams(stream_count, &self.states, &stream_words);
+            }
+
+            pub fn finishFinal(self: *Batch, comptime final_block: FinalBlock, data_words: *const [final_block.dataWordsCount()]Word) States {
+                const words = L.finalWords(final_block, data_words);
+                const stream_words = streamWords(&words);
+                arch.compressStreams(stream_count, &self.states, &stream_words);
+                return unpackStates(&self.states);
+            }
+        };
     };
 }
 

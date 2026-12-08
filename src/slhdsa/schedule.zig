@@ -236,8 +236,10 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
                 prng.random().shuffle(u32, self.tree_order[0..self.tree_job_count]);
                 prng.random().shuffle(u32, &self.wots_order);
             }
-            for (&self.tree_claimed) |*claimed| claimed.* = .init(false);
-            for (&self.wots_claimed) |*claimed| claimed.* = .init(false);
+            if (comptime std.debug.runtime_safety) {
+                for (&self.tree_claimed) |*claimed| claimed.* = .init(false);
+                for (&self.wots_claimed) |*claimed| claimed.* = .init(false);
+            }
             self.phase = .trees;
         }
 
@@ -269,8 +271,10 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
             assert(self.phase == .trees);
             assert(slot < self.tree_job_count);
             const job = self.tree_order[slot];
-            const claimed_before = self.tree_claimed[job].swap(true, .acq_rel);
-            assert(!claimed_before);
+            if (comptime std.debug.runtime_safety) {
+                const claimed_before = self.tree_claimed[job].swap(true, .acq_rel);
+                assert(!claimed_before);
+            }
             self.runTreeJob(job);
         }
 
@@ -278,8 +282,10 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
             assert(self.phase == .wots);
             assert(slot < wots_job_count);
             const layer = self.wots_order[slot];
-            const claimed_before = self.wots_claimed[layer].swap(true, .acq_rel);
-            assert(!claimed_before);
+            if (comptime std.debug.runtime_safety) {
+                const claimed_before = self.wots_claimed[layer].swap(true, .acq_rel);
+                assert(!claimed_before);
+            }
             self.signLayer(layer);
         }
 
@@ -356,7 +362,9 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
         /// each compared with its twin when hardened before any is signed.
         fn combine(self: *Self) Error!void {
             assert(self.phase == .trees);
-            for (self.tree_claimed[0..self.tree_job_count]) |*claimed| assert(claimed.load(.acquire));
+            if (comptime std.debug.runtime_safety) {
+                for (self.tree_claimed[0..self.tree_job_count]) |*claimed| assert(claimed.load(.acquire));
+            }
             self.forsPublicKey(.primary, &self.fors_public_key);
             for (self.layer_roots[0..fresh_layers], 0..) |*root, layer| self.layerRoot(.primary, @intCast(layer), root);
             if (self.twins()) try self.compareTwins();
@@ -443,7 +451,9 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
 
         fn finish(self: *Self) Error!void {
             assert(self.phase == .wots);
-            for (&self.wots_claimed) |*claimed| assert(claimed.load(.acquire));
+            if (comptime std.debug.runtime_safety) {
+                for (&self.wots_claimed) |*claimed| assert(claimed.load(.acquire));
+            }
             defer self.reset();
             if (cached_layers > 0 and hardening.checks(self.mode)) try self.checkCachedPath();
         }

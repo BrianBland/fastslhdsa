@@ -16,6 +16,13 @@ pub const vector_words = 4;
 pub const block_vectors = sha256.block_bytes / (vector_words * 4);
 const quads_count = sha256.rounds_count / vector_words;
 pub const streams_max = 8;
+/// Interleaving more than 2 streams on 16-XMM x86-64 (or 4 on 32-XMM AVX-512) spills XMM registers.
+const max_interleaved = if (builtin.cpu.has(.x86, .avx512f) and builtin.cpu.has(.x86, .avx512vl)) 4 else 2;
+const round_constants_vectors align(16) = init: {
+    var out: [quads_count]Vector = undefined;
+    for (0..quads_count) |quad| out[quad] = sha256.round_constants[quad * vector_words ..][0..vector_words].*;
+    break :init out;
+};
 /// Comptime unrolling budget: 16 quads times streams_max streams of inlined helpers.
 const unroll_branch_quota = 20_000;
 
@@ -69,7 +76,7 @@ pub fn compressMany(state: *sha256.State, blocks: []const [sha256.block_bytes]u8
         var window = loadBlock(block);
         inline for (0..quads_count) |quad| {
             const slot = quad % block_vectors;
-            const constants: Vector = sha256.round_constants[quad * vector_words ..][0..vector_words].*;
+            const constants = round_constants_vectors[quad];
             const scheduled = window[slot] +% constants;
             cdgh = rounds2(cdgh, abef, scheduled);
             abef = rounds2(abef, cdgh, highHalf(scheduled));
@@ -99,7 +106,7 @@ pub fn compressBlocks(
     inline for (0..stream_count) |stream| states[stream] = unpack(packed_states[stream]);
 }
 
-/// Compresses stream_count independent packed states, interleaving their rounds.
+/// Compresses stream_count independent packed states, interleaving up to max_interleaved at once.
 pub fn compressStreams(
     comptime stream_count: usize,
     states: *[stream_count]Packed,
@@ -107,17 +114,234 @@ pub fn compressStreams(
 ) void {
     comptime assert(stream_count >= 1);
     comptime assert(stream_count <= streams_max);
+    if (stream_count > max_interleaved) {
+        comptime var offset: usize = 0;
+        inline while (offset < stream_count) : (offset += max_interleaved) {
+            const chunk = @min(max_interleaved, stream_count - offset);
+            compressStreamsChunk(chunk, states[offset..][0..chunk], words[offset..][0..chunk]);
+        }
+        return;
+    }
+    compressStreamsChunk(stream_count, states, words);
+}
+
+/// Advances one packed state through quad 0 (rounds 0..3) using words0 = W[0..4].
+pub inline fn quad0(state: Packed, words0: Vector) Packed {
+    const scheduled = words0 +% round_constants_vectors[0];
+    const cdgh = rounds2(state.cdgh, state.abef, scheduled);
+    const abef = rounds2(state.abef, cdgh, highHalf(scheduled));
+    return .{ .abef = abef, .cdgh = cdgh };
+}
+
+/// Compresses stream_count packed states whose quad 0 (rounds 0..3) was already computed in after_quad0.
+/// states holds the initial H0 values (used for the final feed-forward addition) and receives H0 + working.
+pub fn compressStreamsAfterQuad0(
+    comptime stream_count: usize,
+    states: *[stream_count]Packed,
+    after_quad0: *const [stream_count]Packed,
+    words: *const [stream_count]BlockWords,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= streams_max);
+    if (stream_count > max_interleaved) {
+        comptime var offset: usize = 0;
+        inline while (offset < stream_count) : (offset += max_interleaved) {
+            const chunk = @min(max_interleaved, stream_count - offset);
+            compressStreamsAfterQuad0Chunk(chunk, states[offset..][0..chunk], after_quad0[offset..][0..chunk], words[offset..][0..chunk]);
+        }
+        return;
+    }
+    compressStreamsAfterQuad0Chunk(stream_count, states, after_quad0, words);
+}
+
+fn compressStreamsAfterQuad0Chunk(
+    comptime stream_count: usize,
+    states: *[stream_count]Packed,
+    after_quad0: *const [stream_count]Packed,
+    words: *const [stream_count]BlockWords,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= max_interleaved);
     @setEvalBranchQuota(unroll_branch_quota);
     var abef: [stream_count]Vector = undefined;
     var cdgh: [stream_count]Vector = undefined;
     var window: [stream_count]BlockWords = words.*;
+    const k: *const [quads_count]Vector = &round_constants_vectors;
+    inline for (0..stream_count) |stream| {
+        abef[stream] = after_quad0[stream].abef;
+        cdgh[stream] = after_quad0[stream].cdgh;
+        window[stream][0] = scheduleNext(&window[stream], 0);
+    }
+    inline for (1..quads_count) |quad| {
+        const slot = quad % block_vectors;
+        const constants = k[quad];
+        var scheduled: [stream_count]Vector = undefined;
+        inline for (0..stream_count) |stream| scheduled[stream] = window[stream][slot] +% constants;
+        inline for (0..stream_count) |stream| {
+            cdgh[stream] = rounds2(cdgh[stream], abef[stream], scheduled[stream]);
+        }
+        inline for (0..stream_count) |stream| {
+            abef[stream] = rounds2(abef[stream], cdgh[stream], highHalf(scheduled[stream]));
+        }
+        if (quad + block_vectors < quads_count) {
+            inline for (0..stream_count) |stream| {
+                window[stream][slot] = scheduleNext(&window[stream], slot);
+            }
+        }
+    }
+    inline for (0..stream_count) |stream| {
+        states[stream].abef +%= abef[stream];
+        states[stream].cdgh +%= cdgh[stream];
+    }
+}
+
+/// Compresses stream_count packed states sharing one initial midstate whose quad 0 was precomputed in after_quad0.
+pub fn compressStreamsAfterQuad0Uniform(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: *const [stream_count]Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= streams_max);
+    if (stream_count > max_interleaved) {
+        comptime var offset: usize = 0;
+        inline while (offset < stream_count) : (offset += max_interleaved) {
+            const chunk = @min(max_interleaved, stream_count - offset);
+            compressStreamsAfterQuad0UniformChunk(chunk, midstate, after_quad0[offset..][0..chunk], words[offset..][0..chunk], out[offset..][0..chunk]);
+        }
+        return;
+    }
+    compressStreamsAfterQuad0UniformChunk(stream_count, midstate, after_quad0, words, out);
+}
+
+fn compressStreamsAfterQuad0UniformChunk(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: *const [stream_count]Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= max_interleaved);
+    @setEvalBranchQuota(unroll_branch_quota);
+    var abef: [stream_count]Vector = undefined;
+    var cdgh: [stream_count]Vector = undefined;
+    var window: [stream_count]BlockWords = words.*;
+    const k: *const [quads_count]Vector = &round_constants_vectors;
+    inline for (0..stream_count) |stream| {
+        abef[stream] = after_quad0[stream].abef;
+        cdgh[stream] = after_quad0[stream].cdgh;
+        window[stream][0] = scheduleNext(&window[stream], 0);
+    }
+    inline for (1..quads_count) |quad| {
+        const slot = quad % block_vectors;
+        const constants = k[quad];
+        var scheduled: [stream_count]Vector = undefined;
+        inline for (0..stream_count) |stream| scheduled[stream] = window[stream][slot] +% constants;
+        inline for (0..stream_count) |stream| {
+            cdgh[stream] = rounds2(cdgh[stream], abef[stream], scheduled[stream]);
+        }
+        inline for (0..stream_count) |stream| {
+            abef[stream] = rounds2(abef[stream], cdgh[stream], highHalf(scheduled[stream]));
+        }
+        if (quad + block_vectors < quads_count) {
+            inline for (0..stream_count) |stream| {
+                window[stream][slot] = scheduleNext(&window[stream], slot);
+            }
+        }
+    }
+    inline for (0..stream_count) |stream| {
+        out[stream] = .{
+            .abef = midstate.abef +% abef[stream],
+            .cdgh = midstate.cdgh +% cdgh[stream],
+        };
+    }
+}
+
+/// Compresses stream_count packed states sharing both one midstate and one quad-0 state.
+pub fn compressStreamsAfterQuad0UniformAll(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= streams_max);
+    if (stream_count > max_interleaved) {
+        comptime var offset: usize = 0;
+        inline while (offset < stream_count) : (offset += max_interleaved) {
+            const chunk = @min(max_interleaved, stream_count - offset);
+            compressStreamsAfterQuad0UniformAllChunk(chunk, midstate, after_quad0, words[offset..][0..chunk], out[offset..][0..chunk]);
+        }
+        return;
+    }
+    compressStreamsAfterQuad0UniformAllChunk(stream_count, midstate, after_quad0, words, out);
+}
+
+fn compressStreamsAfterQuad0UniformAllChunk(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= max_interleaved);
+    @setEvalBranchQuota(unroll_branch_quota);
+    var abef: [stream_count]Vector = @splat(after_quad0.abef);
+    var cdgh: [stream_count]Vector = @splat(after_quad0.cdgh);
+    var window: [stream_count]BlockWords = words.*;
+    const k: *const [quads_count]Vector = &round_constants_vectors;
+    inline for (0..stream_count) |stream| {
+        window[stream][0] = scheduleNext(&window[stream], 0);
+    }
+    inline for (1..quads_count) |quad| {
+        const slot = quad % block_vectors;
+        const constants = k[quad];
+        var scheduled: [stream_count]Vector = undefined;
+        inline for (0..stream_count) |stream| scheduled[stream] = window[stream][slot] +% constants;
+        inline for (0..stream_count) |stream| {
+            cdgh[stream] = rounds2(cdgh[stream], abef[stream], scheduled[stream]);
+        }
+        inline for (0..stream_count) |stream| {
+            abef[stream] = rounds2(abef[stream], cdgh[stream], highHalf(scheduled[stream]));
+        }
+        if (quad + block_vectors < quads_count) {
+            inline for (0..stream_count) |stream| {
+                window[stream][slot] = scheduleNext(&window[stream], slot);
+            }
+        }
+    }
+    inline for (0..stream_count) |stream| {
+        out[stream] = .{
+            .abef = midstate.abef +% abef[stream],
+            .cdgh = midstate.cdgh +% cdgh[stream],
+        };
+    }
+}
+
+fn compressStreamsChunk(
+    comptime stream_count: usize,
+    states: *[stream_count]Packed,
+    words: *const [stream_count]BlockWords,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= max_interleaved);
+    @setEvalBranchQuota(unroll_branch_quota);
+    var abef: [stream_count]Vector = undefined;
+    var cdgh: [stream_count]Vector = undefined;
+    var window: [stream_count]BlockWords = words.*;
+    const k: *const [quads_count]Vector = &round_constants_vectors;
     inline for (0..stream_count) |stream| {
         abef[stream] = states[stream].abef;
         cdgh[stream] = states[stream].cdgh;
     }
     inline for (0..quads_count) |quad| {
         const slot = quad % block_vectors;
-        const constants: Vector = sha256.round_constants[quad * vector_words ..][0..vector_words].*;
+        const constants = k[quad];
         var scheduled: [stream_count]Vector = undefined;
         inline for (0..stream_count) |stream| scheduled[stream] = window[stream][slot] +% constants;
         inline for (0..stream_count) |stream| {
@@ -263,9 +487,20 @@ fn expectStreamsMatchPortable(comptime stream_count: usize, random: std.Random) 
         expected[stream] = states[stream];
         sha256.compressPortable(&expected[stream], &blocks[stream]);
     }
+    var packed_q0: [stream_count]Packed = undefined;
+    var after_q0: [stream_count]Packed = undefined;
+    var words_q0: [stream_count]BlockWords = undefined;
+    for (0..stream_count) |stream| {
+        packed_q0[stream] = pack(&states[stream]);
+        words_q0[stream] = loadBlock(&blocks[stream]);
+        after_q0[stream] = quad0(packed_q0[stream], words_q0[stream][0]);
+    }
+    compressStreamsAfterQuad0(stream_count, &packed_q0, &after_q0, &words_q0);
     compressBlocks(stream_count, &states, &blocks);
     for (0..stream_count) |stream| {
         try std.testing.expectEqualSlices(u32, &expected[stream], &states[stream]);
+        const unpacked_q0 = unpack(packed_q0[stream]);
+        try std.testing.expectEqualSlices(u32, &expected[stream], &unpacked_q0);
     }
 }
 

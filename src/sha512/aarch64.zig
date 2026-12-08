@@ -19,8 +19,17 @@ const steps_count = sha512.rounds_count / vector_words;
 /// Steps whose message vector is rescheduled for a later step.
 const schedule_steps_count = steps_count - block_vectors;
 pub const streams_max = 8;
+/// Interleaving more than 2 streams exceeds the 32 NEON registers (12 vectors per stream).
+const max_interleaved = 2;
 /// Comptime unrolling budget: 40 steps times streams_max streams of inlined helpers.
 const unroll_branch_quota = 40_000;
+const round_constants_vectors: [steps_count]Vector align(16) = blk: {
+    var out: [steps_count]Vector = undefined;
+    for (0..steps_count) |step| {
+        out[step] = sha512.round_constants[step * vector_words ..][0..vector_words].*;
+    }
+    break :blk out;
+};
 
 /// Working state as {a, b}, {c, d}, {e, f}, {g, h}.
 pub const Packed = [4]Vector;
@@ -69,7 +78,7 @@ pub fn compressBlocks(
     inline for (0..stream_count) |stream| states[stream] = unpack(packed_states[stream]);
 }
 
-/// Compresses stream_count independent packed states, interleaving their steps.
+/// Compresses stream_count independent packed states, interleaving up to max_interleaved at once.
 pub fn compressStreams(
     comptime stream_count: usize,
     states: *[stream_count]Packed,
@@ -77,12 +86,87 @@ pub fn compressStreams(
 ) void {
     comptime assert(stream_count >= 1);
     comptime assert(stream_count <= streams_max);
+    if (stream_count > max_interleaved) {
+        comptime var offset: usize = 0;
+        inline while (offset < stream_count) : (offset += max_interleaved) {
+            const chunk = @min(max_interleaved, stream_count - offset);
+            compressStreamsChunk(chunk, states[offset..][0..chunk], words[offset..][0..chunk]);
+        }
+        return;
+    }
+    compressStreamsChunk(stream_count, states, words);
+}
+
+/// Advances one packed state through step 0 (rounds 0..1) using words0 = {W[0], W[1]}.
+pub inline fn step0(state: Packed, words0: Vector) Packed {
+    return twoRounds(state, words0 +% round_constants_vectors[0]);
+}
+
+/// Compresses stream_count packed states sharing one initial midstate whose step 0 was precomputed in after_step0.
+pub fn compressStreamsAfterStep0Uniform(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_step0: Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= streams_max);
+    if (stream_count > max_interleaved) {
+        comptime var offset: usize = 0;
+        inline while (offset < stream_count) : (offset += max_interleaved) {
+            const chunk = @min(max_interleaved, stream_count - offset);
+            compressStreamsAfterStep0UniformChunk(chunk, midstate, after_step0, words[offset..][0..chunk], out[offset..][0..chunk]);
+        }
+        return;
+    }
+    compressStreamsAfterStep0UniformChunk(stream_count, midstate, after_step0, words, out);
+}
+
+fn compressStreamsAfterStep0UniformChunk(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_step0: Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= max_interleaved);
+    @setEvalBranchQuota(unroll_branch_quota);
+    var working: [stream_count]Packed = @splat(after_step0);
+    var window: [stream_count]BlockWords = words.*;
+    const k: *const [steps_count]Vector = &round_constants_vectors;
+    inline for (0..stream_count) |stream| {
+        window[stream][0] = scheduleNext(&window[stream], 0);
+    }
+    inline for (1..steps_count) |step| {
+        const slot = step % block_vectors;
+        const constants = k[step];
+        inline for (0..stream_count) |stream| {
+            const scheduled = window[stream][slot] +% constants;
+            working[stream] = twoRounds(working[stream], scheduled);
+            if (step < schedule_steps_count) window[stream][slot] = scheduleNext(&window[stream], slot);
+        }
+    }
+    inline for (0..stream_count) |stream| {
+        inline for (0..4) |index| out[stream][index] = midstate[index] +% working[stream][index];
+    }
+}
+
+fn compressStreamsChunk(
+    comptime stream_count: usize,
+    states: *[stream_count]Packed,
+    words: *const [stream_count]BlockWords,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= max_interleaved);
     @setEvalBranchQuota(unroll_branch_quota);
     var working: [stream_count]Packed = states.*;
     var window: [stream_count]BlockWords = words.*;
+    const k: *const [steps_count]Vector = &round_constants_vectors;
     inline for (0..steps_count) |step| {
         const slot = step % block_vectors;
-        const constants: Vector = sha512.round_constants[step * vector_words ..][0..vector_words].*;
+        const constants = k[step];
         inline for (0..stream_count) |stream| {
             const scheduled = window[stream][slot] +% constants;
             working[stream] = twoRounds(working[stream], scheduled);
