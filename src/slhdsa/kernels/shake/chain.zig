@@ -7,6 +7,7 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const fault = @import("../../../fault.zig");
+const keccak = @import("../../../keccak.zig");
 const tweak = @import("tweak.zig");
 
 pub fn Chains(comptime lane_count: usize, comptime n: usize) type {
@@ -32,13 +33,48 @@ pub fn Chains(comptime lane_count: usize, comptime n: usize) type {
             assert(start + steps <= std.math.maxInt(u16));
             assert(valid >= 1);
             assert(valid <= lanes);
+            if (steps == 0) return;
+            if (T.Keccak.pairs_sha3 and (!inject or !fault.enabled)) {
+                @call(.never_inline, chainPairs, .{ seed, address, start, steps, value, valid });
+                return;
+            }
             var hash_index = start;
             while (hash_index < start + steps) : (hash_index += 1) {
                 const words = T.withHash(address, @splat(hash_index));
-                value.* = T.single(T.value_words, seed, &words, value);
+                value.* = T.singleValid(T.value_words, seed, &words, value, valid);
                 if (inject) injectLanes(value, valid);
             }
             assert(hash_index == start + steps);
+        }
+
+        fn chainPairs(seed: *const T.Seed, address: *const T.AddressWords, start: u32, steps: u32, value: *Value, valid: usize) void {
+            const used = T.value_words + tweak.address_words + T.value_words;
+            const active_pairs = (valid + 1) / 2;
+            const seed_w: *const [T.value_words][lanes]u64 = @ptrCast(seed);
+            const adrs_w: *const [tweak.address_words][lanes]u64 = @ptrCast(address);
+            const val_w: *[T.value_words][lanes]u64 = @ptrCast(value);
+            const low_mask: keccak.Sha3Pair.Pair = @splat(0xffff_ffff);
+            for (0..active_pairs) |pair_index| {
+                const first = 2 * pair_index;
+                var seed_pair: [T.value_words]keccak.Sha3Pair.Pair = undefined;
+                inline for (0..T.value_words) |index| seed_pair[index] = seed_w[index][first..][0..2].*;
+                var adrs_pair: [tweak.address_words]keccak.Sha3Pair.Pair = undefined;
+                inline for (0..tweak.address_words) |index| adrs_pair[index] = adrs_w[index][first..][0..2].*;
+                const adrs3_low = adrs_pair[3] & low_mask;
+                var val_pair: [T.value_words]keccak.Sha3Pair.Pair = undefined;
+                inline for (0..T.value_words) |index| val_pair[index] = val_w[index][first..][0..2].*;
+                var hash_index = start;
+                while (hash_index < start + steps) : (hash_index += 1) {
+                    var pair_in: [used]keccak.Sha3Pair.Pair = undefined;
+                    inline for (0..T.value_words) |index| pair_in[index] = seed_pair[index];
+                    inline for (0..tweak.address_words - 1) |index| pair_in[T.value_words + index] = adrs_pair[index];
+                    pair_in[T.value_words + 3] = adrs3_low | T.pairHashWord(hash_index);
+                    inline for (0..T.value_words) |index| pair_in[T.value_words + tweak.address_words + index] = val_pair[index];
+                    val_pair = keccak.Sha3Pair.permuteSingleInline(used, T.value_words, &pair_in);
+                }
+                assert(hash_index == start + steps);
+                inline for (0..T.value_words) |index| val_w[index][first..][0..2].* = val_pair[index];
+            }
         }
     };
 }

@@ -10,6 +10,7 @@
 const std = @import("std");
 const assert = std.debug.assert;
 const fault = @import("../../../fault.zig");
+const keccak = @import("../../../keccak.zig");
 const Params = @import("../../params.zig").Params;
 const address_mod = @import("../../address.zig");
 const Address = address_mod.Address;
@@ -78,45 +79,183 @@ pub fn Trees(comptime p: Params, comptime lane_count: usize) type {
         }
 
         /// WOTS+ public keys of key pairs first .. first + lanes of the tree at tree_address.
+        /// Runs steps applications of F on one Sha3Pair in a separate frame so pk_sponge stays off the register file.
+        fn runPairChain(
+            seed_pair: *const [T.value_words]keccak.Sha3Pair.Pair,
+            hash_pair: *const [tweak.address_words]keccak.Sha3Pair.Pair,
+            chain_word: keccak.Sha3Pair.Pair,
+            start: u32,
+            steps: u32,
+            val: *[T.value_words]keccak.Sha3Pair.Pair,
+        ) void {
+            const used = T.value_words + tweak.address_words + T.value_words;
+            var step: u32 = start;
+            while (step < start + steps) : (step += 1) {
+                var f_in: [used]keccak.Sha3Pair.Pair = undefined;
+                inline for (0..T.value_words) |index| f_in[index] = seed_pair[index];
+                inline for (0..tweak.address_words - 1) |index| f_in[T.value_words + index] = hash_pair[index];
+                f_in[T.value_words + 3] = chain_word | T.pairHashWord(step);
+                inline for (0..T.value_words) |index| f_in[T.value_words + tweak.address_words + index] = val[index];
+                val.* = keccak.Sha3Pair.permuteSingleInline(used, T.value_words, &f_in);
+            }
+            assert(step == start + steps);
+        }
+
+        fn wotsLeavesPairs(context: *const Context, prf_base: *const T.AddressWords, hash_base: *const T.AddressWords, pk_address: *const T.AddressWords, valid: usize, capture: ?Capture, capture_lane: usize) Value {
+            const used = T.value_words + tweak.address_words + T.value_words;
+            const active_pairs = (valid + 1) / 2;
+            const seed_w: *const [T.value_words][lanes]u64 = @ptrCast(&context.seed);
+            const sk_w: *const [T.value_words][lanes]u64 = @ptrCast(&context.sk_seed);
+            const prf_w: *const [tweak.address_words][lanes]u64 = @ptrCast(prf_base);
+            const hash_w: *const [tweak.address_words][lanes]u64 = @ptrCast(hash_base);
+            const pk_w: *const [tweak.address_words][lanes]u64 = @ptrCast(pk_address);
+            var out_w: [T.value_words][lanes]u64 = @splat(@splat(0));
+            for (0..active_pairs) |pair_index| {
+                const first = 2 * pair_index;
+                var seed_pair: [T.value_words]keccak.Sha3Pair.Pair = undefined;
+                var sk_pair: [T.value_words]keccak.Sha3Pair.Pair = undefined;
+                inline for (0..T.value_words) |index| {
+                    seed_pair[index] = seed_w[index][first..][0..2].*;
+                    sk_pair[index] = sk_w[index][first..][0..2].*;
+                }
+                var prf_pair: [tweak.address_words]keccak.Sha3Pair.Pair = undefined;
+                var hash_pair: [tweak.address_words]keccak.Sha3Pair.Pair = undefined;
+                var pk_pair: [tweak.address_words]keccak.Sha3Pair.Pair = undefined;
+                inline for (0..tweak.address_words) |index| {
+                    prf_pair[index] = prf_w[index][first..][0..2].*;
+                    hash_pair[index] = hash_w[index][first..][0..2].*;
+                    pk_pair[index] = pk_w[index][first..][0..2].*;
+                }
+                var pk_sponge = T.PairSponge.init(&seed_pair, &pk_pair);
+                const pair_captures = capture != null and capture_lane / 2 == pair_index;
+                const local_lane = capture_lane % 2;
+                for (0..len) |chain| {
+                    const chain_word = T.pairChainWord(@intCast(chain));
+                    var prf_in: [used]keccak.Sha3Pair.Pair = undefined;
+                    inline for (0..T.value_words) |index| prf_in[index] = seed_pair[index];
+                    inline for (0..tweak.address_words - 1) |index| prf_in[T.value_words + index] = prf_pair[index];
+                    prf_in[T.value_words + 3] = chain_word;
+                    inline for (0..T.value_words) |index| prf_in[T.value_words + tweak.address_words + index] = sk_pair[index];
+                    var val = @call(.never_inline, keccak.Sha3Pair.permuteSingle, .{ used, T.value_words, &prf_in });
+                    if (pair_captures) {
+                        const split = splitSteps(capture, chain);
+                        if (split > 0) @call(.never_inline, runPairChain, .{ &seed_pair, &hash_pair, chain_word, 0, split, &val });
+                        const target = capture.?;
+                        inline for (0..T.value_words) |index| {
+                            const pair_words: [2]u64 = val[index];
+                            std.mem.writeInt(u64, target.signature[chain][index * tweak.word_bytes ..][0..tweak.word_bytes], pair_words[local_lane], .little);
+                        }
+                        if (w - 1 - split > 0) @call(.never_inline, runPairChain, .{ &seed_pair, &hash_pair, chain_word, split, w - 1 - split, &val });
+                    } else {
+                        @call(.never_inline, runPairChain, .{ &seed_pair, &hash_pair, chain_word, 0, w - 1, &val });
+                    }
+                    pk_sponge.absorbValue(&val);
+                }
+                const pk_out = pk_sponge.finish();
+                inline for (0..T.value_words) |index| out_w[index][first..][0..2].* = pk_out[index];
+            }
+            var leaf: Value = undefined;
+            inline for (0..T.value_words) |index| leaf[index] = out_w[index];
+            return leaf;
+        }
+
+        /// WOTS+ public keys of key pairs first .. first + lanes of the tree at tree_address.
         fn wotsLeaves(context: *const Context, tree_address: *const Address, first: u32, valid: usize, capture: ?Capture, capture_lane: usize) Value {
             var prf_uniform = T.uniformOf(tree_address);
             prf_uniform.type = .wots_prf;
             var hash_uniform = prf_uniform;
             hash_uniform.type = .wots_hash;
+            var pk_uniform = prf_uniform;
+            pk_uniform.type = .wots_pk;
             const key_pairs = T.iota(first);
-            var ends: [len]Value = undefined;
-            for (&ends, 0..) |*end, chain| {
+            const prf_base = T.baseAddressWords(prf_uniform, key_pairs);
+            const hash_base = T.baseAddressWords(hash_uniform, key_pairs);
+            const pk_address = T.baseAddressWords(pk_uniform, key_pairs);
+            if (T.Keccak.pairs_sha3 and !fault.enabled) {
+                return wotsLeavesPairs(context, &prf_base, &hash_base, &pk_address, valid, capture, capture_lane);
+            }
+            var pk_sponge = T.Sponge.init(&context.seed, &pk_address, valid);
+            for (0..len) |chain| {
                 const chains: Index = @splat(@intCast(chain));
-                const prf_address = T.addressWords(prf_uniform, key_pairs, chains, zero_index);
-                var value = T.single(T.value_words, &context.seed, &prf_address, &context.sk_seed);
-                const address = T.addressWords(hash_uniform, key_pairs, chains, zero_index);
+                const prf_address = T.withChainHash(&prf_base, chains, zero_index);
+                var value = T.singleValid(T.value_words, &context.seed, &prf_address, &context.sk_seed, valid);
+                const address = T.withChainHash(&hash_base, chains, zero_index);
                 const split = splitSteps(capture, chain);
                 Chains.chain(&context.seed, &address, 0, split, &value, valid, true);
                 captureLane(capture, capture_lane, chain, split, &value);
                 Chains.chain(&context.seed, &address, split, w - 1 - split, &value, valid, true);
-                end.* = value;
+                pk_sponge.absorbValue(&value);
             }
-            var uniform = T.uniformOf(tree_address);
-            uniform.type = .wots_pk;
-            const pk_address = T.addressWords(uniform, key_pairs, zero_index, zero_index);
-            var leaf = T.multiBlock(len * T.value_words, &context.seed, &pk_address, @ptrCast(&ends));
+            var leaf = pk_sponge.finish();
             injectLanes(.wots_public_key, &leaf, valid);
             return leaf;
         }
 
         /// FORS leaves F(PRF(index)) of global indices first .. first + lanes.
+        fn runForsPair(
+            seed_pair: *const [T.value_words]keccak.Sha3Pair.Pair,
+            sk_pair: *const [T.value_words]keccak.Sha3Pair.Pair,
+            prf_adrs: *const [tweak.address_words]keccak.Sha3Pair.Pair,
+            leaf_type_word: keccak.Sha3Pair.Pair,
+        ) [T.value_words]keccak.Sha3Pair.Pair {
+            const used = T.value_words + tweak.address_words + T.value_words;
+            var prf_in: [used]keccak.Sha3Pair.Pair = undefined;
+            inline for (0..T.value_words) |index| prf_in[index] = seed_pair[index];
+            inline for (0..tweak.address_words) |index| prf_in[T.value_words + index] = prf_adrs[index];
+            inline for (0..T.value_words) |index| prf_in[T.value_words + tweak.address_words + index] = sk_pair[index];
+            const secret = keccak.Sha3Pair.permuteSingleInline(used, T.value_words, &prf_in);
+            var leaf_in: [used]keccak.Sha3Pair.Pair = undefined;
+            inline for (0..T.value_words) |index| leaf_in[index] = seed_pair[index];
+            leaf_in[T.value_words + 0] = prf_adrs[0];
+            leaf_in[T.value_words + 1] = prf_adrs[1];
+            leaf_in[T.value_words + 2] = leaf_type_word;
+            leaf_in[T.value_words + 3] = prf_adrs[3];
+            inline for (0..T.value_words) |index| leaf_in[T.value_words + tweak.address_words + index] = secret[index];
+            return keccak.Sha3Pair.permuteSingleInline(used, T.value_words, &leaf_in);
+        }
+
+        fn forsLeavesPairs(context: *const Context, prf_address: *const T.AddressWords, leaf_type: T.Word, valid: usize) Value {
+            const active_pairs = (valid + 1) / 2;
+            const seed_w: *const [T.value_words][lanes]u64 = @ptrCast(&context.seed);
+            const sk_w: *const [T.value_words][lanes]u64 = @ptrCast(&context.sk_seed);
+            const adrs_w: *const [tweak.address_words][lanes]u64 = @ptrCast(prf_address);
+            const type_w: [lanes]u64 = leaf_type;
+            var out_w: [T.value_words][lanes]u64 = @splat(@splat(0));
+            inline for (0..lanes / 2) |pair_index| {
+                if (pair_index >= active_pairs) break;
+                const first = 2 * pair_index;
+                var seed_pair: [T.value_words]keccak.Sha3Pair.Pair = undefined;
+                var sk_pair: [T.value_words]keccak.Sha3Pair.Pair = undefined;
+                inline for (0..T.value_words) |index| {
+                    seed_pair[index] = seed_w[index][first..][0..2].*;
+                    sk_pair[index] = sk_w[index][first..][0..2].*;
+                }
+                var adrs_pair: [tweak.address_words]keccak.Sha3Pair.Pair = undefined;
+                inline for (0..tweak.address_words) |index| adrs_pair[index] = adrs_w[index][first..][0..2].*;
+                const leaf_type_word: keccak.Sha3Pair.Pair = type_w[first..][0..2].*;
+                const pair_out = @call(.never_inline, runForsPair, .{ &seed_pair, &sk_pair, &adrs_pair, leaf_type_word });
+                inline for (0..T.value_words) |index| out_w[index][first..][0..2].* = pair_out[index];
+            }
+            var leaf: Value = undefined;
+            inline for (0..T.value_words) |index| leaf[index] = out_w[index];
+            return leaf;
+        }
+
         fn forsLeaves(context: *const Context, fors_address: *const Address, first: u32, valid: usize) Value {
             const key_pairs: Index = @splat(fors_address.key_pair);
             const indices = T.iota(first);
             var prf_uniform = T.uniformOf(fors_address);
             prf_uniform.type = .fors_prf;
             const prf_address = T.addressWords(prf_uniform, key_pairs, zero_index, indices);
-            var secret = T.single(T.value_words, &context.seed, &prf_address, &context.sk_seed);
-            injectLanes(.fors_secret, &secret, valid);
             var leaf_uniform = prf_uniform;
             leaf_uniform.type = .fors_tree;
             const leaf_address = T.addressWords(leaf_uniform, key_pairs, zero_index, indices);
-            var leaf = T.single(T.value_words, &context.seed, &leaf_address, &secret);
+            if (T.Keccak.pairs_sha3 and !fault.enabled) {
+                return forsLeavesPairs(context, &prf_address, leaf_address[2], valid);
+            }
+            var secret = T.singleValid(T.value_words, &context.seed, &prf_address, &context.sk_seed, valid);
+            injectLanes(.fors_secret, &secret, valid);
+            var leaf = T.singleValid(T.value_words, &context.seed, &leaf_address, &secret, valid);
             injectLanes(.fors_node, &leaf, valid);
             return leaf;
         }
@@ -134,14 +273,14 @@ pub fn Trees(comptime p: Params, comptime lane_count: usize) type {
         const odd_mask = deinterleave(true);
 
         /// The parents of children pairs (2j, 2j + 1) of left_chunk then right_chunk.
-        fn parents(context: *const Context, node_address: *const Address, height: u32, first_index: u32, left_chunk: *const Value, right_chunk: *const Value) Value {
+        fn parents(context: *const Context, base_address: *const T.AddressWords, height: u32, first_index: u32, valid: usize, left_chunk: *const Value, right_chunk: *const Value) Value {
             var input: [2 * T.value_words]T.Word = undefined;
             inline for (0..T.value_words) |index| {
                 input[index] = @shuffle(u64, left_chunk[index], right_chunk[index], even_mask);
                 input[T.value_words + index] = @shuffle(u64, left_chunk[index], right_chunk[index], odd_mask);
             }
-            const address = T.addressWords(T.uniformOf(node_address), @splat(node_address.key_pair), @splat(height), T.iota(first_index));
-            return T.single(2 * T.value_words, &context.seed, &address, &input);
+            const address = T.withChainHash(base_address, @splat(height), T.iota(first_index));
+            return T.singleValid(2 * T.value_words, &context.seed, &address, &input, valid);
         }
 
         /// Where reduce leaves the top of a subtree: its root, or the block of the level where
@@ -215,11 +354,12 @@ pub fn Trees(comptime p: Params, comptime lane_count: usize) type {
             const child_chunks = (level_count + lanes - 1) / lanes;
             assert(nodes.len >= child_chunks);
             const parent_count = level_count / 2;
+            const base_address = T.baseAddressWords(T.uniformOf(node_address), @splat(node_address.key_pair));
             for (0..(parent_count + lanes - 1) / lanes) |chunk| {
                 const valid = @min(lanes, parent_count - chunk * lanes);
                 const right = @min(2 * chunk + 1, child_chunks - 1);
                 const chunk_first = first_index + @as(u32, @intCast(chunk * lanes));
-                var parent = parents(context, node_address, height + 1, chunk_first, &nodes[2 * chunk], &nodes[right]);
+                var parent = parents(context, &base_address, height + 1, chunk_first, valid, &nodes[2 * chunk], &nodes[right]);
                 injectLanes(point, &parent, valid);
                 nodes[chunk] = parent;
             }
@@ -345,6 +485,7 @@ pub fn Trees(comptime p: Params, comptime lane_count: usize) type {
             const key_pairs: Index = @splat(fors_address.key_pair);
             var prf_uniform = T.uniformOf(fors_address);
             prf_uniform.type = .fors_prf;
+            const prf_base = T.baseAddressWords(prf_uniform, key_pairs);
             var first: u32 = 0;
             while (first < p.k) : (first += lanes) {
                 const valid = @min(lanes, p.k - first);
@@ -353,8 +494,8 @@ pub fn Trees(comptime p: Params, comptime lane_count: usize) type {
                     assert(leaf < @as(u32, 1) << p.a);
                     index.* = (@as(u32, @intCast(tree)) << p.a) + leaf;
                 }
-                const prf_address = T.addressWords(prf_uniform, key_pairs, zero_index, indices);
-                var secret = T.single(T.value_words, &context.seed, &prf_address, &context.sk_seed);
+                const prf_address = T.withChainHash(&prf_base, zero_index, indices);
+                var secret = T.singleValid(T.value_words, &context.seed, &prf_address, &context.sk_seed, valid);
                 injectLanes(.fors_secret, &secret, valid);
                 for (signature[first..][0..valid], 0..) |*tree_signature, lane| T.laneBytes(&secret, lane, &tree_signature.secret);
             }

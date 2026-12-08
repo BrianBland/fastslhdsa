@@ -56,8 +56,8 @@ pub fn Tweak(comptime lane_count: usize, comptime n: usize) type {
             return indexWord(hash_or_index) << @splat(half_bits);
         }
 
-        /// ADRS words for per-lane key pair, chain or height, and hash or index.
-        pub fn addressWords(uniform: Uniform, key_pair: Index, chain_or_height: Index, hash_or_index: Index) AddressWords {
+        /// Base ADRS words (words 0..2 with key_pair set, word 3 zero) reusable across chains/hashes.
+        pub fn baseAddressWords(uniform: Uniform, key_pair: Index) AddressWords {
             var template: address_mod.Address = .{ .layer = uniform.layer, .tree = uniform.tree, .type = uniform.type };
             var bytes: [address_mod.bytes_full]u8 = undefined;
             template.toBytes(&bytes);
@@ -68,8 +68,20 @@ pub fn Tweak(comptime lane_count: usize, comptime n: usize) type {
             assert(@reduce(.And, words[3] == zero));
             assert(@reduce(.And, (words[2] >> @splat(half_bits)) == zero));
             words[2] |= indexWord(key_pair) << @splat(half_bits);
-            words[3] = indexWord(chain_or_height) | hashWord(hash_or_index);
             return words;
+        }
+
+        /// base with ADRS word 3 set to chain_or_height and hash_or_index.
+        pub fn withChainHash(base: *const AddressWords, chain_or_height: Index, hash_or_index: Index) AddressWords {
+            var out = base.*;
+            out[3] = indexWord(chain_or_height) | hashWord(hash_or_index);
+            return out;
+        }
+
+        /// ADRS words for per-lane key pair, chain or height, and hash or index.
+        pub fn addressWords(uniform: Uniform, key_pair: Index, chain_or_height: Index, hash_or_index: Index) AddressWords {
+            const base = baseAddressWords(uniform, key_pair);
+            return withChainHash(&base, chain_or_height, hash_or_index);
         }
 
         /// words with the hash or index half of ADRS word 3 replaced.
@@ -83,8 +95,64 @@ pub fn Tweak(comptime lane_count: usize, comptime n: usize) type {
             return splatBytes(pk_seed);
         }
 
-        /// F, H or PRF of every lane: PK.seed || ADRS || input in one block, one permutation.
-        pub inline fn single(comptime input_words: usize, seed: *const Seed, address: *const AddressWords, input: *const [input_words]Word) Value {
+        pub inline fn pairChainWord(chain: u32) keccak.Sha3Pair.Pair {
+            return @splat(@as(u64, @byteSwap(chain)));
+        }
+
+        pub inline fn pairHashWord(hash_or_index: u32) keccak.Sha3Pair.Pair {
+            return @splat(@as(u64, @byteSwap(hash_or_index)) << half_bits);
+        }
+
+        /// Single-state F, H or PRF for lane 0 when only one lane is valid.
+        fn singleScalar(comptime input_words: usize, seed: *const Seed, address: *const AddressWords, input: *const [input_words]Word) Value {
+            const used = value_words + address_words + input_words;
+            comptime assert(used < rate_words);
+            var state: keccak.State = @splat(0);
+            inline for (0..value_words) |index| state[index] = seed[index][0];
+            inline for (0..address_words) |index| state[value_words + index] = address[index][0];
+            inline for (0..input_words) |index| state[value_words + address_words + index] = input[index][0];
+            state[used] = keccak.shake_domain_byte;
+            state[rate_words - 1] ^= keccak.pad_last_lane;
+            keccak.permuteRow0(value_words, &state);
+            var out: Value = @splat(zero);
+            inline for (0..value_words) |index| {
+                var lane_words: [lanes]u64 = @splat(0);
+                lane_words[0] = state[index];
+                out[index] = lane_words;
+            }
+            return out;
+        }
+
+        /// Narrow multi-state F, H or PRF for valid <= narrow_lanes on wide SIMD targets.
+        fn singleNarrow(comptime narrow_lanes: usize, comptime input_words: usize, seed: *const Seed, address: *const AddressWords, input: *const [input_words]Word) Value {
+            comptime assert(narrow_lanes < lanes);
+            const Narrow = Tweak(narrow_lanes, n);
+            var n_seed: Narrow.Seed = undefined;
+            inline for (0..value_words) |index| {
+                const w: [lanes]u64 = seed[index];
+                n_seed[index] = w[0..narrow_lanes].*;
+            }
+            var n_address: Narrow.AddressWords = undefined;
+            inline for (0..address_words) |index| {
+                const w: [lanes]u64 = address[index];
+                n_address[index] = w[0..narrow_lanes].*;
+            }
+            var n_input: [input_words]Narrow.Word = undefined;
+            inline for (0..input_words) |index| {
+                const w: [lanes]u64 = input[index];
+                n_input[index] = w[0..narrow_lanes].*;
+            }
+            const n_out = Narrow.singleFull(input_words, &n_seed, &n_address, &n_input);
+            var out: Value = @splat(zero);
+            inline for (0..value_words) |index| {
+                var w: [lanes]u64 = @splat(0);
+                w[0..narrow_lanes].* = n_out[index];
+                out[index] = w;
+            }
+            return out;
+        }
+
+        pub inline fn singleFull(comptime input_words: usize, seed: *const Seed, address: *const AddressWords, input: *const [input_words]Word) Value {
             const used = value_words + address_words + input_words;
             comptime assert(used < rate_words);
             var state: Keccak.States = @splat(zero);
@@ -93,8 +161,45 @@ pub fn Tweak(comptime lane_count: usize, comptime n: usize) type {
             inline for (0..input_words) |index| state[value_words + address_words + index] = input[index];
             state[used] = @splat(keccak.shake_domain_byte);
             state[rate_words - 1] ^= @splat(keccak.pad_last_lane);
-            Keccak.permuteInline(&state);
+            Keccak.permuteRow0Inline(value_words, &state);
             return state[0..value_words].*;
+        }
+
+        /// F, H or PRF of lanes 0..valid: PK.seed || ADRS || input in one block, one permutation.
+        pub inline fn singleValid(comptime input_words: usize, seed: *const Seed, address: *const AddressWords, input: *const [input_words]Word, valid: usize) Value {
+            assert(valid >= 1);
+            assert(valid <= lanes);
+            const used = value_words + address_words + input_words;
+            comptime assert(used < rate_words);
+            if (Keccak.pairs_sha3) {
+                const active_pairs = (valid + 1) / 2;
+                const seed_w: *const [value_words][lanes]u64 = @ptrCast(seed);
+                const adrs_w: *const [address_words][lanes]u64 = @ptrCast(address);
+                const in_w: *const [input_words][lanes]u64 = @ptrCast(input);
+                var out_w: [value_words][lanes]u64 = @splat(@splat(0));
+                inline for (0..lanes / 2) |pair_index| {
+                    if (pair_index >= active_pairs) break;
+                    const first = 2 * pair_index;
+                    var pair_in: [used]keccak.Sha3Pair.Pair = undefined;
+                    inline for (0..value_words) |index| pair_in[index] = seed_w[index][first..][0..2].*;
+                    inline for (0..address_words) |index| pair_in[value_words + index] = adrs_w[index][first..][0..2].*;
+                    inline for (0..input_words) |index| pair_in[value_words + address_words + index] = in_w[index][first..][0..2].*;
+                    const pair_out = @call(.never_inline, keccak.Sha3Pair.permuteSingle, .{ used, value_words, &pair_in });
+                    inline for (0..value_words) |index| out_w[index][first..][0..2].* = pair_out[index];
+                }
+                var out: Value = undefined;
+                inline for (0..value_words) |index| out[index] = out_w[index];
+                return out;
+            }
+            if (valid == 1) return singleScalar(input_words, seed, address, input);
+            if (lanes >= 4 and valid <= 2) return singleNarrow(2, input_words, seed, address, input);
+            if (lanes >= 8 and valid <= 4) return singleNarrow(4, input_words, seed, address, input);
+            return singleFull(input_words, seed, address, input);
+        }
+
+        /// F, H or PRF of every lane: PK.seed || ADRS || input in one block, one permutation.
+        pub inline fn single(comptime input_words: usize, seed: *const Seed, address: *const AddressWords, input: *const [input_words]Word) Value {
+            return singleValid(input_words, seed, address, input, lanes);
         }
 
         /// The word at position index of PK.seed || ADRS || input.
@@ -122,9 +227,76 @@ pub fn Tweak(comptime lane_count: usize, comptime n: usize) type {
             }
             state[tail_words] ^= @splat(keccak.shake_domain_byte);
             state[rate_words - 1] ^= @splat(keccak.pad_last_lane);
-            Keccak.permute(&state);
+            Keccak.permuteRow0(value_words, &state);
             return state[0..value_words].*;
         }
+
+        /// Streaming T_l absorber across all lanes: avoids materializing [len]Value on the stack.
+        pub const Sponge = struct {
+            state: Keccak.States,
+            pos: usize,
+            valid: usize,
+
+            pub fn init(seed: *const Seed, address: *const AddressWords, valid: usize) Sponge {
+                assert(valid >= 1);
+                assert(valid <= lanes);
+                var state: Keccak.States = @splat(zero);
+                inline for (0..value_words) |index| state[index] = seed[index];
+                inline for (0..address_words) |index| state[value_words + index] = address[index];
+                return .{ .state = state, .pos = value_words + address_words, .valid = valid };
+            }
+
+            pub fn absorbValue(self: *Sponge, value: *const Value) void {
+                inline for (0..value_words) |index| {
+                    self.state[self.pos] ^= value[index];
+                    self.pos += 1;
+                    if (self.pos == rate_words) {
+                        Keccak.permuteValid(&self.state, self.valid);
+                        self.pos = 0;
+                    }
+                }
+            }
+
+            pub fn finish(self: *Sponge) Value {
+                assert(self.pos < rate_words);
+                self.state[self.pos] ^= @splat(keccak.shake_domain_byte);
+                self.state[rate_words - 1] ^= @splat(keccak.pad_last_lane);
+                Keccak.permuteRow0Valid(value_words, &self.state, self.valid);
+                return self.state[0..value_words].*;
+            }
+        };
+
+        /// Streaming T_l absorber on one Sha3Pair (2 lanes) so WOTS+ leaf generation stays in NEON registers.
+        pub const PairSponge = struct {
+            state: keccak.Sha3Pair.Lanes,
+            pos: usize,
+
+            pub fn init(seed: *const [value_words]keccak.Sha3Pair.Pair, address: *const [address_words]keccak.Sha3Pair.Pair) PairSponge {
+                var state: keccak.Sha3Pair.Lanes = @splat(@splat(0));
+                inline for (0..value_words) |index| state[index] = seed[index];
+                inline for (0..address_words) |index| state[value_words + index] = address[index];
+                return .{ .state = state, .pos = value_words + address_words };
+            }
+
+            pub fn absorbValue(self: *PairSponge, value: *const [value_words]keccak.Sha3Pair.Pair) void {
+                inline for (0..value_words) |index| {
+                    self.state[self.pos] ^= value[index];
+                    self.pos += 1;
+                    if (self.pos == rate_words) {
+                        @call(.never_inline, keccak.Sha3Pair.permute, .{&self.state});
+                        self.pos = 0;
+                    }
+                }
+            }
+
+            pub fn finish(self: *PairSponge) [value_words]keccak.Sha3Pair.Pair {
+                assert(self.pos < rate_words);
+                self.state[self.pos] ^= @as(keccak.Sha3Pair.Pair, @splat(keccak.shake_domain_byte));
+                self.state[rate_words - 1] ^= @as(keccak.Sha3Pair.Pair, @splat(keccak.pad_last_lane));
+                @call(.never_inline, keccak.Sha3Pair.permuteRow0, .{ value_words, &self.state });
+                return self.state[0..value_words].*;
+            }
+        };
 
         /// Lane lane of value as n bytes.
         pub fn laneBytes(value: *const Value, lane: usize, out: *[n]u8) void {
@@ -276,6 +448,64 @@ test "multi-state F, H and T_l equal the scalar SHAKE tweakable hashes for every
         inline for (.{ 2, 4, 8 }) |lane_count| {
             for (0..4) |_| try expectTweakMatchesHash(lane_count, p, prng.random());
             try expectLongTweak(lane_count, p, prng.random());
+        }
+    }
+    // Verify singleValid across partial valid counts and streaming Sponge against multiBlock.
+    @setEvalBranchQuota(10_000);
+    inline for (.{ params.shake_128s, params.shake_192s, params.shake_256s }) |p| {
+        inline for (.{ 2, 4, 8 }) |lane_count| {
+            const T = Tweak(lane_count, p.n);
+            var pk_seed: [p.n]u8 = undefined;
+            prng.random().bytes(&pk_seed);
+            const seed = T.seedOf(&pk_seed);
+            var address: address_mod.Address = .{};
+            address.setTypeAndClear(.tree);
+            const words = T.addressWords(T.uniformOf(&address), randomIndex(T, prng.random()), randomIndex(T, prng.random()), randomIndex(T, prng.random()));
+            var input: [2 * T.value_words]T.Word = undefined;
+            for (&input) |*w| {
+                var lw: [T.lanes]u64 = undefined;
+                for (&lw) |*v| v.* = prng.random().int(u64);
+                w.* = lw;
+            }
+            const full_f = T.single(T.value_words, &seed, &words, input[0..T.value_words]);
+            const full_h = T.single(2 * T.value_words, &seed, &words, &input);
+            for (1..lane_count + 1) |valid| {
+                const part_f = T.singleValid(T.value_words, &seed, &words, input[0..T.value_words], valid);
+                const part_h = T.singleValid(2 * T.value_words, &seed, &words, &input, valid);
+                for (0..valid) |lane| {
+                    var a: [p.n]u8 = undefined;
+                    var b: [p.n]u8 = undefined;
+                    T.laneBytes(&full_f, lane, &a);
+                    T.laneBytes(&part_f, lane, &b);
+                    try testing.expectEqualSlices(u8, &a, &b);
+                    T.laneBytes(&full_h, lane, &a);
+                    T.laneBytes(&part_h, lane, &b);
+                    try testing.expectEqualSlices(u8, &a, &b);
+                }
+            }
+            // Verify streaming Sponge matches multiBlock across 7 values (crossing rate boundary).
+            var sponge_inputs: [7 * T.value_words]T.Word = undefined;
+            for (&sponge_inputs) |*w| {
+                var lw: [T.lanes]u64 = undefined;
+                for (&lw) |*v| v.* = prng.random().int(u64);
+                w.* = lw;
+            }
+            const expected_t = T.multiBlock(7 * T.value_words, &seed, &words, &sponge_inputs);
+            for (1..lane_count + 1) |valid| {
+                var sponge = T.Sponge.init(&seed, &words, valid);
+                for (0..7) |chunk| {
+                    const val: T.Value = sponge_inputs[chunk * T.value_words ..][0..T.value_words].*;
+                    sponge.absorbValue(&val);
+                }
+                const actual_t = sponge.finish();
+                for (0..valid) |lane| {
+                    var a: [p.n]u8 = undefined;
+                    var b: [p.n]u8 = undefined;
+                    T.laneBytes(&expected_t, lane, &a);
+                    T.laneBytes(&actual_t, lane, &b);
+                    try testing.expectEqualSlices(u8, &a, &b);
+                }
+            }
         }
     }
 }

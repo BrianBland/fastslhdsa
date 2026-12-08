@@ -194,7 +194,7 @@ pub fn Hash(comptime p: Params) type {
             for (state[0..keccak.shake256_rate_lanes], 0..) |*lane, index| {
                 lane.* = std.mem.readInt(u64, block[index * keccak.lane_bytes ..][0..keccak.lane_bytes], .little);
             }
-            keccak.permute(&state);
+            keccak.permuteRow0(n / keccak.lane_bytes, &state);
             for (0..n / keccak.lane_bytes) |index| {
                 std.mem.writeInt(u64, out[index * keccak.lane_bytes ..][0..keccak.lane_bytes], state[index], .little);
             }
