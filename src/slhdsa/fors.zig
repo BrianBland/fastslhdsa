@@ -80,14 +80,20 @@ pub fn Fors(comptime p: Params) type {
         };
 
         /// fors_sign (algorithm 16); also returns the FORS public key from the
-        /// roots it computed. address has type FORS_TREE and the key pair set.
+        /// roots it computed. address has type FORS_TREE and the key pair set. The kernels
+        /// climb the k trees together once each fits one chunk (Kernels.forsTrees).
         pub fn sign(context: *const Hash, md: *const [message_bytes]u8, sk_seed: *const [n]u8, address: *const Address, signature: *Signature, public_key: *[n]u8) void {
             assert(address.type == .fors_tree);
             var leaf_indices: [k]u32 = undefined;
             indices(md, &leaf_indices);
             var roots: [k][n]u8 = undefined;
-            for (signature, leaf_indices, &roots, 0..) |*tree_signature, leaf_index, *root, tree_index| {
-                treeSign(context, sk_seed, address, @intCast(tree_index), leaf_index, tree_signature, root);
+            if (uses_kernels) {
+                const kernel_context = Kernels.Context.init(context, sk_seed);
+                Kernels.forsTrees(TreeSignature, &kernel_context, address, &leaf_indices, signature, &roots);
+            } else {
+                for (signature, leaf_indices, &roots, 0..) |*tree_signature, leaf_index, *root, tree_index| {
+                    treeSign(context, sk_seed, address, @intCast(tree_index), leaf_index, tree_signature, root);
+                }
             }
             compressRoots(context, &roots, address, public_key);
         }
@@ -98,9 +104,14 @@ pub fn Fors(comptime p: Params) type {
         pub fn publicKey(context: *const Hash, sk_seed: *const [n]u8, address: *const Address, public_key: *[n]u8) void {
             assert(address.type == .fors_tree);
             var roots: [k][n]u8 = undefined;
-            var scratch: Tree.AuthPath = undefined;
-            for (&roots, 0..) |*root, tree_number| {
-                subtreeRootAndAuth(a, context, sk_seed, address, @intCast(tree_number), 0, null, &scratch, root);
+            if (uses_kernels) {
+                const kernel_context = Kernels.Context.init(context, sk_seed);
+                Kernels.forsTrees(TreeSignature, &kernel_context, address, null, null, &roots);
+            } else {
+                var scratch: Tree.AuthPath = undefined;
+                for (&roots, 0..) |*root, tree_number| {
+                    subtreeRootAndAuth(a, context, sk_seed, address, @intCast(tree_number), 0, null, &scratch, root);
+                }
             }
             compressRoots(context, &roots, address, public_key);
         }
