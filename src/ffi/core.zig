@@ -3,8 +3,10 @@
 //! and each copy exports its function table under the variant's name. The
 //! entry layer (src/ffi/root.zig) validates every argument before calling in.
 //!
-//! Signing is always hardened: the library has no unchecked signing path in
-//! this instance (docs/HARDENING.md).
+//! The table holds hardened signing (sign, signer_sign) and signing without
+//! self-checks (sign_unhardened, signer_sign_unhardened), each mode fixed at
+//! compile time. The signer cache is always built and checked hardened
+//! (docs/HARDENING.md).
 
 const std = @import("std");
 const assert = std.debug.assert;
@@ -16,6 +18,7 @@ const variant = @import("ffi_variant");
 const slhdsa = fastslhdsa.slhdsa;
 const params = slhdsa.params;
 const PreHash = slhdsa.PreHash;
+const Hardening = slhdsa.Hardening;
 const Status = interface.Status;
 const Param = interface.Param;
 
@@ -34,10 +37,12 @@ const table: interface.Table = .{
     .signer_body_bytes = signerBodyBytes,
     .keygen = keygen,
     .check_secret_key = checkSecretKey,
-    .sign = sign,
+    .sign = signHardened,
+    .sign_unhardened = signUnhardened,
     .verify = verify,
     .signer_init = signerInit,
-    .signer_sign = signerSign,
+    .signer_sign = signerSignHardened,
+    .signer_sign_unhardened = signerSignUnhardened,
     .signer_public_key = signerPublicKey,
     .signer_destroy = signerDestroy,
 };
@@ -98,7 +103,7 @@ fn signStatus(err: slhdsa.SignError) Status {
     };
 }
 
-fn sign(
+fn signHardened(
     param: u32,
     prehash: u32,
     secret_key: [*]const u8,
@@ -109,19 +114,53 @@ fn sign(
     randomness: ?[*]const u8,
     signature: [*]u8,
 ) callconv(.c) i32 {
-    assert(context_len <= slhdsa.context_bytes_max);
+    return sign(.hardened, param, prehash, secret_key, message[0..message_len], context[0..context_len], randomness, signature);
+}
+
+fn signUnhardened(
+    param: u32,
+    prehash: u32,
+    secret_key: [*]const u8,
+    message: [*]const u8,
+    message_len: usize,
+    context: [*]const u8,
+    context_len: usize,
+    randomness: ?[*]const u8,
+    signature: [*]u8,
+) callconv(.c) i32 {
+    return sign(.unhardened, param, prehash, secret_key, message[0..message_len], context[0..context_len], randomness, signature);
+}
+
+/// The signing functions of Scheme in mode: the same signatures either way.
+fn SigningOf(comptime Scheme: type, comptime mode: Hardening) type {
+    return switch (mode) {
+        .hardened => Scheme,
+        .unhardened => Scheme.Unhardened,
+    };
+}
+
+fn sign(
+    comptime mode: Hardening,
+    param: u32,
+    prehash: u32,
+    secret_key: [*]const u8,
+    message_bytes: []const u8,
+    context_bytes: []const u8,
+    randomness: ?[*]const u8,
+    signature: [*]u8,
+) i32 {
+    assert(context_bytes.len <= slhdsa.context_bytes_max);
     switch (paramOf(param)) {
         inline else => |tag| {
             const Scheme = slhdsa.SlhDsa(params.all[comptime tag.index()]);
+            const Signing = SigningOf(Scheme, mode);
             const key = secret_key[0..Scheme.secret_key_bytes];
             const out = signature[0..Scheme.signature_bytes];
             const opt_rand: ?*const Scheme.Seed = if (randomness) |bytes| bytes[0..Scheme.n] else null;
-            const message_bytes = message[0..message_len];
-            const context_bytes = context[0..context_len];
             const result = if (preHashOf(prehash)) |pre_hash|
-                Scheme.signPrehash(key, message_bytes, context_bytes, pre_hash, opt_rand, out)
+                Signing.signPrehash(key, message_bytes, context_bytes, pre_hash, opt_rand, out)
             else
-                Scheme.sign(key, message_bytes, context_bytes, opt_rand, out);
+                Signing.sign(key, message_bytes, context_bytes, opt_rand, out);
             result catch |err| return signStatus(err).code();
             return Status.ok.code();
         },
@@ -224,7 +263,7 @@ fn stopRunner(comptime Body: type, body: *Body) void {
     if (signer_body.threaded) body.runner.deinit();
 }
 
-fn signerSign(
+fn signerSignHardened(
     body: *anyopaque,
     param: u32,
     cache_layers: u32,
@@ -237,13 +276,29 @@ fn signerSign(
     signature: [*]u8,
 ) callconv(.c) i32 {
     assert(context_len <= slhdsa.context_bytes_max);
-    return withBody(param, cache_layers, signWithBody, .{ body, prehash, message[0..message_len], context[0..context_len], randomness, signature });
+    return withBody(param, cache_layers, signWithBody, .{ Hardening.hardened, body, prehash, message[0..message_len], context[0..context_len], randomness, signature });
 }
 
-fn signWithBody(comptime Body: type, memory: *anyopaque, prehash: u32, message: []const u8, context: []const u8, randomness: ?[*]const u8, signature: [*]u8) i32 {
+fn signerSignUnhardened(
+    body: *anyopaque,
+    param: u32,
+    cache_layers: u32,
+    prehash: u32,
+    message: [*]const u8,
+    message_len: usize,
+    context: [*]const u8,
+    context_len: usize,
+    randomness: ?[*]const u8,
+    signature: [*]u8,
+) callconv(.c) i32 {
+    assert(context_len <= slhdsa.context_bytes_max);
+    return withBody(param, cache_layers, signWithBody, .{ Hardening.unhardened, body, prehash, message[0..message_len], context[0..context_len], randomness, signature });
+}
+
+fn signWithBody(comptime Body: type, comptime mode: Hardening, memory: *anyopaque, prehash: u32, message: []const u8, context: []const u8, randomness: ?[*]const u8, signature: [*]u8) i32 {
     const body = bodyOf(Body, memory);
     const Scheme = Body.SlhDsa;
-    const Signing = Body.Signing;
+    const Signing = SigningOf(Body.Signing, mode);
     const cache = if (Body.layers > 0) &body.cache else {};
     const out = signature[0..Scheme.signature_bytes];
     const opt_rand: ?*const Scheme.Seed = if (randomness) |bytes| bytes[0..Scheme.n] else null;

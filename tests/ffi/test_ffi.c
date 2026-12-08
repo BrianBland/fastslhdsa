@@ -125,6 +125,35 @@ static void kat_keygen(int32_t param, char **fields) {
     CHECK(memcmp(out_pk, pk, (size_t)pk_len) == 0);
 }
 
+/* The *_unhardened functions give the KAT signature too, one-shot and on the signer. */
+static void kat_siggen_unhardened(int32_t param, int32_t prehash, const uint8_t *sk, size_t sk_len, size_t message_len,
+                                  const uint8_t *context, size_t context_len, size_t signature_len, void *signer) {
+    size_t produced_len = 0;
+    memset(kat_produced, 0, sizeof(kat_produced));
+    if (prehash == 0) {
+        CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_sign_deterministic_unhardened(param, sk, sk_len, kat_message, message_len, context,
+                                                                             context_len, kat_produced, sizeof(kat_produced),
+                                                                             &produced_len));
+    } else {
+        CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_sign_prehash_deterministic_unhardened(
+                                        param, prehash, sk, sk_len, kat_message, message_len, context, context_len,
+                                        kat_produced, sizeof(kat_produced), &produced_len));
+    }
+    CHECK(produced_len == signature_len && memcmp(kat_produced, kat_signature, signature_len) == 0);
+    if (signer == NULL) return;
+    memset(kat_produced, 0, sizeof(kat_produced));
+    if (prehash == 0) {
+        CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_signer_sign_deterministic_unhardened(signer, kat_message, message_len, context,
+                                                                                    context_len, kat_produced,
+                                                                                    sizeof(kat_produced), &produced_len));
+    } else {
+        CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_signer_sign_prehash_deterministic_unhardened(
+                                        signer, prehash, kat_message, message_len, context, context_len, kat_produced,
+                                        sizeof(kat_produced), &produced_len));
+    }
+    CHECK(produced_len == signature_len && memcmp(kat_produced, kat_signature, signature_len) == 0);
+}
+
 static void kat_siggen(int32_t param, char **fields, void *signer) {
     uint8_t sk[FASTSLHDSA_SECRET_KEY_BYTES_MAX], context[256];
     int32_t prehash = prehash_named(fields[2]);
@@ -146,6 +175,8 @@ static void kat_siggen(int32_t param, char **fields, void *signer) {
     }
     CHECK(produced_len == (size_t)signature_len);
     CHECK(memcmp(kat_produced, kat_signature, (size_t)signature_len) == 0);
+    kat_siggen_unhardened(param, prehash, sk, (size_t)sk_len, (size_t)message_len, context, (size_t)context_len,
+                          (size_t)signature_len, signer);
     if (signer == NULL) return;
     if (prehash == 0) {
         CHECK_STATUS(FASTSLHDSA_OK,
@@ -358,6 +389,24 @@ static void round_trip(int32_t param) {
                                                               sizeof(sig_c), &len_c));
     CHECK(len_b == sig_len && len_c == sig_len && memcmp(sig_b, sig_c, sig_len) == 0);
     CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_verify(param, pk, pk_len, message, sizeof(message), NULL, 0, sig_b, len_b));
+    memset(sig_c, 0, sizeof(sig_c));
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_sign_deterministic_unhardened(param, sk, sk_len, message, sizeof(message), NULL, 0,
+                                                                         sig_c, sizeof(sig_c), &len_c));
+    CHECK(len_c == sig_len && memcmp(sig_b, sig_c, sig_len) == 0);
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_sign_unhardened(param, sk, sk_len, message, sizeof(message), context, sizeof(context),
+                                                           sig_c, sizeof(sig_c), &len_c));
+    CHECK(len_c == sig_len && memcmp(sig_b, sig_c, sig_len) != 0);
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_verify(param, pk, pk_len, message, sizeof(message), context, sizeof(context), sig_c, len_c));
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_sign_prehash_deterministic(param, prehash, sk, sk_len, message, sizeof(message), context,
+                                                                      sizeof(context), sig_b, sizeof(sig_b), &len_b));
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_sign_prehash_deterministic_unhardened(param, prehash, sk, sk_len, message,
+                                                                                 sizeof(message), context, sizeof(context),
+                                                                                 sig_c, sizeof(sig_c), &len_c));
+    CHECK(len_b == sig_len && len_c == sig_len && memcmp(sig_b, sig_c, sig_len) == 0);
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_sign_prehash_unhardened(param, prehash, sk, sk_len, message, sizeof(message), context,
+                                                                   sizeof(context), sig_c, sizeof(sig_c), &len_c));
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_verify_prehash(param, prehash, pk, pk_len, message, sizeof(message), context,
+                                                          sizeof(context), sig_c, len_c));
     CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_sign_prehash(param, prehash, sk, sk_len, message, sizeof(message), context,
                                                         sizeof(context), sig_c, sizeof(sig_c), &len_c));
     CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_verify_prehash(param, prehash, pk, pk_len, message, sizeof(message), context,
@@ -407,6 +456,24 @@ static void signer_matches_one_shot(int32_t param, uint32_t threads, int32_t lay
                                                                              sizeof(message), NULL, 0, sig_b, sizeof(sig_b),
                                                                              &len_b));
     CHECK(memcmp(sig_a, sig_b, sig_len) == 0);
+    memset(sig_b, 0, sizeof(sig_b));
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_signer_sign_prehash_deterministic_unhardened(signer, FASTSLHDSA_PREHASH_SHA2_256, message,
+                                                                                        sizeof(message), NULL, 0, sig_b,
+                                                                                        sizeof(sig_b), &len_b));
+    CHECK(len_b == sig_len && memcmp(sig_a, sig_b, sig_len) == 0);
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_sign_deterministic(param, sk, sk_len, message, sizeof(message), NULL, 0, sig_a,
+                                                              sizeof(sig_a), &len_a));
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_signer_sign_deterministic_unhardened(signer, message, sizeof(message), NULL, 0, sig_b,
+                                                                                sizeof(sig_b), &len_b));
+    CHECK(len_b == sig_len && memcmp(sig_a, sig_b, sig_len) == 0);
+    CHECK_STATUS(FASTSLHDSA_OK,
+                 fastslhdsa_signer_sign_unhardened(signer, message, sizeof(message), NULL, 0, sig_b, sizeof(sig_b), &len_b));
+    CHECK(memcmp(sig_a, sig_b, sig_len) != 0);
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_verify(param, pk, pk_len, message, sizeof(message), NULL, 0, sig_b, len_b));
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_signer_sign_prehash_unhardened(signer, FASTSLHDSA_PREHASH_SHAKE_256, message,
+                                                                          sizeof(message), NULL, 0, sig_b, sizeof(sig_b), &len_b));
+    CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_verify_prehash(param, FASTSLHDSA_PREHASH_SHAKE_256, pk, pk_len, message,
+                                                          sizeof(message), NULL, 0, sig_b, len_b));
     CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_signer_sign(signer, message, sizeof(message), NULL, 0, sig_a, sizeof(sig_a), &len_a));
     CHECK_STATUS(FASTSLHDSA_OK, fastslhdsa_signer_sign(signer, message, sizeof(message), NULL, 0, sig_b, sizeof(sig_b), &len_b));
     CHECK(memcmp(sig_a, sig_b, sig_len) != 0);
@@ -421,6 +488,11 @@ static void signer_matches_one_shot(int32_t param, uint32_t threads, int32_t lay
     CHECK_STATUS(FASTSLHDSA_ERR_BAD_HANDLE, fastslhdsa_signer_destroy(signer));
     CHECK_STATUS(FASTSLHDSA_ERR_BAD_HANDLE,
                  fastslhdsa_signer_sign(signer, message, sizeof(message), NULL, 0, sig_a, sizeof(sig_a), &len_a));
+    CHECK(len_a == 0 && is_zero(sig_a, sizeof(sig_a)));
+    memset(sig_a, POISON, sizeof(sig_a));
+    len_a = 7;
+    CHECK_STATUS(FASTSLHDSA_ERR_BAD_HANDLE,
+                 fastslhdsa_signer_sign_unhardened(signer, message, sizeof(message), NULL, 0, sig_a, sizeof(sig_a), &len_a));
     CHECK(len_a == 0 && is_zero(sig_a, sizeof(sig_a)));
 }
 
@@ -472,6 +544,15 @@ static void expect_sign_error(int32_t expected, int32_t param, const uint8_t *sk
     memset(sig_a, POISON, sizeof(sig_a));
     CHECK_STATUS(expected, fastslhdsa_sign_prehash(param, FASTSLHDSA_PREHASH_SHA2_512, sk, sk_len, msg, msg_len, ctx, ctx_len,
                                                    sig_a, capacity, &sig_len));
+    CHECK(output_cleared(expected, sig_len, sig_a, capacity));
+    sig_len = 12345;
+    memset(sig_a, POISON, sizeof(sig_a));
+    CHECK_STATUS(expected, fastslhdsa_sign_unhardened(param, sk, sk_len, msg, msg_len, ctx, ctx_len, sig_a, capacity, &sig_len));
+    CHECK(output_cleared(expected, sig_len, sig_a, capacity));
+    sig_len = 12345;
+    memset(sig_a, POISON, sizeof(sig_a));
+    CHECK_STATUS(expected, fastslhdsa_sign_prehash_deterministic_unhardened(param, FASTSLHDSA_PREHASH_SHA2_512, sk, sk_len, msg,
+                                                                            msg_len, ctx, ctx_len, sig_a, capacity, &sig_len));
     CHECK(output_cleared(expected, sig_len, sig_a, capacity));
 }
 
@@ -564,6 +645,11 @@ static void test_sign_errors(void) {
     CHECK_STATUS(FASTSLHDSA_ERR_BAD_PARAM, fastslhdsa_sign_prehash(param, 13, err_sk, 64, NULL, 0, NULL, 0, sig_a, sig_len, &out_len));
     CHECK_STATUS(FASTSLHDSA_ERR_BAD_PARAM,
                  fastslhdsa_sign_prehash_deterministic(param, -5, err_sk, 64, NULL, 0, NULL, 0, sig_a, sig_len, &out_len));
+    out_len = 9;
+    memset(sig_a, POISON, sig_len);
+    CHECK_STATUS(FASTSLHDSA_ERR_BAD_PARAM,
+                 fastslhdsa_sign_prehash_unhardened(param, 0, err_sk, 64, NULL, 0, NULL, 0, sig_a, sig_len, &out_len));
+    CHECK(out_len == 0 && is_zero(sig_a, sig_len));
 }
 
 static void test_verify_errors(void) {

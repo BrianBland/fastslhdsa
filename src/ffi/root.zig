@@ -14,6 +14,7 @@ const signer_body = @import("signer_body.zig");
 
 const params = fastslhdsa.slhdsa.params;
 const Params = fastslhdsa.slhdsa.Params;
+const Hardening = fastslhdsa.slhdsa.Hardening;
 const Status = interface.Status;
 const Param = interface.Param;
 
@@ -330,6 +331,7 @@ const SignRequest = struct {
     param: i32,
     prehash: u32,
     randomness: Randomness,
+    hardening: Hardening,
     sk: ?[*]const u8,
     sk_len: usize,
     msg: ?[*]const u8,
@@ -385,7 +387,11 @@ fn signOneShot(request: SignRequest) Error!void {
     var drawn: [params_n_max]u8 = undefined;
     defer zero(&drawn);
     const randomness = try drawRandomness(request.randomness, drawn[0..sizes.n]);
-    try errorOf(table.sign(@backingInt(param), request.prehash, secret_key.ptr, message.ptr, message.len, context.ptr, context.len, randomness, signature.ptr));
+    const sign = switch (request.hardening) {
+        .hardened => table.sign,
+        .unhardened => table.sign_unhardened,
+    };
+    try errorOf(sign(@backingInt(param), request.prehash, secret_key.ptr, message.ptr, message.len, context.ptr, context.len, randomness, signature.ptr));
     if (out.bytes.len > signature.len) zero(out.bytes[signature.len..]);
     out.length.* = signature.len;
 }
@@ -402,29 +408,45 @@ fn drawRandomness(randomness: Randomness, buffer: []u8) Error!?[*]const u8 {
 }
 
 export fn fastslhdsa_sign(param: i32, sk: ?[*]const u8, sk_len: usize, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) callconv(.c) i32 {
-    return code(signOneShot(.{ .param = param, .prehash = interface.prehash_none, .randomness = .hedged, .sk = sk, .sk_len = sk_len, .msg = msg, .msg_len = msg_len, .ctx = ctx, .ctx_len = ctx_len, .sig_out = sig_out, .sig_capacity = sig_capacity, .sig_len_out = sig_len_out }));
+    return code(signOneShot(.{ .param = param, .prehash = interface.prehash_none, .randomness = .hedged, .hardening = .hardened, .sk = sk, .sk_len = sk_len, .msg = msg, .msg_len = msg_len, .ctx = ctx, .ctx_len = ctx_len, .sig_out = sig_out, .sig_capacity = sig_capacity, .sig_len_out = sig_len_out }));
 }
 
 export fn fastslhdsa_sign_deterministic(param: i32, sk: ?[*]const u8, sk_len: usize, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) callconv(.c) i32 {
-    return code(signOneShot(.{ .param = param, .prehash = interface.prehash_none, .randomness = .deterministic, .sk = sk, .sk_len = sk_len, .msg = msg, .msg_len = msg_len, .ctx = ctx, .ctx_len = ctx_len, .sig_out = sig_out, .sig_capacity = sig_capacity, .sig_len_out = sig_len_out }));
+    return code(signOneShot(.{ .param = param, .prehash = interface.prehash_none, .randomness = .deterministic, .hardening = .hardened, .sk = sk, .sk_len = sk_len, .msg = msg, .msg_len = msg_len, .ctx = ctx, .ctx_len = ctx_len, .sig_out = sig_out, .sig_capacity = sig_capacity, .sig_len_out = sig_len_out }));
+}
+
+export fn fastslhdsa_sign_unhardened(param: i32, sk: ?[*]const u8, sk_len: usize, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) callconv(.c) i32 {
+    return code(signOneShot(.{ .param = param, .prehash = interface.prehash_none, .randomness = .hedged, .hardening = .unhardened, .sk = sk, .sk_len = sk_len, .msg = msg, .msg_len = msg_len, .ctx = ctx, .ctx_len = ctx_len, .sig_out = sig_out, .sig_capacity = sig_capacity, .sig_len_out = sig_len_out }));
+}
+
+export fn fastslhdsa_sign_deterministic_unhardened(param: i32, sk: ?[*]const u8, sk_len: usize, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) callconv(.c) i32 {
+    return code(signOneShot(.{ .param = param, .prehash = interface.prehash_none, .randomness = .deterministic, .hardening = .unhardened, .sk = sk, .sk_len = sk_len, .msg = msg, .msg_len = msg_len, .ctx = ctx, .ctx_len = ctx_len, .sig_out = sig_out, .sig_capacity = sig_capacity, .sig_len_out = sig_len_out }));
 }
 
 export fn fastslhdsa_sign_prehash(param: i32, prehash: i32, sk: ?[*]const u8, sk_len: usize, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) callconv(.c) i32 {
-    return code(signPrehashOneShot(param, prehash, .hedged, sk, sk_len, msg, msg_len, ctx, ctx_len, sig_out, sig_capacity, sig_len_out));
+    return code(signPrehashOneShot(param, prehash, .hedged, .hardened, sk, sk_len, msg, msg_len, ctx, ctx_len, sig_out, sig_capacity, sig_len_out));
 }
 
 export fn fastslhdsa_sign_prehash_deterministic(param: i32, prehash: i32, sk: ?[*]const u8, sk_len: usize, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) callconv(.c) i32 {
-    return code(signPrehashOneShot(param, prehash, .deterministic, sk, sk_len, msg, msg_len, ctx, ctx_len, sig_out, sig_capacity, sig_len_out));
+    return code(signPrehashOneShot(param, prehash, .deterministic, .hardened, sk, sk_len, msg, msg_len, ctx, ctx_len, sig_out, sig_capacity, sig_len_out));
 }
 
-fn signPrehashOneShot(param: i32, prehash: i32, randomness: Randomness, sk: ?[*]const u8, sk_len: usize, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) Error!void {
+export fn fastslhdsa_sign_prehash_unhardened(param: i32, prehash: i32, sk: ?[*]const u8, sk_len: usize, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) callconv(.c) i32 {
+    return code(signPrehashOneShot(param, prehash, .hedged, .unhardened, sk, sk_len, msg, msg_len, ctx, ctx_len, sig_out, sig_capacity, sig_len_out));
+}
+
+export fn fastslhdsa_sign_prehash_deterministic_unhardened(param: i32, prehash: i32, sk: ?[*]const u8, sk_len: usize, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) callconv(.c) i32 {
+    return code(signPrehashOneShot(param, prehash, .deterministic, .unhardened, sk, sk_len, msg, msg_len, ctx, ctx_len, sig_out, sig_capacity, sig_len_out));
+}
+
+fn signPrehashOneShot(param: i32, prehash: i32, randomness: Randomness, hardening: Hardening, sk: ?[*]const u8, sk_len: usize, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) Error!void {
     const pre_hash = preHashOf(prehash) catch |err| {
         const inputs = [_][]const u8{ raw(sk, sk_len), raw(msg, msg_len), raw(ctx, ctx_len) };
         const out = try SignatureOutput.open(sig_out, sig_capacity, sig_len_out, &inputs);
         out.fail();
         return err;
     };
-    return signOneShot(.{ .param = param, .prehash = pre_hash, .randomness = randomness, .sk = sk, .sk_len = sk_len, .msg = msg, .msg_len = msg_len, .ctx = ctx, .ctx_len = ctx_len, .sig_out = sig_out, .sig_capacity = sig_capacity, .sig_len_out = sig_len_out });
+    return signOneShot(.{ .param = param, .prehash = pre_hash, .randomness = randomness, .hardening = hardening, .sk = sk, .sk_len = sk_len, .msg = msg, .msg_len = msg_len, .ctx = ctx, .ctx_len = ctx_len, .sig_out = sig_out, .sig_capacity = sig_capacity, .sig_len_out = sig_len_out });
 }
 
 // ---------------------------------------------------------------- verification
@@ -591,6 +613,7 @@ const SignerSignRequest = struct {
     signer: ?*anyopaque,
     prehash: u32,
     randomness: Randomness,
+    hardening: Hardening,
     msg: ?[*]const u8,
     msg_len: usize,
     ctx: ?[*]const u8,
@@ -626,35 +649,56 @@ fn signerSign(request: SignerSignRequest) Error!void {
     var drawn: [params_n_max]u8 = undefined;
     defer zero(&drawn);
     const randomness = try drawRandomness(request.randomness, drawn[0..sizes.n]);
-    try errorOf(dispatch.table().signer_sign(bodyOf(header), header.param, header.cache_layers, request.prehash, message.ptr, message.len, context.ptr, context.len, randomness, signature.ptr));
+    const table = dispatch.table();
+    const sign = switch (request.hardening) {
+        .hardened => table.signer_sign,
+        .unhardened => table.signer_sign_unhardened,
+    };
+    try errorOf(sign(bodyOf(header), header.param, header.cache_layers, request.prehash, message.ptr, message.len, context.ptr, context.len, randomness, signature.ptr));
     if (out.bytes.len > signature.len) zero(out.bytes[signature.len..]);
     out.length.* = signature.len;
 }
 
 export fn fastslhdsa_signer_sign(signer: ?*anyopaque, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) callconv(.c) i32 {
-    return code(signerSign(.{ .signer = signer, .prehash = interface.prehash_none, .randomness = .hedged, .msg = msg, .msg_len = msg_len, .ctx = ctx, .ctx_len = ctx_len, .sig_out = sig_out, .sig_capacity = sig_capacity, .sig_len_out = sig_len_out }));
+    return code(signerSign(.{ .signer = signer, .prehash = interface.prehash_none, .randomness = .hedged, .hardening = .hardened, .msg = msg, .msg_len = msg_len, .ctx = ctx, .ctx_len = ctx_len, .sig_out = sig_out, .sig_capacity = sig_capacity, .sig_len_out = sig_len_out }));
 }
 
 export fn fastslhdsa_signer_sign_deterministic(signer: ?*anyopaque, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) callconv(.c) i32 {
-    return code(signerSign(.{ .signer = signer, .prehash = interface.prehash_none, .randomness = .deterministic, .msg = msg, .msg_len = msg_len, .ctx = ctx, .ctx_len = ctx_len, .sig_out = sig_out, .sig_capacity = sig_capacity, .sig_len_out = sig_len_out }));
+    return code(signerSign(.{ .signer = signer, .prehash = interface.prehash_none, .randomness = .deterministic, .hardening = .hardened, .msg = msg, .msg_len = msg_len, .ctx = ctx, .ctx_len = ctx_len, .sig_out = sig_out, .sig_capacity = sig_capacity, .sig_len_out = sig_len_out }));
+}
+
+export fn fastslhdsa_signer_sign_unhardened(signer: ?*anyopaque, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) callconv(.c) i32 {
+    return code(signerSign(.{ .signer = signer, .prehash = interface.prehash_none, .randomness = .hedged, .hardening = .unhardened, .msg = msg, .msg_len = msg_len, .ctx = ctx, .ctx_len = ctx_len, .sig_out = sig_out, .sig_capacity = sig_capacity, .sig_len_out = sig_len_out }));
+}
+
+export fn fastslhdsa_signer_sign_deterministic_unhardened(signer: ?*anyopaque, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) callconv(.c) i32 {
+    return code(signerSign(.{ .signer = signer, .prehash = interface.prehash_none, .randomness = .deterministic, .hardening = .unhardened, .msg = msg, .msg_len = msg_len, .ctx = ctx, .ctx_len = ctx_len, .sig_out = sig_out, .sig_capacity = sig_capacity, .sig_len_out = sig_len_out }));
 }
 
 export fn fastslhdsa_signer_sign_prehash(signer: ?*anyopaque, prehash: i32, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) callconv(.c) i32 {
-    return code(signerSignPrehash(signer, prehash, .hedged, msg, msg_len, ctx, ctx_len, sig_out, sig_capacity, sig_len_out));
+    return code(signerSignPrehash(signer, prehash, .hedged, .hardened, msg, msg_len, ctx, ctx_len, sig_out, sig_capacity, sig_len_out));
 }
 
 export fn fastslhdsa_signer_sign_prehash_deterministic(signer: ?*anyopaque, prehash: i32, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) callconv(.c) i32 {
-    return code(signerSignPrehash(signer, prehash, .deterministic, msg, msg_len, ctx, ctx_len, sig_out, sig_capacity, sig_len_out));
+    return code(signerSignPrehash(signer, prehash, .deterministic, .hardened, msg, msg_len, ctx, ctx_len, sig_out, sig_capacity, sig_len_out));
 }
 
-fn signerSignPrehash(signer: ?*anyopaque, prehash: i32, randomness: Randomness, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) Error!void {
+export fn fastslhdsa_signer_sign_prehash_unhardened(signer: ?*anyopaque, prehash: i32, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) callconv(.c) i32 {
+    return code(signerSignPrehash(signer, prehash, .hedged, .unhardened, msg, msg_len, ctx, ctx_len, sig_out, sig_capacity, sig_len_out));
+}
+
+export fn fastslhdsa_signer_sign_prehash_deterministic_unhardened(signer: ?*anyopaque, prehash: i32, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) callconv(.c) i32 {
+    return code(signerSignPrehash(signer, prehash, .deterministic, .unhardened, msg, msg_len, ctx, ctx_len, sig_out, sig_capacity, sig_len_out));
+}
+
+fn signerSignPrehash(signer: ?*anyopaque, prehash: i32, randomness: Randomness, hardening: Hardening, msg: ?[*]const u8, msg_len: usize, ctx: ?[*]const u8, ctx_len: usize, sig_out: ?[*]u8, sig_capacity: usize, sig_len_out: ?*usize) Error!void {
     const pre_hash = preHashOf(prehash) catch |err| {
         const inputs = [_][]const u8{ raw(msg, msg_len), raw(ctx, ctx_len), signerRegion(signer) };
         const out = try SignatureOutput.open(sig_out, sig_capacity, sig_len_out, &inputs);
         out.fail();
         return err;
     };
-    return signerSign(.{ .signer = signer, .prehash = pre_hash, .randomness = randomness, .msg = msg, .msg_len = msg_len, .ctx = ctx, .ctx_len = ctx_len, .sig_out = sig_out, .sig_capacity = sig_capacity, .sig_len_out = sig_len_out });
+    return signerSign(.{ .signer = signer, .prehash = pre_hash, .randomness = randomness, .hardening = hardening, .msg = msg, .msg_len = msg_len, .ctx = ctx, .ctx_len = ctx_len, .sig_out = sig_out, .sig_capacity = sig_capacity, .sig_len_out = sig_len_out });
 }
 
 export fn fastslhdsa_signer_public_key(signer: ?*anyopaque, pk_out: ?[*]u8, pk_len: usize) callconv(.c) i32 {
@@ -714,13 +758,20 @@ fn expectSameAsZigApi(comptime p: Params, comptime param: Param) !void {
     try std.testing.expectEqual(0, fastslhdsa_sign_deterministic(param_value, &secret_key, secret_key.len, message, message.len, context, context.len, &actual, actual.len, &actual_len));
     try std.testing.expectEqual(actual.len, actual_len);
     try std.testing.expectEqualSlices(u8, &expected, &actual);
+    @memset(&actual, 0);
+    try std.testing.expectEqual(0, fastslhdsa_sign_deterministic_unhardened(param_value, &secret_key, secret_key.len, message, message.len, context, context.len, &actual, actual.len, &actual_len));
+    try std.testing.expectEqual(actual.len, actual_len);
+    try std.testing.expectEqualSlices(u8, &expected, &actual);
     try Scheme.signPrehash(&key_pair.secret_key, message, context, .sha3_256, null, &expected);
     try std.testing.expectEqual(0, fastslhdsa_sign_prehash_deterministic(param_value, @backingInt(fastslhdsa.slhdsa.PreHash.sha3_256), &secret_key, secret_key.len, message, message.len, context, context.len, &actual, actual.len, &actual_len));
+    try std.testing.expectEqualSlices(u8, &expected, &actual);
+    @memset(&actual, 0);
+    try std.testing.expectEqual(0, fastslhdsa_sign_prehash_deterministic_unhardened(param_value, @backingInt(fastslhdsa.slhdsa.PreHash.sha3_256), &secret_key, secret_key.len, message, message.len, context, context.len, &actual, actual.len, &actual_len));
     try std.testing.expectEqualSlices(u8, &expected, &actual);
     try std.testing.expectEqual(0, fastslhdsa_verify_prehash(param_value, @backingInt(fastslhdsa.slhdsa.PreHash.sha3_256), &public_key, public_key.len, message, message.len, context, context.len, &actual, actual.len));
 }
 
-test "deterministic signatures match the Zig API for every parameter set" {
+test "deterministic signatures, hardened and unhardened, match the Zig API for every parameter set" {
     inline for (params.all, 0..) |p, index| {
         try expectSameAsZigApi(p, @fromBackingInt(@intCast(index + 1)));
     }

@@ -121,17 +121,9 @@ pub const Table = extern struct {
     /// Recomputes PK.root from SK.seed and PK.seed.
     check_secret_key: *const fn (param: u32, secret_key: [*]const u8) callconv(.c) i32,
     /// Hardened slh_sign / hash_slh_sign; randomness null is deterministic.
-    sign: *const fn (
-        param: u32,
-        prehash: u32,
-        secret_key: [*]const u8,
-        message: [*]const u8,
-        message_len: usize,
-        context: [*]const u8,
-        context_len: usize,
-        randomness: ?[*]const u8,
-        signature: [*]u8,
-    ) callconv(.c) i32,
+    sign: SignFn,
+    /// sign without self-checks (docs/HARDENING.md); same bytes as sign.
+    sign_unhardened: SignFn,
     /// slh_verify / hash_slh_verify: ok or invalid_signature.
     verify: *const fn (
         param: u32,
@@ -145,22 +137,41 @@ pub const Table = extern struct {
     ) callconv(.c) i32,
     /// Validates the key, starts thread_count - 1 workers and builds the cache in body.
     signer_init: *const fn (body: *anyopaque, body_len: usize, param: u32, cache_layers: u32, secret_key: [*]const u8, thread_count: u32) callconv(.c) i32,
-    signer_sign: *const fn (
-        body: *anyopaque,
-        param: u32,
-        cache_layers: u32,
-        prehash: u32,
-        message: [*]const u8,
-        message_len: usize,
-        context: [*]const u8,
-        context_len: usize,
-        randomness: ?[*]const u8,
-        signature: [*]u8,
-    ) callconv(.c) i32,
+    /// Hardened scheduled signing with the signer's cache.
+    signer_sign: SignerSignFn,
+    /// signer_sign without self-checks; same bytes as signer_sign.
+    signer_sign_unhardened: SignerSignFn,
     signer_public_key: *const fn (body: *anyopaque, param: u32, cache_layers: u32, public_key: [*]u8) callconv(.c) void,
     /// Stops the workers and zeroizes the body.
     signer_destroy: *const fn (body: *anyopaque, param: u32, cache_layers: u32) callconv(.c) void,
 };
+
+/// One-shot signing of the core: hardened or not by the table entry.
+pub const SignFn = *const fn (
+    param: u32,
+    prehash: u32,
+    secret_key: [*]const u8,
+    message: [*]const u8,
+    message_len: usize,
+    context: [*]const u8,
+    context_len: usize,
+    randomness: ?[*]const u8,
+    signature: [*]u8,
+) callconv(.c) i32;
+
+/// Signing with an initialized signer body: hardened or not by the table entry.
+pub const SignerSignFn = *const fn (
+    body: *anyopaque,
+    param: u32,
+    cache_layers: u32,
+    prehash: u32,
+    message: [*]const u8,
+    message_len: usize,
+    context: [*]const u8,
+    context_len: usize,
+    randomness: ?[*]const u8,
+    signature: [*]u8,
+) callconv(.c) i32;
 
 /// Name of a variant's exported core table.
 pub fn tableSymbol(comptime variant_name: []const u8) []const u8 {

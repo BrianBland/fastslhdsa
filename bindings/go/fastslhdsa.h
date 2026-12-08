@@ -12,10 +12,13 @@
  *    one exception: outputs must not overlap any other buffer of the call,
  *    and FASTSLHDSA_ERR_OVERLAP leaves every buffer untouched (zeroing would
  *    destroy the overlapped input).
- *  - Signing is always hardened: every signature is computed with redundant
- *    tree roots and verified before release; a self-check failure returns
- *    FASTSLHDSA_ERR_FAULT_DETECTED and no signature. There is no unchecked
- *    signing path.
+ *  - Signing is hardened by default: every signing function without the
+ *    _unhardened suffix computes redundant tree roots and verifies the
+ *    signature before release; a self-check failure returns
+ *    FASTSLHDSA_ERR_FAULT_DETECTED and no signature. The *_unhardened
+ *    functions are an explicit opt-in that skips those self-checks: same
+ *    bytes, same argument checks and key validation, but a fault during
+ *    signing may release a wrong signature (docs/HARDENING.md).
  *  - Free functions are thread-safe and reentrant. A signer handle may be
  *    used from any thread, one call at a time; a concurrent call returns
  *    FASTSLHDSA_ERR_BUSY.
@@ -299,6 +302,25 @@ FASTSLHDSA_API int32_t fastslhdsa_sign_prehash_deterministic(int32_t param, int3
                                                              const uint8_t *msg, size_t msg_len, const uint8_t *ctx,
                                                              size_t ctx_len, uint8_t *sig_out, size_t sig_capacity,
                                                              size_t *sig_len_out);
+/* The four functions above without signing self-checks: no redundant roots,
+ * no verification before release. Byte-identical output and the same
+ * argument checks and key validation; a fault during signing may release a
+ * wrong signature. Opt-in only (docs/HARDENING.md). */
+FASTSLHDSA_API int32_t fastslhdsa_sign_unhardened(int32_t param, const uint8_t *sk, size_t sk_len, const uint8_t *msg,
+                                                  size_t msg_len, const uint8_t *ctx, size_t ctx_len, uint8_t *sig_out,
+                                                  size_t sig_capacity, size_t *sig_len_out);
+FASTSLHDSA_API int32_t fastslhdsa_sign_deterministic_unhardened(int32_t param, const uint8_t *sk, size_t sk_len,
+                                                                const uint8_t *msg, size_t msg_len, const uint8_t *ctx,
+                                                                size_t ctx_len, uint8_t *sig_out, size_t sig_capacity,
+                                                                size_t *sig_len_out);
+FASTSLHDSA_API int32_t fastslhdsa_sign_prehash_unhardened(int32_t param, int32_t prehash, const uint8_t *sk, size_t sk_len,
+                                                          const uint8_t *msg, size_t msg_len, const uint8_t *ctx,
+                                                          size_t ctx_len, uint8_t *sig_out, size_t sig_capacity,
+                                                          size_t *sig_len_out);
+FASTSLHDSA_API int32_t fastslhdsa_sign_prehash_deterministic_unhardened(int32_t param, int32_t prehash, const uint8_t *sk,
+                                                                        size_t sk_len, const uint8_t *msg, size_t msg_len,
+                                                                        const uint8_t *ctx, size_t ctx_len, uint8_t *sig_out,
+                                                                        size_t sig_capacity, size_t *sig_len_out);
 
 /* ------------------------------------------------------------ verification */
 
@@ -341,6 +363,24 @@ FASTSLHDSA_API int32_t fastslhdsa_signer_sign_prehash_deterministic(void *signer
                                                                     size_t msg_len, const uint8_t *ctx, size_t ctx_len,
                                                                     uint8_t *sig_out, size_t sig_capacity,
                                                                     size_t *sig_len_out);
+/* The four signer functions above without signing self-checks (as the
+ * one-shot *_unhardened functions). The cache was built and checked at
+ * fastslhdsa_signer_init either way; this skips the per-signature cached
+ * path check, the redundant roots and the final verification. */
+FASTSLHDSA_API int32_t fastslhdsa_signer_sign_unhardened(void *signer, const uint8_t *msg, size_t msg_len, const uint8_t *ctx,
+                                                         size_t ctx_len, uint8_t *sig_out, size_t sig_capacity,
+                                                         size_t *sig_len_out);
+FASTSLHDSA_API int32_t fastslhdsa_signer_sign_deterministic_unhardened(void *signer, const uint8_t *msg, size_t msg_len,
+                                                                       const uint8_t *ctx, size_t ctx_len, uint8_t *sig_out,
+                                                                       size_t sig_capacity, size_t *sig_len_out);
+FASTSLHDSA_API int32_t fastslhdsa_signer_sign_prehash_unhardened(void *signer, int32_t prehash, const uint8_t *msg,
+                                                                 size_t msg_len, const uint8_t *ctx, size_t ctx_len,
+                                                                 uint8_t *sig_out, size_t sig_capacity, size_t *sig_len_out);
+FASTSLHDSA_API int32_t fastslhdsa_signer_sign_prehash_deterministic_unhardened(void *signer, int32_t prehash,
+                                                                               const uint8_t *msg, size_t msg_len,
+                                                                               const uint8_t *ctx, size_t ctx_len,
+                                                                               uint8_t *sig_out, size_t sig_capacity,
+                                                                               size_t *sig_len_out);
 /* The signer's public key; pk_len must equal the parameter set's. */
 FASTSLHDSA_API int32_t fastslhdsa_signer_public_key(void *signer, uint8_t *pk_out, size_t pk_len);
 /* Stops and joins the worker threads and zeroizes the signer's memory

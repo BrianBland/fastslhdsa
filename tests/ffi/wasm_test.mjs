@@ -63,21 +63,17 @@ const prehashes = ["SHA2-256", "SHA2-384", "SHA2-512", "SHA2-224", "SHA2-512/224
 const prehashOf = (name) => (name === "pure" ? 0 : prehashes.indexOf(name) + 1);
 const paramOf = (name) => { const [ptr, len] = put(new TextEncoder().encode(name)); return ffi.fastslhdsa_param_from_name(ptr, len); };
 
+// kind: "det" or "hedged", with "_unh" for the *_unhardened functions.
 function sign(kind, param, prehash, skPtr, msg, ctx, signer) {
   const sigLen = sizes.sig(param);
   const sig = alloc(sigLen), lenPtr = alloc(4);
   const [m, ml] = put(msg), [c, cl] = put(ctx);
-  let got;
-  if (signer !== undefined) {
-    got = prehash === 0
-      ? (kind === "det" ? ffi.fastslhdsa_signer_sign_deterministic : ffi.fastslhdsa_signer_sign)(signer, m, ml, c, cl, sig, sigLen, lenPtr)
-      : (kind === "det" ? ffi.fastslhdsa_signer_sign_prehash_deterministic : ffi.fastslhdsa_signer_sign_prehash)(signer, prehash, m, ml, c, cl, sig, sigLen, lenPtr);
-  } else {
-    const skLen = sizes.sk(param);
-    got = prehash === 0
-      ? (kind === "det" ? ffi.fastslhdsa_sign_deterministic : ffi.fastslhdsa_sign)(param, skPtr, skLen, m, ml, c, cl, sig, sigLen, lenPtr)
-      : (kind === "det" ? ffi.fastslhdsa_sign_prehash_deterministic : ffi.fastslhdsa_sign_prehash)(param, prehash, skPtr, skLen, m, ml, c, cl, sig, sigLen, lenPtr);
-  }
+  const name = "fastslhdsa_" + (signer !== undefined ? "signer_" : "") + "sign" + (prehash === 0 ? "" : "_prehash") +
+    (kind.startsWith("det") ? "_deterministic" : "") + (kind.endsWith("_unh") ? "_unhardened" : "");
+  const head = signer !== undefined ? [signer] : [param];
+  const middle = signer !== undefined ? [] : [skPtr, sizes.sk(param)];
+  const args = [...head, ...(prehash === 0 ? [] : [prehash]), ...middle, m, ml, c, cl, sig, sigLen, lenPtr];
+  const got = ffi[name](...args);
   return [got, bytes(sig, sigLen).slice(), new Uint32Array(ffi.memory.buffer, lenPtr, 1)[0]];
 }
 function verify(param, prehash, pk, msg, ctx, sig) {
@@ -103,6 +99,9 @@ for (const line of readFileSync(katPath, "utf8").split("\n")) {
     const [got, sig] = sign("det", param, prehashOf(fields[2]), sk, hex(fields[4]), hex(fields[5]));
     status(OK, got, "siggen");
     check(equal(sig, hex(fields[6])), "siggen kat");
+    const [gotUnhardened, sigUnhardened] = sign("det_unh", param, prehashOf(fields[2]), sk, hex(fields[4]), hex(fields[5]));
+    status(OK, gotUnhardened, "siggen unhardened");
+    check(equal(sigUnhardened, hex(fields[6])), "siggen unhardened kat");
     counts.siggen++;
   } else if (fields[0] === "sigver" && param === 1) {
     status(fields[7] === "1" ? OK : INVALID, verify(param, prehashOf(fields[2]), hex(fields[3]), hex(fields[4]), hex(fields[5]), hex(fields[6])), "sigver");
@@ -134,6 +133,13 @@ for (const param of [1, 2, 4, 6, 8, 10, 12]) {
   const [s3, detSigner] = sign("det", param, 0, 0, msg, ctx, signer);
   status(OK, s3, "signer sign");
   check(equal(det, detSigner), "signer deterministic equals one-shot");
+  const [s5, detUnhardened] = sign("det_unh", param, 0, sk, msg, ctx);
+  const [s6, detSignerUnhardened] = sign("det_unh", param, 0, 0, msg, ctx, signer);
+  status(OK, s5, "sign unhardened"); status(OK, s6, "signer sign unhardened");
+  check(equal(det, detUnhardened) && equal(det, detSignerUnhardened), "unhardened equals hardened");
+  const [s7, hedgedUnhardened] = sign("hedged_unh", param, 3, 0, msg, ctx, signer);
+  status(OK, s7, "signer prehash unhardened");
+  status(OK, verify(param, 3, pkBytes, msg, ctx, hedgedUnhardened), "verify prehash unhardened");
   const [s4, pre] = sign("hedged", param, 3, 0, msg, ctx, signer);
   status(OK, s4, "signer prehash");
   status(OK, verify(param, 3, pkBytes, msg, ctx, pre), "verify prehash");
