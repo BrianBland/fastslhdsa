@@ -239,21 +239,21 @@ SLH-DSA-SHA2-128s, fastslhdsa commit e627abd, 2026-12-08, file bench/results/com
 
 ## Solidity verifier gas
 
-forge 1.10.1, solc 0.8.38 and Solar (forge --use solar), EVM osaka, commit 2f3d59bafa13, 2026-12-05, file bench/results/gas.json.
+forge 1.10.1, solc 0.8.38 and Solar (forge --use solar), EVM osaka, commit 9cdf08ce7e8a, 2026-12-09, file bench/results/gas.json.
 Median verification gas over the checked-in signatures; calldata gas of a verify call carrying the signature.
 
 | Parameter set | Compiler | Verification gas (median) | Minimum | Maximum | Signatures | Calldata gas |
 |---|---|---:|---:|---:|---:|---:|
 | SLH-DSA-SHA2-128s | solc | 675,926 | 646,186 | 707,273 | 16 | 127,144 |
 | SLH-DSA-SHA2-128f | solc | 1,964,950 | 1,913,690 | 1,982,429 | 4 | 274,276 |
-| SLH-DSA-SHA2-192s | solc | 19,050,664 | 19,000,037 | 19,101,292 | 2 | 260,844 |
-| SLH-DSA-SHA2-192f | solc | 29,529,804 | 29,512,083 | 29,547,525 | 2 | 570,856 |
-| SLH-DSA-SHA2-256s | solc | 26,491,872 | 26,425,199 | 26,558,546 | 2 | 477,428 |
-| SLH-DSA-SHA2-256f | solc | 36,331,466 | 36,306,341 | 36,356,591 | 2 | 797,780 |
-| SLH-DSA-SHA2-128s | Solar | 645,514 | 616,505 | 676,276 | 16 | 127,144 |
-| SLH-DSA-SHA2-128f | Solar | 1,881,584 | 1,831,069 | 1,898,995 | 4 | 274,276 |
-| SLH-DSA-SHA2-192s | Solar | 16,223,796 | 16,180,718 | 16,266,875 | 2 | 260,844 |
-| SLH-DSA-SHA2-192f | Solar | 25,291,474 | 25,280,334 | 25,302,615 | 2 | 570,856 |
-| SLH-DSA-SHA2-256s | Solar | 22,568,014 | 22,508,766 | 22,627,263 | 2 | 477,428 |
-| SLH-DSA-SHA2-256f | Solar | 31,048,838 | 31,030,972 | 31,066,705 | 2 | 797,780 |
+| SLH-DSA-SHA2-192s | solc | 11,677,672 | 11,646,448 | 11,708,897 | 2 | 260,844 |
+| SLH-DSA-SHA2-192f | solc | 18,625,648 | 18,623,966 | 18,627,330 | 2 | 570,856 |
+| SLH-DSA-SHA2-256s | solc | 16,266,786 | 16,219,516 | 16,314,057 | 2 | 477,428 |
+| SLH-DSA-SHA2-256f | solc | 22,672,226 | 22,666,504 | 22,677,948 | 2 | 797,780 |
+| SLH-DSA-SHA2-128s | Solar | 645,985 | 616,972 | 676,746 | 16 | 127,144 |
+| SLH-DSA-SHA2-128f | Solar | 1,882,053 | 1,831,540 | 1,899,462 | 4 | 274,276 |
+| SLH-DSA-SHA2-192s | Solar | 10,552,922 | 10,524,767 | 10,581,078 | 2 | 260,844 |
+| SLH-DSA-SHA2-192f | Solar | 16,904,432 | 16,900,650 | 16,908,215 | 2 | 570,856 |
+| SLH-DSA-SHA2-256s | Solar | 14,703,312 | 14,658,987 | 14,747,638 | 2 | 477,428 |
+| SLH-DSA-SHA2-256f | Solar | 20,542,588 | 20,539,645 | 20,545,532 | 2 | 797,780 |
 

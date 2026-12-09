@@ -14,22 +14,22 @@
 <text x="123.39" y="74" fill="#00000066" font-size="12" text-anchor="end" font-variant-numeric="tabular-nums">100,000,000</text>
 <text x="36" y="220" fill="#0000008f" font-size="12" font-weight="500" text-anchor="middle" transform="rotate(-90 36 220)">Gas (log scale)</text>
 <rect x="136.39" y="232.76" width="33.48" height="137.24" fill="#4471ed"/>
-<rect x="171.87" y="234.26" width="33.48" height="135.74" fill="#00aacb"/>
+<rect x="171.87" y="234.23" width="33.48" height="135.77" fill="#00aacb"/>
 <rect x="207.35" y="287.18" width="33.48" height="82.82" fill="#7e59e4"/>
 <rect x="258.83" y="198" width="33.48" height="172" fill="#4471ed"/>
-<rect x="294.3" y="199.41" width="33.48" height="170.59" fill="#00aacb"/>
+<rect x="294.3" y="199.4" width="33.48" height="170.6" fill="#00aacb"/>
 <rect x="329.78" y="262.14" width="33.48" height="107.86" fill="#7e59e4"/>
-<rect x="381.26" y="124.01" width="33.48" height="245.99" fill="#4471ed"/>
-<rect x="416.74" y="129.24" width="33.48" height="240.76" fill="#00aacb"/>
+<rect x="381.26" y="139.95" width="33.48" height="230.05" fill="#4471ed"/>
+<rect x="416.74" y="143.25" width="33.48" height="226.75" fill="#00aacb"/>
 <rect x="452.22" y="263.77" width="33.48" height="106.23" fill="#7e59e4"/>
-<rect x="503.7" y="109.73" width="33.48" height="260.27" fill="#4471ed"/>
-<rect x="539.17" y="114.78" width="33.48" height="255.22" fill="#00aacb"/>
+<rect x="503.7" y="124.74" width="33.48" height="245.26" fill="#4471ed"/>
+<rect x="539.17" y="127.9" width="33.48" height="242.1" fill="#00aacb"/>
 <rect x="574.65" y="238.26" width="33.48" height="131.74" fill="#7e59e4"/>
-<rect x="626.13" y="113.27" width="33.48" height="256.73" fill="#4471ed"/>
-<rect x="661.61" y="118.49" width="33.48" height="251.51" fill="#00aacb"/>
+<rect x="626.13" y="129.15" width="33.48" height="240.85" fill="#4471ed"/>
+<rect x="661.61" y="132.44" width="33.48" height="237.56" fill="#00aacb"/>
 <rect x="697.09" y="244.08" width="33.48" height="125.92" fill="#7e59e4"/>
-<rect x="748.57" y="102.98" width="33.48" height="267.02" fill="#4471ed"/>
-<rect x="784.04" y="108.1" width="33.48" height="261.9" fill="#00aacb"/>
+<rect x="748.57" y="118.34" width="33.48" height="251.66" fill="#4471ed"/>
+<rect x="784.04" y="121.55" width="33.48" height="248.45" fill="#00aacb"/>
 <rect x="819.52" y="227.36" width="33.48" height="142.64" fill="#7e59e4"/>
 <text x="188.61" y="390" fill="#0000008f" font-size="12" text-anchor="middle">SHA2-128s</text>
 <text x="311.04" y="390" fill="#0000008f" font-size="12" text-anchor="middle">SHA2-128f</text>
