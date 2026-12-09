@@ -34,8 +34,7 @@ pub fn Fors(comptime p: Params, comptime lane_count: usize) type {
             out: *[k][n]u8,
         ) void {
             assert(address.type == .fors_tree);
-            const uniform = T.uniformOf(address);
-            const key_pairs: Index = @splat(address.key_pair);
+            const base_address = T.baseAddressWords(T.uniformOf(address), @splat(address.key_pair));
             const seed = T.seedOf(&context.pk_seed);
             var first: u32 = 0;
             while (first < k) : (first += lanes) {
@@ -50,19 +49,19 @@ pub fn Fors(comptime p: Params, comptime lane_count: usize) type {
                 const secrets = T.transposeBytes(&secret_rows);
                 const trees = T.iota(first);
                 const indices: Index = indices_array;
-                const leaf_address = T.addressWords(uniform, key_pairs, zero_index, (trees << @splat(a)) + indices);
-                var node = T.single(T.value_words, &seed, &leaf_address, &secrets);
+                const leaf_address = T.withChainHash(&base_address, zero_index, (trees << @splat(a)) + indices);
+                var node = T.singleValid(T.value_words, &seed, &leaf_address, &secrets, valid);
                 for (0..a) |level| {
                     var sibling_rows: [lanes]*const [n]u8 = @splat(&signature[first].auth[level]);
                     for (0..valid) |lane| sibling_rows[lane] = &signature[first + lane].auth[level];
                     const sibling = T.transposeBytes(&sibling_rows);
-                    node = parent(&seed, uniform, key_pairs, trees, indices, @intCast(level), &node, &sibling);
+                    node = parent(&seed, &base_address, trees, indices, @intCast(level), &node, &sibling, valid);
                 }
                 for (0..valid) |lane| T.laneBytes(&node, lane, &out[first + lane]);
             }
         }
 
-        fn parent(seed: *const T.Seed, uniform: T.Uniform, key_pairs: Index, trees: Index, indices: Index, level: u5, node: *const Value, sibling: *const Value) Value {
+        fn parent(seed: *const T.Seed, base_address: *const T.AddressWords, trees: Index, indices: Index, level: u5, node: *const Value, sibling: *const Value, valid: usize) Value {
             const one: Index = @splat(1);
             const is_right = ((indices >> @splat(level)) & one) == one;
             var input: [2 * T.value_words]T.Word = undefined;
@@ -73,8 +72,8 @@ pub fn Fors(comptime p: Params, comptime lane_count: usize) type {
             const height: Index = @splat(@as(u32, level) + 1);
             const parent_shift: @Vector(lanes, u5) = @splat(@intCast(a - @as(u32, level) - 1));
             const tree_index = (trees << parent_shift) + (indices >> @splat(level + 1));
-            const address = T.addressWords(uniform, key_pairs, height, tree_index);
-            return T.single(2 * T.value_words, seed, &address, &input);
+            const address = T.withChainHash(base_address, height, tree_index);
+            return T.singleValid(2 * T.value_words, seed, &address, &input, valid);
         }
     };
 }

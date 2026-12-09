@@ -157,8 +157,7 @@ pub fn Wots(comptime p: Params, comptime lane_count: usize) type {
 
         /// Runs every job on address (WOTS_HASH with the key pair set).
         fn runJobs(context: *const Hash, address: *const Address, jobs: *Jobs) void {
-            const uniform = T.uniformOf(address);
-            const key_pairs: Index = @splat(address.key_pair);
+            const base_address = T.baseAddressWords(T.uniformOf(address), @splat(address.key_pair));
             const seed = T.seedOf(&context.pk_seed);
             var state: Lanes = .{};
             state.loadAll(jobs);
@@ -166,9 +165,11 @@ pub fn Wots(comptime p: Params, comptime lane_count: usize) type {
             var iterations: u32 = 0;
             while (@reduce(.Or, state.remaining != zero_index)) : (iterations += 1) {
                 assert(iterations <= len * (w - 1));
-                const words = T.addressWords(uniform, key_pairs, state.chains, state.hash_index);
-                const next = T.single(T.value_words, &seed, &words, &state.value);
                 const active = state.remaining != zero_index;
+                const active_mask: LaneMask = @bitCast(active);
+                const valid_lanes: usize = @as(usize, lanes) - @as(usize, @clz(active_mask));
+                const words = T.withChainHash(&base_address, state.chains, state.hash_index);
+                const next = T.singleValid(T.value_words, &seed, &words, &state.value, valid_lanes);
                 inline for (0..T.value_words) |index| state.value[index] = @select(u64, active, next[index], state.value[index]);
                 if (fault.enabled) injectLanes(&state.value, active);
                 const step = @select(u32, active, one, zero_index);
@@ -194,13 +195,14 @@ pub fn Wots(comptime p: Params, comptime lane_count: usize) type {
         fn secrets(context: *const Hash, sk_seed: *const [n]u8, address: *const Address, out: *[len][n]u8) void {
             var uniform = T.uniformOf(address);
             uniform.type = .wots_prf;
-            const key_pairs: Index = @splat(address.key_pair);
+            const base_address = T.baseAddressWords(uniform, @splat(address.key_pair));
             const sk_value = T.splatBytes(sk_seed);
             const seed = T.seedOf(&context.pk_seed);
             var first: u32 = 0;
             while (first < len) : (first += lanes) {
-                const words = T.addressWords(uniform, key_pairs, T.iota(first), zero_index);
-                const value = T.single(T.value_words, &seed, &words, &sk_value);
+                const valid = @min(lanes, len - first);
+                const words = T.withChainHash(&base_address, T.iota(first), zero_index);
+                const value = T.singleValid(T.value_words, &seed, &words, &sk_value, valid);
                 for (first..@min(len, first + lanes)) |chain| T.laneBytes(&value, chain - first, &out[chain]);
             }
         }

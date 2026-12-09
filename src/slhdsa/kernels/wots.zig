@@ -38,59 +38,7 @@ pub fn Wots(comptime p: Params, comptime E: type) type {
             const arch = E.arch;
             const Vector = arch.Vector;
             const has_high = T.value_words > 4;
-            const final_block = T.singleBlock(T.value_words);
-            const total_bits: u64 = @as(u64, final_block.prefix_bytes + final_block.data_bytes) * 8;
-            const tail_bits_low: u32 = @truncate(total_bits);
-            const tail_bits_high: u32 = @truncate(total_bits >> 32);
-
-            inline fn digestLow(state: arch.Packed) Vector {
-                if (comptime arch == sha256.aarch64) return state.abcd;
-                return .{ state.abef[3], state.abef[2], state.cdgh[3], state.cdgh[2] };
-            }
-
-            inline fn digestHigh(state: arch.Packed) Vector {
-                if (comptime arch == sha256.aarch64) return state.efgh;
-                return .{ state.abef[1], state.abef[0], state.cdgh[1], state.cdgh[0] };
-            }
-
-            inline fn blockWords(w0: Vector, w4: u32, d0: Vector, d1: Vector, hash_word: u32) arch.BlockWords {
-                if (comptime n == 16) {
-                    const w1: Vector = .{ w4, hash_word | (d0[0] >> half_bits), (d0[0] << half_bits) | (d0[1] >> half_bits), (d0[1] << half_bits) | (d0[2] >> half_bits) };
-                    const w2: Vector = .{ (d0[2] << half_bits) | (d0[3] >> half_bits), (d0[3] << half_bits) | 0x0000_8000, 0, 0 };
-                    const w3: Vector = .{ 0, 0, tail_bits_high, tail_bits_low };
-                    return .{ w0, w1, w2, w3 };
-                } else if (comptime n == 24) {
-                    const w1: Vector = .{ w4, hash_word | (d0[0] >> half_bits), (d0[0] << half_bits) | (d0[1] >> half_bits), (d0[1] << half_bits) | (d0[2] >> half_bits) };
-                    const w2: Vector = .{ (d0[2] << half_bits) | (d0[3] >> half_bits), (d0[3] << half_bits) | (d1[0] >> half_bits), (d1[0] << half_bits) | (d1[1] >> half_bits), (d1[1] << half_bits) | 0x0000_8000 };
-                    const w3: Vector = .{ 0, 0, tail_bits_high, tail_bits_low };
-                    return .{ w0, w1, w2, w3 };
-                } else if (comptime n == 32) {
-                    const w1: Vector = .{ w4, hash_word | (d0[0] >> half_bits), (d0[0] << half_bits) | (d0[1] >> half_bits), (d0[1] << half_bits) | (d0[2] >> half_bits) };
-                    const w2: Vector = .{ (d0[2] << half_bits) | (d0[3] >> half_bits), (d0[3] << half_bits) | (d1[0] >> half_bits), (d1[0] << half_bits) | (d1[1] >> half_bits), (d1[1] << half_bits) | (d1[2] >> half_bits) };
-                    const w3: Vector = .{ (d1[2] << half_bits) | (d1[3] >> half_bits), (d1[3] << half_bits) | 0x0000_8000, tail_bits_high, tail_bits_low };
-                    return .{ w0, w1, w2, w3 };
-                } else {
-                    @compileError("unsupported n for packed SHA-256 WOTS");
-                }
-            }
-
-            fn readDigest(bytes: *const [n]u8, d0: *Vector, d1: *Vector) void {
-                var lo: [4]u32 = undefined;
-                inline for (0..4) |index| lo[index] = std.mem.readInt(u32, bytes[index * word_bytes ..][0..word_bytes], .big);
-                d0.* = lo;
-                if (has_high) {
-                    var hi: [4]u32 = @splat(0);
-                    inline for (4..T.value_words) |index| hi[index - 4] = std.mem.readInt(u32, bytes[index * word_bytes ..][0..word_bytes], .big);
-                    d1.* = hi;
-                }
-            }
-
-            fn writeDigest(d0: Vector, d1: Vector, out: *[n]u8) void {
-                inline for (0..4) |index| std.mem.writeInt(u32, out[index * word_bytes ..][0..word_bytes], d0[index], .big);
-                if (has_high) {
-                    inline for (4..T.value_words) |index| std.mem.writeInt(u32, out[index * word_bytes ..][0..word_bytes], d1[index - 4], .big);
-                }
-            }
+            const P = Chains.Packed;
 
             fn runSecrets(context: *const Hash, sk_seed: *const [n]u8, address: *const Address, out: *[len][n]u8) void {
                 comptime assert(len <= std.math.maxInt(u16));
@@ -103,27 +51,25 @@ pub fn Wots(comptime p: Params, comptime E: type) type {
                 const q0 = arch.quad0(midstate, w0);
                 var sk_d0: Vector = undefined;
                 var sk_d1: Vector = @splat(0);
-                readDigest(sk_seed, &sk_d0, &sk_d1);
+                P.readDigestBytes(sk_seed, &sk_d0, &sk_d1);
+                const sk_tail = P.blockTail(sk_d0, sk_d1);
                 var first: u32 = 0;
                 while (first < len) : (first += lanes) {
+                    const valid = @min(lanes, len - first);
                     var words: [lanes]arch.BlockWords = undefined;
                     inline for (0..lanes) |lane| {
-                        words[lane] = blockWords(w0, (first + @as(u32, @intCast(lane))) << half_bits, sk_d0, sk_d1, 0);
+                        const w4 = (first + @as(u32, @intCast(lane))) << half_bits;
+                        words[lane] = .{ w0, sk_tail[0] | Vector{ w4, 0, 0, 0 }, sk_tail[1], sk_tail[2] };
                     }
                     var states: [lanes]arch.Packed = undefined;
-                    arch.compressStreamsAfterQuad0UniformAll(lanes, midstate, q0, &words, &states);
-                    const valid = @min(lanes, len - first);
+                    arch.compressStreamsAfterQuad0UniformAllValid(lanes, midstate, q0, &words, &states, valid);
                     for (0..valid) |lane| {
-                        writeDigest(digestLow(states[lane]), if (has_high) digestHigh(states[lane]) else @splat(0), &out[first + lane]);
+                        P.writeDigestBytes(P.digestLow(states[lane]), if (has_high) P.digestHigh(states[lane]) else @splat(0), &out[first + lane]);
                     }
                 }
             }
 
             fn runJobs(context: *const Hash, address: *const Address, jobs: *Jobs) void {
-                if (Chains.packed_streams) {
-                    Packed.runJobs(context, address, jobs);
-                    return;
-                }
                 comptime assert(len <= std.math.maxInt(u16));
                 const uniform = T.uniformOf(address);
                 const key_pairs: Word = @splat(address.key_pair);
@@ -145,7 +91,7 @@ pub fn Wots(comptime p: Params, comptime E: type) type {
                         chain_w4[lane] = job << half_bits;
                         hash_index[lane] = jobs.starts[job];
                         remaining[lane] = jobs.steps[job];
-                        readDigest(&jobs.values[job], &d0[lane], &d1[lane]);
+                        P.readDigestBytes(&jobs.values[job], &d0[lane], &d1[lane]);
                         active_count += 1;
                     }
                 }
@@ -153,34 +99,36 @@ pub fn Wots(comptime p: Params, comptime E: type) type {
                 while (active_count > 0) : (iterations += 1) {
                     assert(iterations <= len * (w - 1));
                     var words: [lanes]arch.BlockWords = undefined;
+                    var active_end: usize = 0;
                     inline for (0..lanes) |lane| {
-                        words[lane] = blockWords(w0, chain_w4[lane], d0[lane], d1[lane], hash_index[lane] << half_bits);
+                        if (remaining[lane] > 0) active_end = lane + 1;
+                        words[lane] = P.blockWords(w0, chain_w4[lane], d0[lane], d1[lane], hash_index[lane] << half_bits);
                     }
                     var states: [lanes]arch.Packed = undefined;
-                    arch.compressStreamsAfterQuad0UniformAll(lanes, midstate, q0, &words, &states);
+                    arch.compressStreamsAfterQuad0UniformAllValid(lanes, midstate, q0, &words, &states, active_end);
                     inline for (0..lanes) |lane| {
                         if (remaining[lane] > 0) {
-                            d0[lane] = digestLow(states[lane]);
-                            if (has_high) d1[lane] = digestHigh(states[lane]);
+                            d0[lane] = P.digestLow(states[lane]);
+                            if (has_high) d1[lane] = P.digestHigh(states[lane]);
                             if (fault.enabled) {
                                 var bytes: [n]u8 = undefined;
-                                writeDigest(d0[lane], d1[lane], &bytes);
+                                P.writeDigestBytes(d0[lane], d1[lane], &bytes);
                                 fault.inject(.wots_chain, &bytes);
-                                readDigest(&bytes, &d0[lane], &d1[lane]);
+                                P.readDigestBytes(&bytes, &d0[lane], &d1[lane]);
                             }
                             hash_index[lane] += 1;
                             remaining[lane] -= 1;
                             if (remaining[lane] == 0) {
                                 const finished_job = job_slot[lane];
                                 assert(finished_job != idle);
-                                writeDigest(d0[lane], d1[lane], &jobs.values[finished_job]);
+                                P.writeDigestBytes(d0[lane], d1[lane], &jobs.values[finished_job]);
                                 const next_job = jobs.take();
                                 job_slot[lane] = next_job;
                                 if (next_job != idle) {
                                     chain_w4[lane] = next_job << half_bits;
                                     hash_index[lane] = jobs.starts[next_job];
                                     remaining[lane] = jobs.steps[next_job];
-                                    readDigest(&jobs.values[next_job], &d0[lane], &d1[lane]);
+                                    P.readDigestBytes(&jobs.values[next_job], &d0[lane], &d1[lane]);
                                 } else {
                                     active_count -= 1;
                                 }
@@ -323,6 +271,10 @@ pub fn Wots(comptime p: Params, comptime E: type) type {
 
         /// Runs every job on address (WOTS_HASH with the key pair set).
         fn runJobs(context: *const Hash, address: *const Address, jobs: *Jobs) void {
+            if (Chains.packed_streams) {
+                Packed.runJobs(context, address, jobs);
+                return;
+            }
             const uniform = T.uniformOf(address);
             const key_pairs: Word = @splat(address.key_pair);
             const prefix_words = T.addressWords(uniform, key_pairs, zero, zero);

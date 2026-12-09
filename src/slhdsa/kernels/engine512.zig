@@ -38,6 +38,7 @@ pub fn Grouped(comptime lane_count: usize, comptime group_lanes: usize) type {
     const Half = if (has_half) multi.Lanes(8) else void;
     return struct {
         pub const lanes = lane_count;
+        pub const is_streams = false;
         pub const Word = @Vector(lane_count, u64);
         pub const States = [state_words]Word;
         pub const name = std.fmt.comptimePrint("{d} lanes as {d} groups of {d}", .{ lane_count, groups_count, group_lanes });
@@ -247,6 +248,18 @@ pub fn Grouped(comptime lane_count: usize, comptime group_lanes: usize) type {
                 }
                 return joinStates(&self.parts);
             }
+
+            pub fn finish(self: *const Batch, valid: usize) States {
+                if (comptime has_half) {
+                    if (valid <= 8) {
+                        const zero_half: Half.Word = @splat(0);
+                        var out: States = undefined;
+                        inline for (0..state_words) |index| out[index] = @shuffle(u64, self.half[index], zero_half, halfPadMask());
+                        return out;
+                    }
+                }
+                return joinStates(&self.parts);
+            }
         };
     };
 }
@@ -258,6 +271,8 @@ pub fn Streams(comptime arch_module: type, comptime stream_count: usize) type {
     const L = multi.Lanes(stream_count);
     return struct {
         pub const lanes = stream_count;
+        pub const is_streams = true;
+        pub const arch = arch_module;
         pub const Word = @Vector(stream_count, u64);
         pub const States = [state_words]Word;
         pub const name = std.fmt.comptimePrint("{d} interleaved sha512 streams", .{stream_count});
@@ -289,12 +304,12 @@ pub fn Streams(comptime arch_module: type, comptime stream_count: usize) type {
             return stream_words;
         }
 
-        /// Streams run every lane; valid only bounds the lanes the caller reads.
+        /// Compresses only the first `valid` lanes; lanes past `valid` keep their states.
         pub fn compress(states: *States, words: *const [block_words]Word, valid: usize) void {
             assert(valid >= 1);
             assert(valid <= stream_count);
             var packed_states = packStates(states);
-            arch_module.compressStreams(stream_count, &packed_states, &streamWords(words));
+            arch_module.compressStreamsValid(stream_count, &packed_states, &streamWords(words), valid);
             states.* = unpackStates(&packed_states);
         }
 
@@ -317,8 +332,8 @@ pub fn Streams(comptime arch_module: type, comptime stream_count: usize) type {
             if (comptime rounds_done >= arch_module.vector_words) {
                 const midstate = arch_module.pack(&prefix.midstate);
                 const after_step0 = arch_module.step0(midstate, .{ prefix.words[0], prefix.words[1] });
-                var packed_states: [stream_count]arch_module.Packed = undefined;
-                arch_module.compressStreamsAfterStep0Uniform(stream_count, midstate, after_step0, &streamWords(&blocks[0]), &packed_states);
+                var packed_states: [stream_count]arch_module.Packed = @splat(@splat(@splat(0)));
+                arch_module.compressStreamsAfterStep0UniformValid(stream_count, midstate, after_step0, &streamWords(&blocks[0]), &packed_states, valid);
                 return unpackStates(&packed_states);
             }
             var states = splat(&prefix.midstate);
@@ -337,7 +352,7 @@ pub fn Streams(comptime arch_module: type, comptime stream_count: usize) type {
             pub fn compress(self: *Batch, words: *const [block_words]Word, valid: usize) void {
                 assert(valid >= 1);
                 assert(valid <= stream_count);
-                arch_module.compressStreams(stream_count, &self.states, &streamWords(words));
+                arch_module.compressStreamsValid(stream_count, &self.states, &streamWords(words), valid);
             }
 
             pub fn finishFinal(self: *Batch, comptime final_block: FinalBlock, data_words: *const [final_block.dataWordsCount()]Word, valid: usize) States {
@@ -345,7 +360,7 @@ pub fn Streams(comptime arch_module: type, comptime stream_count: usize) type {
                 assert(valid <= stream_count);
                 const blocks = L.finalWords(final_block, data_words);
                 inline for (&blocks) |*words| {
-                    arch_module.compressStreams(stream_count, &self.states, &streamWords(words));
+                    arch_module.compressStreamsValid(stream_count, &self.states, &streamWords(words), valid);
                 }
                 return unpackStates(&self.states);
             }

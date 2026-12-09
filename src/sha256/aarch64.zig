@@ -212,7 +212,34 @@ pub fn compressStreamsAfterQuad0Uniform(
     compressStreamsAfterQuad0UniformChunk(stream_count, midstate, after_quad0, words, out);
 }
 
+/// Inline variant for hot chain loops when stream_count fits in registers.
+pub inline fn compressStreamsAfterQuad0UniformInline(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: *const [stream_count]Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= streams_max);
+    if (stream_count > max_interleaved) {
+        compressStreamsAfterQuad0Uniform(stream_count, midstate, after_quad0, words, out);
+        return;
+    }
+    compressStreamsAfterQuad0UniformCore(stream_count, midstate, after_quad0, words, out);
+}
+
 fn compressStreamsAfterQuad0UniformChunk(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: *const [stream_count]Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    compressStreamsAfterQuad0UniformCore(stream_count, midstate, after_quad0, words, out);
+}
+
+inline fn compressStreamsAfterQuad0UniformCore(
     comptime stream_count: usize,
     midstate: Packed,
     after_quad0: *const [stream_count]Packed,
@@ -275,7 +302,65 @@ pub fn compressStreamsAfterQuad0UniformAll(
     compressStreamsAfterQuad0UniformAllChunk(stream_count, midstate, after_quad0, words, out);
 }
 
+/// Inline variant for fused FORS leaf loops when stream_count fits in registers.
+pub inline fn compressStreamsAfterQuad0UniformAllInline(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= streams_max);
+    if (stream_count > max_interleaved) {
+        compressStreamsAfterQuad0UniformAll(stream_count, midstate, after_quad0, words, out);
+        return;
+    }
+    compressStreamsAfterQuad0UniformAllCore(stream_count, midstate, after_quad0, words, out);
+}
+
+/// Compresses the first `valid` packed states sharing one midstate and quad-0 state,
+/// avoiding wasted compressions on trailing inactive lanes.
+pub inline fn compressStreamsAfterQuad0UniformAllValid(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+    valid: usize,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= streams_max);
+    assert(valid >= 1 and valid <= stream_count);
+    if (valid == stream_count) {
+        compressStreamsAfterQuad0UniformAllInline(stream_count, midstate, after_quad0, words, out);
+        return;
+    }
+    var offset: usize = 0;
+    while (offset + max_interleaved <= valid) : (offset += max_interleaved) {
+        compressStreamsAfterQuad0UniformAllChunk(max_interleaved, midstate, after_quad0, words[offset..][0..max_interleaved], out[offset..][0..max_interleaved]);
+    }
+    const rem = valid - offset;
+    switch (rem) {
+        0 => {},
+        1 => compressStreamsAfterQuad0UniformAllChunk(1, midstate, after_quad0, words[offset..][0..1], out[offset..][0..1]),
+        2 => if (max_interleaved > 2) compressStreamsAfterQuad0UniformAllChunk(2, midstate, after_quad0, words[offset..][0..2], out[offset..][0..2]) else unreachable,
+        3 => if (max_interleaved > 3) compressStreamsAfterQuad0UniformAllChunk(3, midstate, after_quad0, words[offset..][0..3], out[offset..][0..3]) else unreachable,
+        else => unreachable,
+    }
+}
+
 fn compressStreamsAfterQuad0UniformAllChunk(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    compressStreamsAfterQuad0UniformAllCore(stream_count, midstate, after_quad0, words, out);
+}
+
+inline fn compressStreamsAfterQuad0UniformAllCore(
     comptime stream_count: usize,
     midstate: Packed,
     after_quad0: Packed,

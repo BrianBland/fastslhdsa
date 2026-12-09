@@ -97,6 +97,26 @@ pub fn compressStreams(
     compressStreamsChunk(stream_count, states, words);
 }
 
+/// Compresses the first `valid` packed states, skipping trailing inactive lanes.
+pub fn compressStreamsValid(
+    comptime stream_count: usize,
+    states: *[stream_count]Packed,
+    words: *const [stream_count]BlockWords,
+    valid: usize,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= streams_max);
+    assert(valid >= 1 and valid <= stream_count);
+    var offset: usize = 0;
+    while (offset + max_interleaved <= valid) : (offset += max_interleaved) {
+        compressStreamsChunk(max_interleaved, states[offset..][0..max_interleaved], words[offset..][0..max_interleaved]);
+    }
+    if (offset < valid) {
+        assert(valid - offset == 1);
+        compressStreamsChunk(1, states[offset..][0..1], words[offset..][0..1]);
+    }
+}
+
 /// Advances one packed state through step 0 (rounds 0..1) using words0 = {W[0], W[1]}.
 pub inline fn step0(state: Packed, words0: Vector) Packed {
     return twoRounds(state, words0 +% round_constants_vectors[0]);
@@ -121,6 +141,28 @@ pub fn compressStreamsAfterStep0Uniform(
         return;
     }
     compressStreamsAfterStep0UniformChunk(stream_count, midstate, after_step0, words, out);
+}
+
+/// Compresses the first `valid` packed states sharing one initial midstate and step-0 state.
+pub fn compressStreamsAfterStep0UniformValid(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_step0: Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+    valid: usize,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= streams_max);
+    assert(valid >= 1 and valid <= stream_count);
+    var offset: usize = 0;
+    while (offset + max_interleaved <= valid) : (offset += max_interleaved) {
+        compressStreamsAfterStep0UniformChunk(max_interleaved, midstate, after_step0, words[offset..][0..max_interleaved], out[offset..][0..max_interleaved]);
+    }
+    if (offset < valid) {
+        assert(valid - offset == 1);
+        compressStreamsAfterStep0UniformChunk(1, midstate, after_step0, words[offset..][0..1], out[offset..][0..1]);
+    }
 }
 
 fn compressStreamsAfterStep0UniformChunk(

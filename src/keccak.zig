@@ -107,6 +107,29 @@ pub fn Rounds(comptime Word: type) type {
             lanes[0] ^= splat(round_constant);
         }
 
+        /// Final round computing only the first out_words lanes of row 0.
+        pub inline fn roundFinalRow0(comptime out_words: usize, lanes: *[state_lanes]Word, round_constant: u64) void {
+            comptime assert(out_words >= 1);
+            comptime assert(out_words <= row_lanes);
+            @setEvalBranchQuota(unroll_branch_quota);
+            var parity: [row_lanes]Word = undefined;
+            inline for (0..row_lanes) |x| {
+                parity[x] = lanes[x] ^ lanes[x + 5] ^ lanes[x + 10] ^ lanes[x + 15] ^ lanes[x + 20];
+            }
+            const needed_cols = if (out_words <= 2) out_words + 2 else row_lanes;
+            var moved: [needed_cols]Word = undefined;
+            inline for (0..needed_cols) |col| {
+                const index = col * (row_lanes + 1);
+                comptime assert(piTarget(index) == col);
+                const column_effect = parity[(col + 4) % row_lanes] ^ rotate(parity[(col + 1) % row_lanes], 1);
+                moved[col] = rotate(lanes[index] ^ column_effect, rotations[index]);
+            }
+            inline for (0..out_words) |x| {
+                lanes[x] = moved[x] ^ (~moved[(x + 1) % row_lanes] & moved[(x + 2) % row_lanes]);
+            }
+            lanes[0] ^= splat(round_constant);
+        }
+
         /// One round in the lane-complementing representation: the lanes of
         /// complemented_lanes hold their complements before and after.
         pub inline fn roundComplemented(lanes: *[state_lanes]Word, round_constant: u64) void {
@@ -177,6 +200,34 @@ pub fn Rounds(comptime Word: type) type {
             permuteLanesInline(lanes);
         }
 
+        /// Keccak-f[1600] computing only lanes 0..out_words in the final round.
+        pub fn permuteLanesRow0(comptime out_words: usize, lanes: *[state_lanes]Word) void {
+            @setEvalBranchQuota(unroll_branch_quota);
+            comptime assert((rounds - 2) % 2 == 0);
+            round(lanes, round_constants[0]);
+            var index: usize = 1;
+            while (index < rounds - 1) : (index += 2) {
+                round(lanes, round_constants[index]);
+                round(lanes, round_constants[index + 1]);
+            }
+            assert(index == rounds - 1);
+            roundFinalRow0(out_words, lanes, round_constants[rounds - 1]);
+        }
+
+        /// Inlined version so comptime-zero lanes in round 0 fold away on AVX-512/AVX2/SSE2.
+        pub inline fn permuteLanesRow0Inline(comptime out_words: usize, lanes: *[state_lanes]Word) void {
+            @setEvalBranchQuota(unroll_branch_quota);
+            comptime assert((rounds - 2) % 2 == 0);
+            round(lanes, round_constants[0]);
+            var index: usize = 1;
+            while (index < rounds - 1) : (index += 2) {
+                round(lanes, round_constants[index]);
+                round(lanes, round_constants[index + 1]);
+            }
+            assert(index == rounds - 1);
+            roundFinalRow0(out_words, lanes, round_constants[rounds - 1]);
+        }
+
         pub fn complement(lanes: *[state_lanes]Word) void {
             inline for (complemented_lanes) |index| lanes[index] = ~lanes[index];
         }
@@ -213,6 +264,24 @@ pub fn permute(state: *State) void {
         Scalar.permuteLanesComplemented(state);
     }
 }
+
+/// Keccak-f[1600] on one state when only lanes 0..out_words are read afterwards.
+pub fn permuteRow0(comptime out_words: usize, state: *State) void {
+    comptime assert(out_words >= 1);
+    comptime assert(out_words <= row_lanes);
+    if (comptime has_apple_sha3) {
+        Sha3Single.permuteRow0(out_words, state);
+    } else if (rows.supported) {
+        rows.permute(state);
+    } else if (scalar_plain) {
+        Scalar.permuteLanesRow0(out_words, state);
+    } else {
+        Scalar.permuteLanesComplemented(state);
+    }
+}
+
+const permuteSingleState = permute;
+const permuteSingleStateRow0 = permuteRow0;
 
 /// Keccak-f[1600] on two states at once on Apple Silicon FEAT_SHA3, lane x + 5y of both in
 /// one 128-bit NEON vector: each round is explicit EOR3, RAX1, XAR and BCAX instructions, so
@@ -310,6 +379,7 @@ pub const Sha3Pair = struct {
         a[11] = xar(a[7], d[2], 6);
         a[7] = xar(a[10], d[0], 3);
         a[10] = t;
+        const rc: Pair = @splat(round_constant);
         inline for (0..row_lanes) |y| {
             const row = row_lanes * y;
             const b0 = a[row];
@@ -318,18 +388,133 @@ pub const Sha3Pair = struct {
             const b3 = a[row + 3];
             const b4 = a[row + 4];
             a[row] = bcax(b0, b2, b1);
+            if (y == 0) a[0] ^= rc;
             a[row + 1] = bcax(b1, b3, b2);
             a[row + 2] = bcax(b2, b4, b3);
             a[row + 3] = bcax(b3, b0, b4);
             a[row + 4] = bcax(b4, b1, b0);
         }
-        a[0] ^= @as(Pair, @splat(round_constant));
     }
 
     /// The 24 rounds in a loop: fully unrolled they measured 82 to 84 ns per permutation and
     /// state on M1 Max against 78 here.
-    pub inline fn permute(a: *Lanes) void {
-        for (round_constants) |round_constant| round(a, round_constant);
+    pub fn permute(state: *Lanes) void {
+        var a = state.*;
+        for (round_constants) |round_constant| round(&a, round_constant);
+        state.* = a;
+    }
+
+    /// Final round computing only lanes 0..out_words of row 0.
+    inline fn roundFinalRow0(comptime out_words: usize, a: *Lanes, round_constant: u64) void {
+        comptime assert(out_words >= 1);
+        comptime assert(out_words <= row_lanes);
+        @setEvalBranchQuota(unroll_branch_quota);
+        var c: [row_lanes]Pair = undefined;
+        inline for (0..row_lanes) |x| {
+            c[x] = eor3(a[x], a[x + 5], eor3(a[x + 10], a[x + 15], a[x + 20]));
+        }
+        const needed_cols = if (out_words <= 2) out_words + 2 else row_lanes;
+        var b: [needed_cols]Pair = undefined;
+        inline for (0..needed_cols) |col| {
+            const index = col * (row_lanes + 1);
+            comptime assert(piTarget(index) == col);
+            const d = rax1(c[(col + 4) % row_lanes], c[(col + 1) % row_lanes]);
+            b[col] = if (index == 0) a[0] ^ d else xar(a[index], d, rotations[index]);
+        }
+        inline for (0..out_words) |x| {
+            a[x] = bcax(b[x], b[(x + 2) % row_lanes], b[(x + 1) % row_lanes]);
+        }
+        a[0] ^= @as(Pair, @splat(round_constant));
+    }
+
+    fn isSparsePresent(comptime used_lanes: usize, comptime index: usize) bool {
+        return index <= used_lanes or index == shake256_rate_lanes - 1;
+    }
+
+    inline fn sparseLaneValue(comptime used_lanes: usize, comptime index: usize, input: *const [used_lanes]Pair) Pair {
+        if (index < used_lanes) return input[index];
+        if (index == used_lanes and index == shake256_rate_lanes - 1) {
+            return @as(Pair, @splat(shake_domain_byte ^ pad_last_lane));
+        }
+        if (index == used_lanes) return @as(Pair, @splat(shake_domain_byte));
+        comptime assert(index == shake256_rate_lanes - 1);
+        return @as(Pair, @splat(pad_last_lane));
+    }
+
+    /// Round 0 from a padded single-block SHAKE256 input of used_lanes vectors: skips zero lanes
+    /// in theta parity and builds the 25-vector state directly in registers.
+    inline fn round0Sparse(comptime used_lanes: usize, input: *const [used_lanes]Pair, a: *Lanes) void {
+        comptime assert(used_lanes >= 1);
+        comptime assert(used_lanes < shake256_rate_lanes);
+        @setEvalBranchQuota(unroll_branch_quota);
+        const zero: Pair = @splat(0);
+        var c: [row_lanes]Pair = undefined;
+        inline for (0..row_lanes) |x| {
+            var present: [row_lanes]Pair = undefined;
+            comptime var count: usize = 0;
+            inline for (0..row_lanes) |y| {
+                const idx = x + row_lanes * y;
+                if (comptime isSparsePresent(used_lanes, idx)) {
+                    present[count] = sparseLaneValue(used_lanes, idx, input);
+                    count += 1;
+                }
+            }
+            c[x] = switch (count) {
+                0 => zero,
+                1 => present[0],
+                2 => present[0] ^ present[1],
+                3 => eor3(present[0], present[1], present[2]),
+                4 => eor3(present[0], present[1], present[2] ^ present[3]),
+                5 => eor3(present[0], present[1], eor3(present[2], present[3], present[4])),
+                else => unreachable,
+            };
+        }
+        var d: [row_lanes]Pair = undefined;
+        inline for (0..row_lanes) |x| {
+            d[x] = rax1(c[(x + 4) % row_lanes], c[(x + 1) % row_lanes]);
+        }
+        var b: Lanes = undefined;
+        inline for (0..state_lanes) |index| {
+            const x = index % row_lanes;
+            const target = comptime piTarget(index);
+            if (index == 0) {
+                b[target] = input[0] ^ d[0];
+            } else if (comptime isSparsePresent(used_lanes, index)) {
+                b[target] = xar(sparseLaneValue(used_lanes, index, input), d[x], rotations[index]);
+            } else {
+                b[target] = xar(zero, d[x], rotations[index]);
+            }
+        }
+        inline for (0..row_lanes) |y| {
+            const row = row_lanes * y;
+            a[row] = bcax(b[row], b[row + 2], b[row + 1]);
+            a[row + 1] = bcax(b[row + 1], b[row + 3], b[row + 2]);
+            a[row + 2] = bcax(b[row + 2], b[row + 4], b[row + 3]);
+            a[row + 3] = bcax(b[row + 3], b[row], b[row + 4]);
+            a[row + 4] = bcax(b[row + 4], b[row + 1], b[row]);
+        }
+        a[0] ^= @as(Pair, @splat(round_constants[0]));
+    }
+
+    /// 23 full rounds plus row-0 final round.
+    pub fn permuteRow0(comptime out_words: usize, state: *Lanes) void {
+        var a = state.*;
+        for (round_constants[0 .. rounds - 1]) |round_constant| round(&a, round_constant);
+        roundFinalRow0(out_words, &a, round_constants[rounds - 1]);
+        inline for (0..out_words) |index| state[index] = a[index];
+    }
+
+    /// Single-block SHAKE256 hash of two states directly from used_lanes inputs to out_words outputs.
+    pub inline fn permuteSingleInline(comptime used_lanes: usize, comptime out_words: usize, input: *const [used_lanes]Pair) [out_words]Pair {
+        var a: Lanes = undefined;
+        round0Sparse(used_lanes, input, &a);
+        for (round_constants[1 .. rounds - 1]) |round_constant| round(&a, round_constant);
+        roundFinalRow0(out_words, &a, round_constants[rounds - 1]);
+        return a[0..out_words].*;
+    }
+
+    pub fn permuteSingle(comptime used_lanes: usize, comptime out_words: usize, input: *const [used_lanes]Pair) [out_words]Pair {
+        return permuteSingleInline(used_lanes, out_words, input);
     }
 };
 
@@ -343,6 +528,13 @@ pub const Sha3Single = struct {
         inline for (0..state_lanes) |index| lanes[index] = @splat(state[index]);
         Sha3Pair.permute(&lanes);
         inline for (0..state_lanes) |index| state[index] = lanes[index][0];
+    }
+
+    pub fn permuteRow0(comptime out_words: usize, state: *State) void {
+        var lanes: Sha3Pair.Lanes = undefined;
+        inline for (0..state_lanes) |index| lanes[index] = @splat(state[index]);
+        Sha3Pair.permuteRow0(out_words, &lanes);
+        inline for (0..out_words) |index| state[index] = lanes[index][0];
     }
 
     pub fn absorbBlocks(state: *State, blocks: []const u8) void {
@@ -427,6 +619,39 @@ pub const NeonScalar = struct {
         inline for (scalar) |*state| Scalar.round(state, round_constant);
     }
 
+    inline fn roundUnfusedFinalRow0(comptime out_words: usize, lanes_of: *[state_lanes]Pair, round_constant: u64) void {
+        comptime assert(out_words >= 1);
+        comptime assert(out_words <= row_lanes);
+        @setEvalBranchQuota(unroll_branch_quota);
+        var parity: [row_lanes]Pair = undefined;
+        inline for (0..row_lanes) |x| {
+            var sum = lanes_of[x];
+            inline for (1..row_lanes) |y| sum = unfused(sum ^ lanes_of[x + row_lanes * y]);
+            parity[x] = sum;
+        }
+        const needed_cols = if (out_words <= 2) out_words + 2 else row_lanes;
+        var moved: [needed_cols]Pair = undefined;
+        inline for (0..needed_cols) |col| {
+            const index = col * (row_lanes + 1);
+            comptime assert(piTarget(index) == col);
+            const column_effect = parity[(col + 4) % row_lanes] ^ unfused(PairRounds.rotate(parity[(col + 1) % row_lanes], 1));
+            moved[col] = PairRounds.rotate(unfused(lanes_of[index] ^ column_effect), rotations[index]);
+        }
+        inline for (0..out_words) |x| {
+            lanes_of[x] = moved[x] ^ unfused(~moved[(x + 1) % row_lanes] & moved[(x + 2) % row_lanes]);
+        }
+        lanes_of[0] ^= PairRounds.splat(round_constant);
+    }
+
+    inline fn roundFinalRow0(comptime fuse: bool, comptime out_words: usize, pair: *[state_lanes]Pair, scalar: *[scalar_states]State, round_constant: u64) void {
+        if (fuse) {
+            PairRounds.roundFinalRow0(out_words, pair, round_constant);
+        } else {
+            roundUnfusedFinalRow0(out_words, pair, round_constant);
+        }
+        inline for (scalar) |*state| Scalar.roundFinalRow0(out_words, state, round_constant);
+    }
+
     /// Keccak-f[1600] on four states; the first and last rounds stay outside the loop so
     /// lanes the caller fixed or never reads fold, as in permuteLanesInline.
     pub inline fn permuteInline(comptime fuse: bool, states: *[state_lanes]Quad) void {
@@ -439,9 +664,40 @@ pub const NeonScalar = struct {
             inline for (0..scalar_states) |state| scalar[state][index] = word[vector_states + state];
         }
         round(fuse, &pair, &scalar, round_constants[0]);
-        for (round_constants[1 .. rounds - 1]) |round_constant| round(fuse, &pair, &scalar, round_constant);
+        var index_round: usize = 1;
+        while (index_round < rounds - 1) : (index_round += 2) {
+            round(fuse, &pair, &scalar, round_constants[index_round]);
+            round(fuse, &pair, &scalar, round_constants[index_round + 1]);
+        }
+        assert(index_round == rounds - 1);
         round(fuse, &pair, &scalar, round_constants[rounds - 1]);
         inline for (0..state_lanes) |index| {
+            var word: [lanes]u64 = undefined;
+            word[0..vector_states].* = pair[index];
+            inline for (0..scalar_states) |state| word[vector_states + state] = scalar[state][index];
+            states[index] = word;
+        }
+    }
+
+    /// Keccak-f[1600] on four states computing only lanes 0..out_words in the final round.
+    pub inline fn permuteRow0(comptime fuse: bool, comptime out_words: usize, states: *[state_lanes]Quad) void {
+        @setEvalBranchQuota(unroll_branch_quota);
+        var pair: [state_lanes]Pair = undefined;
+        var scalar: [scalar_states]State = undefined;
+        inline for (0..state_lanes) |index| {
+            const word: [lanes]u64 = states[index];
+            pair[index] = word[0..vector_states].*;
+            inline for (0..scalar_states) |state| scalar[state][index] = word[vector_states + state];
+        }
+        round(fuse, &pair, &scalar, round_constants[0]);
+        var index_round: usize = 1;
+        while (index_round < rounds - 1) : (index_round += 2) {
+            round(fuse, &pair, &scalar, round_constants[index_round]);
+            round(fuse, &pair, &scalar, round_constants[index_round + 1]);
+        }
+        assert(index_round == rounds - 1);
+        roundFinalRow0(fuse, out_words, &pair, &scalar, round_constants[rounds - 1]);
+        inline for (0..out_words) |index| {
             var word: [lanes]u64 = undefined;
             word[0..vector_states].* = pair[index];
             inline for (0..scalar_states) |state| word[vector_states + state] = scalar[state][index];
@@ -461,7 +717,7 @@ pub fn Multi(comptime lane_count: usize) type {
         const R = Rounds(Word);
         pub const splat = R.splat;
         const split = has_neon and lane_count == NeonScalar.lanes;
-        const pairs_sha3 = has_apple_sha3;
+        pub const pairs_sha3 = has_apple_sha3;
 
         pub fn permute(states: *States) void {
             if (pairs_sha3) {
@@ -483,6 +739,62 @@ pub fn Multi(comptime lane_count: usize) type {
             }
         }
 
+        /// Permute only the active 0..valid states.
+        pub fn permuteValid(states: *States, valid: usize) void {
+            assert(valid >= 1);
+            assert(valid <= lane_count);
+            if (pairs_sha3) {
+                permutePairsValid(states, valid);
+                return;
+            }
+            if (valid == 1) {
+                var lane0: State = undefined;
+                inline for (0..state_lanes) |index| lane0[index] = states[index][0];
+                permuteSingleState(&lane0);
+                inline for (0..state_lanes) |index| states[index][0] = lane0[index];
+                return;
+            }
+            @This().permute(states);
+        }
+
+        /// Permute when only lanes 0..out_words are read afterwards.
+        pub fn permuteRow0(comptime out_words: usize, states: *States) void {
+            permuteRow0Valid(out_words, states, lane_count);
+        }
+
+        /// Permute only the active 0..valid states when only lanes 0..out_words are read afterwards.
+        pub fn permuteRow0Valid(comptime out_words: usize, states: *States, valid: usize) void {
+            assert(valid >= 1);
+            assert(valid <= lane_count);
+            if (pairs_sha3) {
+                permutePairsRow0Valid(out_words, states, valid);
+                return;
+            }
+            if (valid == 1) {
+                var lane0: State = undefined;
+                inline for (0..state_lanes) |index| lane0[index] = states[index][0];
+                permuteSingleStateRow0(out_words, &lane0);
+                inline for (0..out_words) |index| states[index][0] = lane0[index];
+                return;
+            }
+            if (split) {
+                NeonScalar.permuteRow0(NeonScalar.fuse_default, out_words, states);
+            } else {
+                R.permuteLanesRow0(out_words, states);
+            }
+        }
+
+        /// Inlined Row0 permutation so callers with comptime-zero lanes get round-0 folding on all arches.
+        pub inline fn permuteRow0Inline(comptime out_words: usize, states: *States) void {
+            if (pairs_sha3) {
+                permutePairsRow0Valid(out_words, states, lane_count);
+            } else if (split) {
+                NeonScalar.permuteRow0(NeonScalar.fuse_default, out_words, states);
+            } else {
+                R.permuteLanesRow0Inline(out_words, states);
+            }
+        }
+
         /// The states two at a time, each pair alone in the vector registers through all 24
         /// rounds (Sha3Pair). Per permutation and state on M1 Max, 77 to 79 ns against 85 for
         /// three pairs interleaved with two scalar states, 83 for the pair round in plain vector
@@ -495,6 +807,30 @@ pub fn Multi(comptime lane_count: usize) type {
                 inline for (0..state_lanes) |index| pair[index] = words[index][first..][0..2].*;
                 Sha3Pair.permute(&pair);
                 inline for (0..state_lanes) |index| words[index][first..][0..2].* = pair[index];
+            }
+        }
+
+        fn permutePairsValid(states: *States, valid: usize) void {
+            const words: *[state_lanes][lane_count]u64 = @ptrCast(states);
+            const active_pairs = (valid + 1) / 2;
+            for (0..active_pairs) |pair_index| {
+                const first = 2 * pair_index;
+                var pair: Sha3Pair.Lanes = undefined;
+                inline for (0..state_lanes) |index| pair[index] = words[index][first..][0..2].*;
+                @call(.never_inline, Sha3Pair.permute, .{&pair});
+                inline for (0..state_lanes) |index| words[index][first..][0..2].* = pair[index];
+            }
+        }
+
+        fn permutePairsRow0Valid(comptime out_words: usize, states: *States, valid: usize) void {
+            const words: *[state_lanes][lane_count]u64 = @ptrCast(states);
+            const active_pairs = (valid + 1) / 2;
+            for (0..active_pairs) |pair_index| {
+                const first = 2 * pair_index;
+                var pair: Sha3Pair.Lanes = undefined;
+                inline for (0..state_lanes) |index| pair[index] = words[index][first..][0..2].*;
+                @call(.never_inline, Sha3Pair.permuteRow0, .{ out_words, &pair });
+                inline for (0..out_words) |index| words[index][first..][0..2].* = pair[index];
             }
         }
 
@@ -579,6 +915,11 @@ pub const Shake256 = struct {
         assert(self.offset < shake256_rate_bytes);
         self.xorByte(self.offset, shake_domain_byte);
         self.xorByte(shake256_rate_bytes - 1, pad_last_byte);
+        if (out.len <= 4 * lane_bytes) {
+            permuteRow0(4, &self.state);
+            squeezeBytes(&self.state, out);
+            return;
+        }
         var written: usize = 0;
         while (written < out.len) {
             permute(&self.state);
@@ -688,6 +1029,38 @@ test "Sha3Single and Sha3Pair equal std's Keccak-f[1600]" {
             try testing.expectEqualSlices(u64, &stdPermute(&inputs[which]), &output);
         }
     }
+    inline for (.{ 1, 2, 3, 4 }) |out_words| {
+        const single_in = randomState(random);
+        const expected_single = stdPermute(&single_in);
+        var actual_single = single_in;
+        Sha3Single.permuteRow0(out_words, &actual_single);
+        try testing.expectEqualSlices(u64, expected_single[0..out_words], actual_single[0..out_words]);
+        var actual_top = single_in;
+        permuteRow0(out_words, &actual_top);
+        try testing.expectEqualSlices(u64, expected_single[0..out_words], actual_top[0..out_words]);
+    }
+    inline for (.{ 8, 10, 12, 13, 16 }) |used_lanes| {
+        inline for (.{ 2, 3, 4 }) |out_words| {
+            var inputs: [2]State = .{ @splat(0), @splat(0) };
+            var pair_in: [used_lanes]Sha3Pair.Pair = undefined;
+            for (0..used_lanes) |idx| {
+                const a = random.int(u64);
+                const b = random.int(u64);
+                inputs[0][idx] = a;
+                inputs[1][idx] = b;
+                pair_in[idx] = .{ a, b };
+            }
+            inputs[0][used_lanes] ^= shake_domain_byte;
+            inputs[1][used_lanes] ^= shake_domain_byte;
+            inputs[0][shake256_rate_lanes - 1] ^= pad_last_lane;
+            inputs[1][shake256_rate_lanes - 1] ^= pad_last_lane;
+            const out = Sha3Pair.permuteSingle(used_lanes, out_words, &pair_in);
+            inline for (0..2) |which| {
+                const expected = stdPermute(&inputs[which]);
+                for (0..out_words) |idx| try testing.expectEqual(expected[idx], out[idx][which]);
+            }
+        }
+    }
 }
 
 test "NeonScalar fused and unfused equal std's Keccak-f[1600]" {
@@ -704,6 +1077,19 @@ test "NeonScalar fused and unfused equal std's Keccak-f[1600]" {
             const outputs = M.untranspose(&states);
             for (&inputs, &outputs) |*input, *output| {
                 try testing.expectEqualSlices(u64, &stdPermute(input), output);
+            }
+        }
+    }
+    inline for (.{ 2, 3, 4 }) |out_words| {
+        var inputs: [NeonScalar.lanes]State = undefined;
+        for (&inputs) |*input| input.* = randomState(random);
+        inline for (.{ false, true }) |fuse| {
+            var states = M.transpose(&inputs);
+            NeonScalar.permuteRow0(fuse, out_words, &states);
+            const outputs = M.untranspose(&states);
+            for (&inputs, &outputs) |*input, *output| {
+                const expected = stdPermute(input);
+                try testing.expectEqualSlices(u64, expected[0..out_words], output[0..out_words]);
             }
         }
     }
