@@ -37,6 +37,11 @@ pub const Shape = struct {
     xmss_subtree_height_max: u32 = 5,
     /// FORS subtree jobs are at most 2^10 leaves (two PRF/F calls per leaf).
     fors_subtree_height_max: u32 = 10,
+    /// The last XMSS layers in job order split one level finer (twice the
+    /// jobs of half the size), so threads finishing the coarse jobs at
+    /// different times still end together instead of waiting on a final
+    /// round of whole subtrees.
+    xmss_tail_layers: u32 = 1,
     /// Lowest node height a KeyCache stores; null picks
     /// cache.lowestHeightDefault.
     cache_lowest_height: ?u32 = null,
@@ -117,10 +122,17 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
         pub const xmss_subtree_count: u32 = 1 << (p.hp - xmss_subtree_height);
         pub const fors_subtree_height = @min(p.a, shape.fors_subtree_height_max);
         pub const fors_subtree_count: u32 = 1 << (p.a - fors_subtree_height);
-        pub const xmss_job_count = fresh_layers * xmss_subtree_count;
         /// Fresh layers whose root has a twin: all, except the top layer when
         /// nothing is cached, whose root is checked against PK.root instead.
         pub const twin_layers = if (cached_layers == 0) fresh_layers - 1 else fresh_layers;
+        /// Layer copies (primary layers, then twin layers when hardened) at
+        /// the end of the XMSS jobs that split into subtrees one level lower.
+        pub const xmss_tail_layers = if (xmss_subtree_height >= 2) @min(shape.xmss_tail_layers, fresh_layers) else 0;
+        pub const xmss_tail_height = if (xmss_tail_layers > 0) xmss_subtree_height - 1 else xmss_subtree_height;
+        pub const xmss_tail_count: u32 = 1 << (p.hp - xmss_tail_height);
+        /// Extra jobs from splitting the tail layers.
+        pub const xmss_tail_extra = xmss_tail_layers * (xmss_tail_count - xmss_subtree_count);
+        pub const xmss_job_count = fresh_layers * xmss_subtree_count + xmss_tail_extra;
         pub const xmss_twin_job_count = twin_layers * xmss_subtree_count;
         pub const fors_job_count = p.k * fors_subtree_count;
         /// One job per cached layer recomputes the signing leaf's subtree
@@ -158,7 +170,7 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
         fors_leaf_indices: [p.k]u32,
         layer_tree: [p.d]u64,
         layer_leaf: [p.d]u32,
-        xmss_subtree_roots: [copies][fresh_layers][xmss_subtree_count][n]u8,
+        xmss_subtree_roots: [copies][fresh_layers][xmss_tail_count][n]u8,
         fors_subtree_roots: [copies][p.k][fors_subtree_count][n]u8,
         layer_roots: [p.d][n]u8,
         cached_subtree_roots: [cached_subtree_job_count][n]u8,
@@ -287,20 +299,25 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
             self.signLayer(layer);
         }
 
-        /// Jobs in index order: XMSS subtrees (primary, then the twin
-        /// layers' when hardened), the cached layers' signing subtrees, then
-        /// FORS subtrees (primary, then twin when hardened), largest first.
-        fn runTreeJob(self: *Self, job: u32) void {
+        /// Jobs in index order, largest first: the cached layers' signing
+        /// subtrees, XMSS subtrees (primary, then the twin layers' when
+        /// hardened, the last xmss_tail_layers of them split finer), then
+        /// FORS subtrees (primary, then twin when hardened).
+        fn runTreeJob(self: *Self, job_index: u32) void {
+            if (job_index < cached_subtree_job_count) return self.cachedSubtree(job_index);
+            const job = job_index - cached_subtree_job_count;
             const xmss_end = xmss_job_count + if (self.twins()) xmss_twin_job_count else 0;
-            if (job < xmss_job_count) {
-                self.xmssSubtree(.primary, job / xmss_subtree_count, job % xmss_subtree_count);
-            } else if (job < xmss_end) {
-                const index = job - xmss_job_count;
-                self.xmssSubtree(.twin, index / xmss_subtree_count, index % xmss_subtree_count);
-            } else if (job < xmss_end + cached_subtree_job_count) {
-                self.cachedSubtree(job - xmss_end);
+            if (job < xmss_end) {
+                const coarse_units = self.xmssUnits() - xmss_tail_layers;
+                const coarse_jobs = coarse_units * xmss_subtree_count;
+                if (job < coarse_jobs) {
+                    self.xmssUnitSubtree(job / xmss_subtree_count, job % xmss_subtree_count);
+                } else {
+                    const index = job - coarse_jobs;
+                    self.xmssUnitSubtree(coarse_units + index / xmss_tail_count, index % xmss_tail_count);
+                }
             } else {
-                const fors_job = job - xmss_end - cached_subtree_job_count;
+                const fors_job = job - xmss_end;
                 const copy: Copy = @fromBackingInt(@intCast(fors_job / fors_job_count));
                 assert(copy == .primary or self.twins());
                 const index = fors_job % fors_job_count;
@@ -315,17 +332,49 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
             return address;
         }
 
-        fn xmssSubtree(self: *Self, copy: Copy, layer: u32, subtree: u32) void {
+        /// XMSS layer copies in job order: the primary layers, then the twin
+        /// layers when hardened.
+        fn xmssUnits(self: *const Self) u32 {
+            return fresh_layers + if (self.twins()) twin_layers else 0;
+        }
+
+        fn unitCopy(unit: u32) Copy {
+            return if (unit < fresh_layers) .primary else .twin;
+        }
+
+        fn unitLayer(unit: u32) u32 {
+            return if (unit < fresh_layers) unit else unit - fresh_layers;
+        }
+
+        /// Whether this layer copy is one of the last xmss_tail_layers in job
+        /// order, split into subtrees of xmss_tail_height.
+        fn isTail(self: *const Self, copy: Copy, layer: u32) bool {
+            const unit = if (copy == .primary) layer else fresh_layers + layer;
+            return unit + xmss_tail_layers >= self.xmssUnits();
+        }
+
+        fn xmssUnitSubtree(self: *Self, unit: u32, subtree: u32) void {
+            assert(unit < self.xmssUnits());
+            const copy = unitCopy(unit);
+            const layer = unitLayer(unit);
+            if (self.isTail(copy, layer)) {
+                self.xmssSubtree(xmss_tail_height, copy, layer, subtree);
+            } else {
+                self.xmssSubtree(xmss_subtree_height, copy, layer, subtree);
+            }
+        }
+
+        fn xmssSubtree(self: *Self, comptime height: u32, copy: Copy, layer: u32, subtree: u32) void {
             assert(layer < fresh_layers);
             assert(copy == .primary or layer < twin_layers);
-            assert(subtree < xmss_subtree_count);
+            assert(subtree < @as(u32, 1) << (p.hp - height));
             const tree_address = self.layerAddress(layer);
             const leaf = self.layer_leaf[layer];
-            const signs_leaf = copy == .primary and leaf >> @intCast(xmss_subtree_height) == subtree;
-            var scratch: [xmss_subtree_height][n]u8 = undefined;
-            const auth = if (signs_leaf) self.layout.hypertree[layer].auth[0..xmss_subtree_height] else &scratch;
+            const signs_leaf = copy == .primary and leaf >> @intCast(height) == subtree;
+            var scratch: [height][n]u8 = undefined;
+            const auth = if (signs_leaf) self.layout.hypertree[layer].auth[0..height] else &scratch;
             const root = &self.xmss_subtree_roots[@backingInt(copy)][layer][subtree];
-            Xmss.subtreeRootAndAuth(xmss_subtree_height, &self.context, &self.sk_seed, &tree_address, subtree, if (signs_leaf) leaf else null, auth, root);
+            Xmss.subtreeRootAndAuth(height, &self.context, &self.sk_seed, &tree_address, subtree, if (signs_leaf) leaf else null, auth, root);
         }
 
         /// The low authentication path of the signing leaf in cached layer
@@ -403,11 +452,12 @@ pub fn Schedule(comptime p: Params, comptime cached_layers: u32, comptime shape:
         }
 
         fn layerRoot(self: *Self, copy: Copy, layer: u32, root: *[n]u8) void {
+            const height: u32 = if (self.isTail(copy, layer)) xmss_tail_height else xmss_subtree_height;
             var nodes = self.xmss_subtree_roots[@backingInt(copy)][layer];
             var node_address = self.layerAddress(layer);
             node_address.setTypeAndClear(.tree);
-            const auth_upper: ?[][n]u8 = if (copy == .primary) self.layout.hypertree[layer].auth[xmss_subtree_height..] else null;
-            climb(p, .xmss_node, &self.context, &nodes, xmss_subtree_height, p.hp, 0, self.layer_leaf[layer], &node_address, auth_upper, root);
+            const auth_upper: ?[][n]u8 = if (copy == .primary) self.layout.hypertree[layer].auth[height..] else null;
+            climb(p, .xmss_node, &self.context, nodes[0 .. @as(u32, 1) << @intCast(p.hp - height)], height, p.hp, 0, self.layer_leaf[layer], &node_address, auth_upper, root);
             fault.inject(.hypertree_root, root);
         }
 
