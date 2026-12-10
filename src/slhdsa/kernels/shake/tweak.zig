@@ -451,7 +451,8 @@ test "multi-state F, H and T_l equal the scalar SHAKE tweakable hashes for every
         }
     }
     // Verify singleValid across partial valid counts and streaming Sponge against multiBlock.
-    @setEvalBranchQuota(10_000);
+    // Every combination inlines its rounds into this one test body.
+    @setEvalBranchQuota(200_000);
     inline for (.{ params.shake_128s, params.shake_192s, params.shake_256s }) |p| {
         inline for (.{ 2, 4, 8 }) |lane_count| {
             const T = Tweak(lane_count, p.n);
