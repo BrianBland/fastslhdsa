@@ -828,7 +828,11 @@ pub fn Chains(comptime E: type, comptime n: usize) type {
                         words[lane] = .{ self.prf_w0, self.sk_tail[0] | Vector{ w4[lane], hash_word[lane], 0, 0 }, self.sk_tail[1], self.sk_tail[2] };
                     }
                     var states: [lanes]arch.Packed = undefined;
-                    arch.compressStreamsAfterQuad0UniformAllInline(lanes, self.midstate, self.prf_quad0, &words, &states);
+                    if (comptime !has_high and @hasDecl(arch, "compressStreamsAfterQuad0UniformAllLowInline")) {
+                        arch.compressStreamsAfterQuad0UniformAllLowInline(lanes, self.midstate, self.prf_quad0, &words, &states);
+                    } else {
+                        arch.compressStreamsAfterQuad0UniformAllInline(lanes, self.midstate, self.prf_quad0, &words, &states);
+                    }
                     var d0: [lanes]Vector = undefined;
                     var d1: [lanes]Vector = @splat(@splat(0));
                     inline for (0..lanes) |lane| {
@@ -842,7 +846,11 @@ pub fn Chains(comptime E: type, comptime n: usize) type {
                     inline for (0..lanes) |lane| {
                         words[lane] = blockWords(self.leaf_w0, w4[lane], d0[lane], d1[lane], hash_word[lane]);
                     }
-                    arch.compressStreamsAfterQuad0UniformAllInline(lanes, self.midstate, self.leaf_quad0, &words, &states);
+                    if (comptime !has_high and @hasDecl(arch, "compressStreamsAfterQuad0UniformAllLowInline")) {
+                        arch.compressStreamsAfterQuad0UniformAllLowInline(lanes, self.midstate, self.leaf_quad0, &words, &states);
+                    } else {
+                        arch.compressStreamsAfterQuad0UniformAllInline(lanes, self.midstate, self.leaf_quad0, &words, &states);
+                    }
                     inline for (0..lanes) |lane| {
                         d0[lane] = digestLow(states[lane]);
                         if (has_high) d1[lane] = digestHigh(states[lane]);
@@ -870,7 +878,11 @@ pub fn Chains(comptime E: type, comptime n: usize) type {
                         words[lane] = .{ self.prf_w0, self.sk_tail[0] | Vector{ w4[lane], hash_word[lane], 0, 0 }, self.sk_tail[1], self.sk_tail[2] };
                     }
                     var states: [lanes]arch.Packed = undefined;
-                    arch.compressStreamsAfterQuad0UniformAllValid(lanes, self.midstate, self.prf_quad0, &words, &states, valid);
+                    if (comptime @hasDecl(arch, "compressStreamsAfterQuad0UniformAllLowValid")) {
+                        arch.compressStreamsAfterQuad0UniformAllLowValid(lanes, self.midstate, self.prf_quad0, &words, &states, valid);
+                    } else {
+                        arch.compressStreamsAfterQuad0UniformAllValid(lanes, self.midstate, self.prf_quad0, &words, &states, valid);
+                    }
                     var d0: [lanes]Vector = undefined;
                     var d1: [lanes]Vector = @splat(@splat(0));
                     inline for (0..lanes) |lane| d0[lane] = digestLow(states[lane]);
@@ -881,7 +893,11 @@ pub fn Chains(comptime E: type, comptime n: usize) type {
                     inline for (0..lanes) |lane| {
                         words[lane] = blockWords(self.leaf_w0, w4[lane], d0[lane], d1[lane], hash_word[lane]);
                     }
-                    arch.compressStreamsAfterQuad0UniformAllValid(lanes, self.midstate, self.leaf_quad0, &words, &states, valid);
+                    if (comptime @hasDecl(arch, "compressStreamsAfterQuad0UniformAllLowValid")) {
+                        arch.compressStreamsAfterQuad0UniformAllLowValid(lanes, self.midstate, self.leaf_quad0, &words, &states, valid);
+                    } else {
+                        arch.compressStreamsAfterQuad0UniformAllValid(lanes, self.midstate, self.leaf_quad0, &words, &states, valid);
+                    }
                     inline for (0..lanes) |lane| d0[lane] = digestLow(states[lane]);
                     if (fault.enabled) {
                         const once: [lanes]u32 = @splat(1);

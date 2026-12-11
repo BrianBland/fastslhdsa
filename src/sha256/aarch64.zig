@@ -343,20 +343,42 @@ pub fn compressStreamsAfterQuad0UniformAll(
     words: *const [stream_count]BlockWords,
     out: *[stream_count]Packed,
 ) void {
+    compressStreamsAfterQuad0UniformAllDispatch(stream_count, false, midstate, after_quad0, words, out);
+}
+
+/// Like compressStreamsAfterQuad0UniformAll, but skips final-quad efgh and efgh feedforward
+/// for callers that only read `out[i].abcd` (e.g. SLH-DSA-SHA2-128s/128f).
+pub fn compressStreamsAfterQuad0UniformAllLow(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    compressStreamsAfterQuad0UniformAllDispatch(stream_count, true, midstate, after_quad0, words, out);
+}
+
+inline fn compressStreamsAfterQuad0UniformAllDispatch(
+    comptime stream_count: usize,
+    comptime low_only: bool,
+    midstate: Packed,
+    after_quad0: Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
     comptime assert(stream_count >= 1);
     comptime assert(stream_count <= streams_max);
     if (stream_count > max_interleaved) {
         comptime var offset: usize = 0;
         inline while (offset < stream_count) : (offset += max_interleaved) {
             const chunk = @min(max_interleaved, stream_count - offset);
-            compressStreamsAfterQuad0UniformAllChunk(chunk, midstate, after_quad0, words[offset..][0..chunk], out[offset..][0..chunk]);
+            compressStreamsAfterQuad0UniformAllChunk(chunk, low_only, midstate, after_quad0, words[offset..][0..chunk], out[offset..][0..chunk]);
         }
         return;
     }
-    compressStreamsAfterQuad0UniformAllChunk(stream_count, midstate, after_quad0, words, out);
+    compressStreamsAfterQuad0UniformAllChunk(stream_count, low_only, midstate, after_quad0, words, out);
 }
 
-/// Inline variant for fused FORS leaf loops when stream_count fits in registers.
 pub inline fn compressStreamsAfterQuad0UniformAllInline(
     comptime stream_count: usize,
     midstate: Packed,
@@ -370,7 +392,24 @@ pub inline fn compressStreamsAfterQuad0UniformAllInline(
         compressStreamsAfterQuad0UniformAll(stream_count, midstate, after_quad0, words, out);
         return;
     }
-    compressStreamsAfterQuad0UniformAllCore(stream_count, midstate, after_quad0, words, out);
+    compressStreamsAfterQuad0UniformAllCore(stream_count, false, midstate, after_quad0, words, out);
+}
+
+/// Inline low-128-bit variant of compressStreamsAfterQuad0UniformAllInline.
+pub inline fn compressStreamsAfterQuad0UniformAllLowInline(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= streams_max);
+    if (stream_count > max_interleaved) {
+        compressStreamsAfterQuad0UniformAllLow(stream_count, midstate, after_quad0, words, out);
+        return;
+    }
+    compressStreamsAfterQuad0UniformAllCore(stream_count, true, midstate, after_quad0, words, out);
 }
 
 /// Compresses the first `valid` packed states sharing one midstate and quad-0 state,
@@ -383,39 +422,69 @@ pub inline fn compressStreamsAfterQuad0UniformAllValid(
     out: *[stream_count]Packed,
     valid: usize,
 ) void {
+    compressStreamsAfterQuad0UniformAllValidDispatch(stream_count, false, midstate, after_quad0, words, out, valid);
+}
+
+/// Low-128-bit variant of compressStreamsAfterQuad0UniformAllValid for n=16 callers.
+pub inline fn compressStreamsAfterQuad0UniformAllLowValid(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+    valid: usize,
+) void {
+    compressStreamsAfterQuad0UniformAllValidDispatch(stream_count, true, midstate, after_quad0, words, out, valid);
+}
+
+inline fn compressStreamsAfterQuad0UniformAllValidDispatch(
+    comptime stream_count: usize,
+    comptime low_only: bool,
+    midstate: Packed,
+    after_quad0: Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+    valid: usize,
+) void {
     comptime assert(stream_count >= 1);
     comptime assert(stream_count <= streams_max);
     assert(valid >= 1 and valid <= stream_count);
     if (valid == stream_count) {
-        compressStreamsAfterQuad0UniformAllInline(stream_count, midstate, after_quad0, words, out);
+        if (low_only) {
+            compressStreamsAfterQuad0UniformAllLowInline(stream_count, midstate, after_quad0, words, out);
+        } else {
+            compressStreamsAfterQuad0UniformAllInline(stream_count, midstate, after_quad0, words, out);
+        }
         return;
     }
     var offset: usize = 0;
     while (offset + max_interleaved <= valid) : (offset += max_interleaved) {
-        compressStreamsAfterQuad0UniformAllChunk(max_interleaved, midstate, after_quad0, words[offset..][0..max_interleaved], out[offset..][0..max_interleaved]);
+        compressStreamsAfterQuad0UniformAllChunk(max_interleaved, low_only, midstate, after_quad0, words[offset..][0..max_interleaved], out[offset..][0..max_interleaved]);
     }
     const rem = valid - offset;
     switch (rem) {
         0 => {},
-        1 => compressStreamsAfterQuad0UniformAllChunk(1, midstate, after_quad0, words[offset..][0..1], out[offset..][0..1]),
-        2 => if (max_interleaved > 2) compressStreamsAfterQuad0UniformAllChunk(2, midstate, after_quad0, words[offset..][0..2], out[offset..][0..2]) else unreachable,
-        3 => if (max_interleaved > 3) compressStreamsAfterQuad0UniformAllChunk(3, midstate, after_quad0, words[offset..][0..3], out[offset..][0..3]) else unreachable,
+        1 => compressStreamsAfterQuad0UniformAllChunk(1, low_only, midstate, after_quad0, words[offset..][0..1], out[offset..][0..1]),
+        2 => if (max_interleaved > 2) compressStreamsAfterQuad0UniformAllChunk(2, low_only, midstate, after_quad0, words[offset..][0..2], out[offset..][0..2]) else unreachable,
+        3 => if (max_interleaved > 3) compressStreamsAfterQuad0UniformAllChunk(3, low_only, midstate, after_quad0, words[offset..][0..3], out[offset..][0..3]) else unreachable,
         else => unreachable,
     }
 }
 
 fn compressStreamsAfterQuad0UniformAllChunk(
     comptime stream_count: usize,
+    comptime low_only: bool,
     midstate: Packed,
     after_quad0: Packed,
     words: *const [stream_count]BlockWords,
     out: *[stream_count]Packed,
 ) void {
-    compressStreamsAfterQuad0UniformAllCore(stream_count, midstate, after_quad0, words, out);
+    compressStreamsAfterQuad0UniformAllCore(stream_count, low_only, midstate, after_quad0, words, out);
 }
 
 inline fn compressStreamsAfterQuad0UniformAllCore(
     comptime stream_count: usize,
+    comptime low_only: bool,
     midstate: Packed,
     after_quad0: Packed,
     words: *const [stream_count]BlockWords,
@@ -438,7 +507,9 @@ inline fn compressStreamsAfterQuad0UniformAllCore(
             const scheduled = window[stream][slot] +% constants;
             const abcd_before = abcd[stream];
             abcd[stream] = hashLow(abcd_before, efgh[stream], scheduled);
-            efgh[stream] = hashHigh(efgh[stream], abcd_before, scheduled);
+            if (!low_only or quad + 1 < quads_count) {
+                efgh[stream] = hashHigh(efgh[stream], abcd_before, scheduled);
+            }
         }
         if (quad + block_vectors < quads_count) {
             inline for (0..stream_count) |stream| {
@@ -449,7 +520,7 @@ inline fn compressStreamsAfterQuad0UniformAllCore(
     inline for (0..stream_count) |stream| {
         out[stream] = .{
             .abcd = midstate.abcd +% abcd[stream],
-            .efgh = midstate.efgh +% efgh[stream],
+            .efgh = if (low_only) @splat(0) else midstate.efgh +% efgh[stream],
         };
     }
 }
@@ -599,6 +670,20 @@ fn expectStreamsMatchPortable(comptime stream_count: usize, random: std.Random) 
     for (0..stream_count) |stream| {
         const abcd: [4]u32 = low_out[stream].abcd;
         try std.testing.expectEqualSlices(u32, uniform_expected[stream][0..4], &abcd);
+    }
+    var all_words = words_q0;
+    var all_blocks = blocks;
+    for (1..stream_count) |stream| {
+        all_words[stream][0] = words_q0[0][0];
+        all_blocks[stream][0..16].* = blocks[0][0..16].*;
+    }
+    var all_low_out: [stream_count]Packed = undefined;
+    compressStreamsAfterQuad0UniformAllLowValid(stream_count, mid, uniform_after[0], &all_words, &all_low_out, stream_count);
+    for (0..stream_count) |stream| {
+        var exp_all = states[0];
+        sha256.compressPortable(&exp_all, &all_blocks[stream]);
+        const abcd: [4]u32 = all_low_out[stream].abcd;
+        try std.testing.expectEqualSlices(u32, exp_all[0..4], &abcd);
     }
 }
 
