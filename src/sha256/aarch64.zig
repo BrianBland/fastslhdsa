@@ -237,7 +237,11 @@ pub inline fn compressStreamsAfterQuad0UniformLowInline(
     out: *[stream_count]Packed,
 ) void {
     comptime assert(stream_count >= 1);
-    comptime assert(stream_count <= max_interleaved);
+    comptime assert(stream_count <= streams_max);
+    if (stream_count > max_interleaved) {
+        compressStreamsAfterQuad0UniformLow(stream_count, midstate, after_quad0, words, out);
+        return;
+    }
     compressStreamsAfterQuad0UniformCore(stream_count, true, midstate, after_quad0, words, out);
 }
 

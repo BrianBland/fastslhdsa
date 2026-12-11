@@ -333,7 +333,7 @@ pub fn Chains(comptime E: type, comptime n: usize) type {
                     if (comptime !has_high and @hasDecl(arch, "compressStreamsAfterQuad0UniformLow")) {
                         arch.compressStreamsAfterQuad0UniformLow(lanes, self.midstate, &self.prf_quad0, &words, &states);
                     } else {
-                    arch.compressStreamsAfterQuad0Uniform(lanes, self.midstate, &self.prf_quad0, &words, &states);
+                        arch.compressStreamsAfterQuad0Uniform(lanes, self.midstate, &self.prf_quad0, &words, &states);
                     }
                     inline for (0..lanes) |lane| {
                         d0[lane] = digestLow(states[lane]);
