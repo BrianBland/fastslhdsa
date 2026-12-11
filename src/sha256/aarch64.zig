@@ -226,7 +226,49 @@ pub inline fn compressStreamsAfterQuad0UniformInline(
         compressStreamsAfterQuad0Uniform(stream_count, midstate, after_quad0, words, out);
         return;
     }
-    compressStreamsAfterQuad0UniformCore(stream_count, midstate, after_quad0, words, out);
+    compressStreamsAfterQuad0UniformCore(stream_count, false, midstate, after_quad0, words, out);
+}
+
+pub inline fn compressStreamsAfterQuad0UniformLowInline(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: *const [stream_count]Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= max_interleaved);
+    compressStreamsAfterQuad0UniformCore(stream_count, true, midstate, after_quad0, words, out);
+}
+
+pub fn compressStreamsAfterQuad0UniformLow(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: *const [stream_count]Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    comptime assert(stream_count >= 1);
+    comptime assert(stream_count <= streams_max);
+    if (stream_count > max_interleaved) {
+        comptime var offset: usize = 0;
+        inline while (offset < stream_count) : (offset += max_interleaved) {
+            const chunk = @min(max_interleaved, stream_count - offset);
+            compressStreamsAfterQuad0UniformLowChunk(chunk, midstate, after_quad0[offset..][0..chunk], words[offset..][0..chunk], out[offset..][0..chunk]);
+        }
+        return;
+    }
+    compressStreamsAfterQuad0UniformLowChunk(stream_count, midstate, after_quad0, words, out);
+}
+
+fn compressStreamsAfterQuad0UniformLowChunk(
+    comptime stream_count: usize,
+    midstate: Packed,
+    after_quad0: *const [stream_count]Packed,
+    words: *const [stream_count]BlockWords,
+    out: *[stream_count]Packed,
+) void {
+    compressStreamsAfterQuad0UniformCore(stream_count, true, midstate, after_quad0, words, out);
 }
 
 fn compressStreamsAfterQuad0UniformChunk(
@@ -236,11 +278,12 @@ fn compressStreamsAfterQuad0UniformChunk(
     words: *const [stream_count]BlockWords,
     out: *[stream_count]Packed,
 ) void {
-    compressStreamsAfterQuad0UniformCore(stream_count, midstate, after_quad0, words, out);
+    compressStreamsAfterQuad0UniformCore(stream_count, false, midstate, after_quad0, words, out);
 }
 
 inline fn compressStreamsAfterQuad0UniformCore(
     comptime stream_count: usize,
+    comptime low_only: bool,
     midstate: Packed,
     after_quad0: *const [stream_count]Packed,
     words: *const [stream_count]BlockWords,
@@ -261,11 +304,18 @@ inline fn compressStreamsAfterQuad0UniformCore(
     inline for (1..quads_count) |quad| {
         const slot = quad % block_vectors;
         const constants = k[quad];
-        inline for (0..stream_count) |stream| {
-            const scheduled = window[stream][slot] +% constants;
-            const abcd_before = abcd[stream];
-            abcd[stream] = hashLow(abcd_before, efgh[stream], scheduled);
-            efgh[stream] = hashHigh(efgh[stream], abcd_before, scheduled);
+        if (low_only and quad == quads_count - 1) {
+            inline for (0..stream_count) |stream| {
+                const scheduled = window[stream][slot] +% constants;
+                abcd[stream] = hashLow(abcd[stream], efgh[stream], scheduled);
+            }
+        } else {
+            inline for (0..stream_count) |stream| {
+                const scheduled = window[stream][slot] +% constants;
+                const abcd_before = abcd[stream];
+                abcd[stream] = hashLow(abcd_before, efgh[stream], scheduled);
+                efgh[stream] = hashHigh(efgh[stream], abcd_before, scheduled);
+            }
         }
         if (quad + block_vectors < quads_count) {
             inline for (0..stream_count) |stream| {
@@ -276,7 +326,7 @@ inline fn compressStreamsAfterQuad0UniformCore(
     inline for (0..stream_count) |stream| {
         out[stream] = .{
             .abcd = midstate.abcd +% abcd[stream],
-            .efgh = midstate.efgh +% efgh[stream],
+            .efgh = if (low_only) undefined else midstate.efgh +% efgh[stream],
         };
     }
 }
@@ -531,6 +581,20 @@ fn expectStreamsMatchPortable(comptime stream_count: usize, random: std.Random) 
         try std.testing.expectEqualSlices(u32, &expected[stream], &states[stream]);
         const unpacked_q0 = unpack(packed_q0[stream]);
         try std.testing.expectEqualSlices(u32, &expected[stream], &unpacked_q0);
+    }
+    var uniform_expected: [stream_count]sha256.State = undefined;
+    var uniform_after: [stream_count]Packed = undefined;
+    const mid = pack(&states[0]);
+    for (0..stream_count) |stream| {
+        uniform_expected[stream] = states[0];
+        sha256.compressPortable(&uniform_expected[stream], &blocks[stream]);
+        uniform_after[stream] = quad0(mid, words_q0[stream][0]);
+    }
+    var low_out: [stream_count]Packed = undefined;
+    compressStreamsAfterQuad0UniformLow(stream_count, mid, &uniform_after, &words_q0, &low_out);
+    for (0..stream_count) |stream| {
+        const abcd: [4]u32 = low_out[stream].abcd;
+        try std.testing.expectEqualSlices(u32, uniform_expected[stream][0..4], &abcd);
     }
 }
 
